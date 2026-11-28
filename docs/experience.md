@@ -395,6 +395,10 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.17.2 — 2026-11-28
+- **Changed:** new backups (zip `index.json` and clipboard JSON) are tagged `app: 'ledgerful'`;
+  imports accept `ledgerful` or the old `pocket-master`, so every earlier backup still loads.
+  localStorage keys keep `pocket-master:*` (renaming them needs a migration for no visible gain).
 ### v0.17.1 — 2026-11-28
 - **Fixed:** installed full-screen on iPhone (`black-translucent` status bar), content scrolled under
   the clock and battery and the sticky tab bar stuck behind them. A fixed `.status-shade` strip

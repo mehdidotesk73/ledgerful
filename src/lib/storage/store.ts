@@ -22,7 +22,9 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 
 /** Bump when the on-disk layout changes, and add a migration below. */
 export const STORE_SCHEMA = 2
-const APP_ID = 'pocket-master'
+/** The app id written into zip backups; older backups say 'pocket-master' (the app's first name). */
+const APP_ID = 'ledgerful'
+const APP_IDS = [APP_ID, 'pocket-master']
 
 export interface FileMeta {
   id: string
@@ -388,7 +390,7 @@ export class Store {
       exportedAt?: string
       files?: { id: string; ext: string }[]
     }
-    if (manifest.app !== APP_ID || !Array.isArray(manifest.files)) {
+    if (!APP_IDS.includes(manifest.app ?? '') || !Array.isArray(manifest.files)) {
       throw new Error('That backup was made by a different app.')
     }
     if ((manifest.schemaVersion ?? 0) > STORE_SCHEMA) {

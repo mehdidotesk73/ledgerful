@@ -24,9 +24,10 @@ Never scaffold the new app into this repository.
 ## What this is
 
 **Ledgerful** (renamed from Pocket Master in v0.16.2). The repo is `mehdidotesk73/ledgerful` and
-the site `ledgerful.netlify.app` (both renamed from `pocket-master`). Internal ids — storage keys
-`pocket-master:*`, the store's `APP_ID`, the backup format's `app: 'pocket-master'` — keep the old
-name on purpose, so existing backups still import.
+the site `ledgerful.netlify.app` (both renamed from `pocket-master`). Backups (zip `index.json` and
+clipboard JSON) are written with `app: 'ledgerful'` and import with either `ledgerful` or the old
+`pocket-master`. The localStorage keys `pocket-master:*` keep the old name on purpose (renaming them
+would need a migration for no visible gain).
 
 A Vue 3 + TypeScript + Vite single-page app (also a PWA) that **tracks a personal balance sheet**.
 Whenever the user likes, they save a **record**: a dated, timed list of signed lines (bank accounts,

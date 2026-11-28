@@ -94,7 +94,12 @@ describe('file store (memory backend)', () => {
     await s.load()
     await s.write('records/2026-01-01', '{"left":5}')
     const { unzipSync, zipSync, strToU8 } = await import('fflate')
-    expect(Object.keys(unzipSync(await s.exportZip())).sort()).toEqual(['index.json', 'records/2026-01-01.json'])
+    const zipped = unzipSync(await s.exportZip())
+    expect(Object.keys(zipped).sort()).toEqual(['index.json', 'records/2026-01-01.json'])
+    expect(JSON.parse(new TextDecoder().decode(zipped['index.json'])).app).toBe('ledgerful')
+    // backups from another app are refused
+    const other = zipSync({ 'index.json': strToU8(JSON.stringify({ app: 'something-else', schemaVersion: 1, files: [] })) })
+    expect(() => Store.readZip(other)).toThrow(/different app/)
 
     const legacy = zipSync({
       'index.json': strToU8(JSON.stringify({ app: 'pocket-master', schemaVersion: 1, files: [{ id: 'records/2026-01-02', ext: 'json' }] })),
