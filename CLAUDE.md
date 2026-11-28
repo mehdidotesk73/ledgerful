@@ -177,7 +177,7 @@ src/
   components/
     HelpModal.vue          renders docs/concepts/*.md into the Help modal (one tab per file)
     InstallHint.vue        iOS "Add to Home Screen" instructions / Chromium Install button
-    SideMenu.vue           ☰ drawer (header: look controls + ✕; Records → Import / Export; About)
+    SideMenu.vue           ☰ drawer (header: Update pill + look controls; Records → Import / Export; About)
     InfoTip.vue            ⓘ button that shows / hides an explanation (chart notes, linked amounts)
     TapTip.vue             a tappable label with a small pop-up of details (footer build / save state)
     WelcomeScreen.vue      landing / welcome: what the app is + data privacy; first open, and ☰ → About
@@ -218,6 +218,8 @@ package-lock.json              committed — CI runs `npm ci` and needs it
 - **Projections are a guide, not advice.** Keep that wording in the UI.
 - **Never commit personal figures** (balances, pay) — they're entered in the app.
 - **Mobile-first:** the user is on a phone. Keep controls tappable.
+- **Buttons:** `.btn` (matte, outlined), `.icon-btn` (icon only, no outline or background; used
+  for ☰ and Help), footer `.foot-pill`. Don't name a class `.pill`: that's the tab bar's slider.
 
 ## Debugging on device (no console)
 

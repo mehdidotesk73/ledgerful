@@ -175,7 +175,7 @@ function openHelp() {
       <h1 class="sr-only">Ledgerful</h1>
       <div class="bar-left">
         <button
-          class="head-btn menu-btn"
+          class="icon-btn menu-btn"
           :aria-label="updateAvailable ? 'Menu (an update is ready)' : 'Menu'"
           title="Menu"
           :aria-expanded="showMenu"
@@ -200,7 +200,7 @@ function openHelp() {
         </button>
       </div>
       </nav>
-      <button class="head-btn" aria-label="Help" title="Help" @click="openHelp">
+      <button class="icon-btn" aria-label="Help" title="Help" @click="openHelp">
         <CircleHelp class="ic" aria-hidden="true" />
       </button>
     </header>
@@ -337,10 +337,6 @@ function openHelp() {
   -webkit-backdrop-filter: blur(8px);
 }
 
-.bar .head-btn {
-  width: 42px;
-  height: 42px;
-}
 
 .bar-left {
   position: relative;
@@ -550,34 +546,10 @@ function openHelp() {
   gap: 0.35rem;
 }
 
-.head-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid var(--btn-border);
-  border-radius: var(--btn-radius);
-  background: var(--btn-bg);
-  color: var(--btn-text);
-}
 
-.head-btn.narrow {
-  width: 24px;
-}
 
-.head-btn:hover {
-  background: var(--btn-bg-hover);
-  border-color: var(--btn-border-hover);
-}
 
-.head-btn.active {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-}
 
-.head-btn:focus-visible,
 .pop-option:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
