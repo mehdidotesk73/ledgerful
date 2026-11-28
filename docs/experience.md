@@ -403,6 +403,10 @@ on focus, and reject more than two decimals instead of rounding them away.
   `.status-shade` strip stays as a guard; its height is 0 now.) iOS may only pick the new style up
   after the Home Screen app is re-added. The page also keeps a 0.75rem gap below the top safe
   area (it used to start right at it), since the blur reaches a little past the status bar.
+- **Changed:** one compact top bar, ☰ · Past · Present · Future · ?, instead of a title row plus a
+  tab row (about 55pt back). The app name is now in the menu, the welcome screen and under the icon;
+  the look picker moved into ☰ → **Look**. The footer is one row: build commit on the left and
+  Saved · installed · persistent on the right, each tapping open its details (`TapTip`).
 
 ### v0.17.2 — 2026-11-28
 - **Changed:** new backups (zip `index.json` and clipboard JSON) are tagged `app: 'ledgerful'`;

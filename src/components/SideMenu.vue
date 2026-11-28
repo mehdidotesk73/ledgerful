@@ -1,15 +1,22 @@
 <script setup lang="ts">
-// Side menu: slides out from the left (opened by the ☰ button in the header).
-// Sections are collapsible and start collapsed; for now there's one, Records,
-// with Import and Export.
+// Side menu: slides out from the left (opened by the ☰ button in the top bar).
+// Sections are collapsible and start collapsed: Records (Import / Export) and
+// Look (dark / light and the looks, moved here from the header to save space).
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronRight, Download, ShieldCheck, Upload, X } from '@lucide/vue'
+import { ChevronRight, Download, Moon, ShieldCheck, Sun, Upload, X } from '@lucide/vue'
+import { useTheme } from '../lib/useTheme'
+import { THEMES } from '../lib/themes'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'export'): void; (e: 'import'): void; (e: 'about'): void }>()
 
 const recordsOpen = ref(false)
+const lookOpen = ref(false)
 const panel = ref<HTMLElement>()
+
+// ---- look: Dark / Light flips between the chosen looks; the list picks one
+const { theme, mode, setTheme, toggleTheme } = useTheme()
+const looks = (m: 'dark' | 'light') => THEMES.filter((t) => t.mode === m)
 
 // Start collapsed each time the menu opens; move focus into it for keyboards.
 watch(
@@ -17,6 +24,7 @@ watch(
   (o) => {
     if (o) {
       recordsOpen.value = false
+      lookOpen.value = false
       requestAnimationFrame(() => panel.value?.querySelector<HTMLElement>('button')?.focus())
     }
   },
@@ -53,6 +61,32 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         <div v-show="recordsOpen" id="menu-records" class="section-body">
           <button class="tag-btn" @click="emit('import')"><Upload class="ic" aria-hidden="true" />Import</button>
           <button class="tag-btn" @click="emit('export')"><Download class="ic" aria-hidden="true" />Export</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <button class="section-head" :aria-expanded="lookOpen" aria-controls="menu-look" @click="lookOpen = !lookOpen">
+          <ChevronRight class="ic chev" :class="{ open: lookOpen }" aria-hidden="true" />
+          Look
+          <span class="look-now">{{ theme.label }}</span>
+        </button>
+        <div v-show="lookOpen" id="menu-look" class="section-body look">
+          <button class="tag-btn" @click="toggleTheme">
+            <component :is="mode === 'light' ? Moon : Sun" class="ic" aria-hidden="true" />{{ mode === 'light' ? 'Switch to dark' : 'Switch to light' }}
+          </button>
+          <div class="looks" role="radiogroup" aria-label="Look">
+            <button
+              v-for="t in looks(mode)"
+              :key="t.id"
+              class="tag-btn"
+              role="radio"
+              :class="{ on: theme.id === t.id }"
+              :aria-checked="theme.id === t.id"
+              @click="setTheme(t.id)"
+            >
+              <span class="swatch" :style="{ background: t.bg, color: t.swatch }" aria-hidden="true">●</span>{{ t.label }}
+            </button>
+          </div>
         </div>
       </section>
 
@@ -162,6 +196,39 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   flex-wrap: wrap;
   gap: 0.4rem;
   padding: 0 0.2rem 0.75rem 1.65rem;
+}
+
+.look-now {
+  margin-left: auto;
+  font-weight: 500;
+  font-size: 0.8rem;
+  color: var(--mute);
+}
+
+.section-body.look {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tag-btn.on {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.swatch {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1;
 }
 
 /* Small tag buttons, matte like the rest. */

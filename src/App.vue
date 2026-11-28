@@ -8,11 +8,10 @@ import { useVersionCheck } from './lib/useVersionCheck'
 import { refreshHealth } from './lib/storage/store'
 import { useStore } from './lib/storage/useStore'
 import { loadTracker, useTracker } from './features/tracker/useTracker'
-import { ChevronDown, CircleHelp, History, Menu, Moon, Sun, TrendingUp, Wallet } from '@lucide/vue'
+import { CircleHelp, History, Menu, TrendingUp, Wallet } from '@lucide/vue'
 import SideMenu from './components/SideMenu.vue'
 import WelcomeScreen from './components/WelcomeScreen.vue'
-import { useTheme } from './lib/useTheme'
-import { THEMES } from './lib/themes'
+import TapTip from './components/TapTip.vue'
 import TodayView from './features/tracker/TodayView.vue'
 import FutureView from './features/tracker/FutureView.vue'
 import HistoryView from './features/tracker/HistoryView.vue'
@@ -60,23 +59,6 @@ function openTransfer(section: 'export' | 'import') {
   transfer.value = section
 }
 
-// ---- look: Dark / Light flips between the chosen looks; the menu picks one (as in the editor)
-const { theme, mode, chosen, setTheme, toggleTheme } = useTheme()
-const showThemeMenu = ref(false)
-const themeGroup = ref<HTMLElement>()
-const themeGroups = [
-  { mode: 'dark' as const, label: 'Dark looks', items: THEMES.filter((t) => t.mode === 'dark') },
-  { mode: 'light' as const, label: 'Light looks', items: THEMES.filter((t) => t.mode === 'light') },
-]
-function chooseTheme(id: string) {
-  setTheme(id)
-  showThemeMenu.value = false
-}
-function onDocClickTheme(e: MouseEvent) {
-  if (showThemeMenu.value && themeGroup.value && !themeGroup.value.contains(e.target as Node)) showThemeMenu.value = false
-}
-onMounted(() => document.addEventListener('click', onDocClickTheme))
-onBeforeUnmount(() => document.removeEventListener('click', onDocClickTheme))
 // The welcome screen: once on first open, then from the side menu.
 const WELCOMED_KEY = 'pocket-master:welcomed'
 function seenWelcome(): boolean {
@@ -99,6 +81,9 @@ function openWelcome() {
   showMenu.value = false
   welcome.value = { first: false }
 }
+
+const saveLabel = computed(() => (store.saveState === 'saving' ? 'Saving…' : store.saveState === 'error' ? 'Save failed' : 'Saved'))
+const statusLabel = computed(() => `${saveLabel.value}. Tap for your data size`)
 
 const tab = ref<Tab>(initialTab())
 /** Where the selected pill sits (0–2), and which way the page content slides in. */
@@ -188,16 +173,12 @@ function openHelp() {
          content from showing through there. With the current 'black' style (index.html) the inset is
          0 and it has no height. -->
     <div class="status-shade" aria-hidden="true"></div>
-    <header>
-      <div class="title-row">
-        <div class="head-left">
-        <button
-          class="head-btn"
-          aria-label="Menu"
-          title="Menu"
-          :aria-expanded="showMenu"
-          @click="showMenu = true"
-        >
+    <!-- One compact bar: menu · the three tabs · help. The app's name lives in the menu, the
+         welcome screen and under the Home Screen icon; the look picker is in the menu. -->
+    <header class="bar">
+      <h1 class="sr-only">Ledgerful</h1>
+      <div class="bar-left">
+        <button class="head-btn" aria-label="Menu" title="Menu" :aria-expanded="showMenu" @click="showMenu = true">
           <Menu class="ic" aria-hidden="true" />
         </button>
         <div class="update-slot" ref="updateSlot">
@@ -221,56 +202,8 @@ function openHelp() {
             </button>
           </div>
         </div>
-        </div>
-        <h1 class="app-title">Ledgerful</h1>
-        <div class="head-right">
-          <div ref="themeGroup" class="split-group" @keydown.esc="showThemeMenu = false">
-            <button
-              class="head-btn"
-              :title="`Look: ${theme.label}. Tap for your ${mode === 'light' ? 'dark' : 'light'} look.`"
-              :aria-label="`Switch to your ${mode === 'light' ? 'dark' : 'light'} look`"
-              @click="toggleTheme"
-            >
-              <component :is="mode === 'light' ? Sun : Moon" class="ic" aria-hidden="true" />
-            </button>
-            <button
-              class="head-btn narrow"
-              :class="{ active: showThemeMenu }"
-              :aria-expanded="showThemeMenu"
-              aria-haspopup="menu"
-              :aria-label="`Look: ${theme.label}. Choose another`"
-              :title="`Look: ${theme.label}`"
-              @click="showThemeMenu = !showThemeMenu"
-            >
-              <ChevronDown class="ic" aria-hidden="true" />
-            </button>
-            <div v-if="showThemeMenu" class="pop-menu theme-menu" role="menu" aria-label="Look">
-              <template v-for="g in themeGroups" :key="g.mode">
-                <span class="pop-menu-title">{{ g.label }}</span>
-                <button
-                  v-for="t in g.items"
-                  :key="t.id"
-                  class="pop-option"
-                  :class="{ active: theme.id === t.id }"
-                  role="menuitemradio"
-                  :aria-checked="theme.id === t.id"
-                  :title="chosen[t.mode] === t.id && theme.id !== t.id ? `Your ${t.mode} look` : undefined"
-                  @click="chooseTheme(t.id)"
-                >
-                  <span class="swatch" :style="{ background: t.bg, color: t.swatch }" aria-hidden="true">●</span>
-                  {{ t.label }}
-                </button>
-              </template>
-            </div>
-          </div>
-          <button class="head-btn" aria-label="Help" title="Help" @click="openHelp">
-            <CircleHelp class="ic" aria-hidden="true" />
-          </button>
-        </div>
       </div>
-    </header>
-
-    <nav class="tabs" aria-label="Sections">
+      <nav class="tabs" aria-label="Sections">
       <div class="seg" :class="tabDir" :style="{ '--i': tabIndex }">
         <!-- one pill; its leading edge moves first and its back edge follows, so it stretches as it slides -->
         <span class="pill" aria-hidden="true"></span>
@@ -284,7 +217,11 @@ function openHelp() {
           <component :is="t.icon" class="tab-ic" aria-hidden="true" />{{ t.label }}
         </button>
       </div>
-    </nav>
+      </nav>
+      <button class="head-btn" aria-label="Help" title="Help" @click="openHelp">
+        <CircleHelp class="ic" aria-hidden="true" />
+      </button>
+    </header>
 
     <div class="content">
       <InstallHint v-if="loaded" :has-data="records.length > 0" />
@@ -303,21 +240,29 @@ function openHelp() {
     </div>
 
     <footer class="debug">
-      <div class="debug-bar">
-        <span class="build-stamp">
-          build {{ buildId }} · {{ buildTime }}
-          <template v-if="versionStatus === 'current'"> · up to date</template>
-          <template v-else-if="updateAvailable"> · {{ published?.commit ?? 'update' }} is ready</template>
-          <br />
-          <span class="save-state" :class="store.saveState">
-            {{ store.saveState === 'saving' ? 'Saving…' : store.saveState === 'error' ? 'Save failed' : 'Saved' }}
-          </span>
+      <!-- version on the left, save state on the right; tap either for the details -->
+      <div class="status-row">
+        <TapTip align="left" :label="`Build ${buildId}`">
+          build {{ buildId }}<span v-if="updateAvailable" class="dot" aria-hidden="true"></span>
+          <template #tip>
+            <span>Built {{ buildTime }}</span>
+            <span v-if="versionStatus === 'current'">Up to date</span>
+            <span v-else-if="updateAvailable">{{ published?.commit ?? 'A newer build' }} is ready: tap Reload latest</span>
+            <span v-else>Checking for updates…</span>
+          </template>
+        </TapTip>
+        <TapTip align="right" :label="statusLabel">
+          <span class="save-state" :class="store.saveState">{{ saveLabel }}</span>
           · {{ store.health.installed ? 'installed' : 'browser tab' }}
           · {{ store.health.persisted ? 'persistent' : store.health.persisted === false ? 'not persistent' : 'persistence unknown' }}
-          · your data {{ dataLabel }}
-        </span>
-
-
+          <template #tip>
+            <span>Your data: {{ dataLabel }}</span>
+            <span>{{ store.health.installed ? 'Running as the installed app.' : 'Running in a browser tab.' }}</span>
+            <span>{{ store.health.persisted ? 'The browser has agreed to keep your files.' : 'The browser may clear your files when space runs low.' }}</span>
+          </template>
+        </TapTip>
+      </div>
+      <div class="debug-bar">
         <button
           class="reload-btn logs-btn"
           :class="{ 'has-errors': errorCount > 0 }"
@@ -394,15 +339,49 @@ function openHelp() {
   background: var(--bg);
 }
 
-.tabs {
+/* The one top bar: menu · tabs · help. Sticky, just below the status bar. */
+.bar {
   position: sticky;
-  /* below the status bar when installed full-screen */
   top: env(safe-area-inset-top, 0px);
   z-index: 30;
-  padding: 0.4rem 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0;
+  margin-bottom: 0.6rem;
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+}
+
+.bar .head-btn {
+  width: 42px;
+  height: 42px;
+}
+
+.bar-left {
+  position: relative;
+}
+
+/* the Update chip hangs just below the menu button, so the tabs keep their width */
+.bar-left .update-slot {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+}
+
+.tabs {
+  min-width: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* Segmented control: a neutral track with a card-coloured pill that slides to the open tab. */
@@ -453,14 +432,16 @@ function openHelp() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  min-height: 40px;
+  gap: 0.3rem;
+  min-height: 32px;
+  min-width: 0;
   border: none;
   background: none;
   color: var(--mute);
   font-weight: 650;
-  font-size: 0.92rem;
-  padding: 0 0.25rem;
+  font-size: 0.86rem;
+  padding: 0 0.2rem;
+  white-space: nowrap;
   transition: color 0.2s;
 }
 
@@ -473,8 +454,9 @@ function openHelp() {
 }
 
 .tab-ic {
-  width: 17px;
-  height: 17px;
+  flex: none;
+  width: 16px;
+  height: 16px;
   stroke-width: 1.75;
 }
 
@@ -766,10 +748,21 @@ function openHelp() {
   gap: 0.4rem;
 }
 
-.build-stamp {
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
   color: var(--text-muted);
   font-size: 0.72rem;
-  margin-right: auto;
+}
+
+.status-row .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
 }
 
 /* An error the user can't notice is an error they won't report — so the

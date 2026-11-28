@@ -60,7 +60,14 @@ Three tabs, **Past · Present · Future** (default Present):
 How the calculations, storage and update flow work is written up in `docs/system-design.md`
 (§3 storage, §3b screens, §4 / §4a calculations, §8 updates). Read it before changing behaviour.
 
-The entire app is wrapped inside a header and footer. The header provides the app title, a Help button that opens the conceptual-docs modal, and an "Update available" affordance that surfaces when a newer PWA build is live. The footer provides the current build id/timestamp, version-check status against the live origin, a "Reload latest" button to force-refresh a stale cache, and a collapsible debug log with copy-to-clipboard support. See `docs/system-design.md` §2 for the full wrapper template and implementation details.
+The entire app is wrapped in a compact top bar and a footer. The **top bar** is one sticky row: ☰
+(opens `SideMenu`: Records import/export, **Look** = dark/light and the looks, About), the Past ·
+Present · Future tabs, and Help (the conceptual-docs modal); an "Update" chip hangs under ☰ when a
+newer PWA build is live. The app name is a visually hidden `h1` (it shows in the menu, the welcome
+screen and under the Home Screen icon). The **footer** is one row, the build commit on the left and
+Saved · installed · persistent on the right, each a `TapTip` whose pop-up holds the details (build
+date and up-to-date status; data size and what installed / persistent mean); below it "View logs"
+(the debug log, with copy) and "Reload latest". See `docs/system-design.md` §2.
 
 The user previews on a **phone** (mobile Safari), so favour mobile-friendly layouts and remember there's no dev console on device — see Debugging below.
 
@@ -169,8 +176,9 @@ src/
   components/
     HelpModal.vue          renders docs/concepts/*.md into the Help modal (one tab per file)
     InstallHint.vue        iOS "Add to Home Screen" instructions / Chromium Install button
-    SideMenu.vue           ☰ drawer (Records → Import / Export)
+    SideMenu.vue           ☰ drawer (Records → Import / Export, Look, About)
     InfoTip.vue            ⓘ button that shows / hides an explanation (chart notes, linked amounts)
+    TapTip.vue             a tappable label with a small pop-up of details (footer build / save state)
     WelcomeScreen.vue      landing / welcome: what the app is + data privacy; first open, and ☰ → About
     ProjectFromPast        (in features/tracker) the Past → linked projection panel
 .claude/skills/
