@@ -60,14 +60,15 @@ Three tabs, **Past · Present · Future** (default Present):
 How the calculations, storage and update flow work is written up in `docs/system-design.md`
 (§3 storage, §3b screens, §4 / §4a calculations, §8 updates). Read it before changing behaviour.
 
-The entire app is wrapped in a compact top bar and a footer. The **top bar** is one sticky row: ☰
-(opens `SideMenu`: the look controls — dark/light and ▾ the looks — next to ✕ in its header; Records import/export, always open; About), the Past ·
-Present · Future tabs, and Help (the conceptual-docs modal); an "Update" chip hangs under ☰ when a
-newer PWA build is live. The app name is a visually hidden `h1` (it shows in the menu, the welcome
+The entire app is wrapped in a compact top bar and a footer docked to the bottom of the screen. The
+**top bar** is one sticky row: ☰ (opens `SideMenu`, which closes on a tap outside it or Esc: its
+header has the name, an **Update** pill when a newer PWA build is live, and the look controls —
+dark/light and ▾ the looks; Records import/export, always open; About), the Past · Present · Future
+tabs, and Help (the conceptual-docs modal). A newer build shows as an accent dot on ☰. The app name is a visually hidden `h1` (it shows in the menu, the welcome
 screen and under the Home Screen icon). The **footer** is one row, the build commit on the left and
 Saved · installed · persistent on the right, each a `TapTip` whose pop-up holds the details (build
-date and up-to-date status; data size and what installed / persistent mean); below it "View logs"
-(the debug log, with copy) and "Reload latest". See `docs/system-design.md` §2.
+date and up-to-date status; data size and what installed / persistent mean); below it two small
+pills, "View logs" (the debug log opens upward inside the footer, with copy) and "Reload latest". See `docs/system-design.md` §2.
 
 The user previews on a **phone** (mobile Safari), so favour mobile-friendly layouts and remember there's no dev console on device — see Debugging below.
 

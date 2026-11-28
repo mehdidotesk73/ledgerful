@@ -408,6 +408,10 @@ on focus, and reject more than two decimals instead of rounding them away.
   the look controls moved into the side menu's header (dark/light + ▾ list of looks, next to ✕), and
   the menu's sections are always open. The footer is one row: build commit on the left and
   Saved · installed · persistent on the right, each tapping open its details (`TapTip`).
+- **Changed:** the footer is docked to the bottom of the screen, with View logs / Reload latest as
+  small pills; an update shows as an accent dot on ☰ and an **Update** pill in the side menu's header;
+  the side menu has no ✕ (tap outside or Esc). Gotcha hit on the way: naming the footer buttons
+  `.pill` made them absolutely positioned, because the tab bar's slider already uses `.pill`.
 
 ### v0.17.2 — 2026-11-28
 - **Changed:** new backups (zip `index.json` and clipboard JSON) are tagged `app: 'ledgerful'`;

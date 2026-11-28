@@ -100,17 +100,7 @@ function go(t: Tab) {
   window.scrollTo({ top: 0 })
 }
 const helpForTab: Record<Tab, string> = { past: 'past', present: 'present', future: 'future' }
-const showUpdatePanel = ref(false)
-const updateSlot = ref<HTMLElement>()
 const alreadyLatest = ref(false)
-
-function onDocClickUpdate(e: MouseEvent) {
-  if (showUpdatePanel.value && updateSlot.value && !updateSlot.value.contains(e.target as Node)) {
-    showUpdatePanel.value = false
-  }
-}
-onMounted(() => document.addEventListener('click', onDocClickUpdate))
-onBeforeUnmount(() => document.removeEventListener('click', onDocClickUpdate))
 
 const errorCount = computed(() => debugState.logs.filter((l) => l.kind === 'error').length)
 
@@ -143,6 +133,12 @@ async function copyLog() {
 // Reload to latest build. Ask the origin first: if we're already current,
 // say so instead of reloading into the same version. 'unknown' (offline, or
 // `vite dev`) falls through to the forced reload.
+/** The menu's Update button: close the menu and switch to the new build. */
+function onUpdateFromMenu() {
+  showMenu.value = false
+  onReloadLatest()
+}
+
 async function onReloadLatest() {
   // A worker already downloaded and waiting: switch to it (falls back to a forced reload).
   if (updateWaiting.value) {
@@ -178,30 +174,16 @@ function openHelp() {
     <header class="bar">
       <h1 class="sr-only">Ledgerful</h1>
       <div class="bar-left">
-        <button class="head-btn" aria-label="Menu" title="Menu" :aria-expanded="showMenu" @click="showMenu = true">
+        <button
+          class="head-btn menu-btn"
+          :aria-label="updateAvailable ? 'Menu (an update is ready)' : 'Menu'"
+          title="Menu"
+          :aria-expanded="showMenu"
+          @click="showMenu = true"
+        >
           <Menu class="ic" aria-hidden="true" />
+          <span v-if="updateAvailable" class="update-dot" aria-hidden="true"></span>
         </button>
-        <div class="update-slot" ref="updateSlot">
-          <button
-            v-if="updateAvailable"
-            class="update-btn"
-            @click="showUpdatePanel = !showUpdatePanel"
-          >
-            Update
-          </button>
-          <div
-            v-if="showUpdatePanel && updateAvailable"
-            class="update-pop"
-            role="dialog"
-          >
-            <div class="up-line">running {{ buildId }} · {{ buildTime }}</div>
-            <div v-if="published" class="up-line">live {{ published.commit }} · {{ published.builtAt }}</div>
-            <div v-if="store.unsaved.length" class="up-line">Finish or discard your edits first, or tap to update now.</div>
-            <button class="reload-btn update-ready" @click="onReloadLatest">
-              Update ready — Reload
-            </button>
-          </div>
-        </div>
       </div>
       <nav class="tabs" aria-label="Sections">
       <div class="seg" :class="tabDir" :style="{ '--i': tabIndex }">
@@ -264,7 +246,7 @@ function openHelp() {
       </div>
       <div class="debug-bar">
         <button
-          class="reload-btn logs-btn"
+          class="foot-pill logs-btn"
           :class="{ 'has-errors': errorCount > 0 }"
           @click="showDebug = !showDebug"
         >
@@ -273,7 +255,7 @@ function openHelp() {
         </button>
 
         <button
-          class="reload-btn"
+          class="foot-pill"
           :class="{ 'update-ready': updateAvailable }"
           @click="onReloadLatest"
         >
@@ -296,7 +278,7 @@ function openHelp() {
           <span class="muted">
             {{ debugState.logs.length }} {{ debugState.logs.length === 1 ? 'entry' : 'entries' }}
           </span>
-          <button class="reload-btn" @click="copyLog">
+          <button class="foot-pill" @click="copyLog">
             {{ copied ? 'Copied ✓' : 'Copy log' }}
           </button>
         </div>
@@ -313,7 +295,7 @@ function openHelp() {
       </div>
     </footer>
 
-    <SideMenu :open="showMenu" @close="showMenu = false" @export="openTransfer('export')" @import="openTransfer('import')" @about="openWelcome" />
+    <SideMenu :open="showMenu" @close="showMenu = false" @export="openTransfer('export')" @import="openTransfer('import')" @about="openWelcome" :update-available="updateAvailable" @update="onUpdateFromMenu" />
     <WelcomeScreen v-if="welcome" :first="welcome.first" @close="closeWelcome" />
     <BackupModal v-if="transfer" :key="transfer" :section="transfer" @close="transfer = null" />
     <HelpModal :open="showHelp" :initial-doc="helpDoc" @close="showHelp = false" />
@@ -326,7 +308,7 @@ function openHelp() {
   margin: 0 auto;
   /* a gap below the status bar too: iOS's soft top-edge blur reaches a little past it */
   padding: calc(env(safe-area-inset-top, 0px) + 0.75rem) max(1rem, env(safe-area-inset-right))
-    max(1.25rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    calc(8rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left));
 }
 
 .status-shade {
@@ -365,11 +347,6 @@ function openHelp() {
 }
 
 /* the Update chip hangs just below the menu button, so the tabs keep their width */
-.bar-left .update-slot {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-}
 
 .tabs {
   min-width: 0;
@@ -559,46 +536,10 @@ function openHelp() {
   min-width: 0;
 }
 
-.update-slot {
-  position: relative;
-}
 
-.update-btn {
-  background: var(--btn-primary-bg);
-  border: 1px solid var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  font-weight: 550;
-  font-size: 0.78rem;
-  padding: 0.3rem 0.6rem;
-  border-radius: var(--btn-radius);
-  white-space: nowrap;
-}
 
-.update-btn:hover {
-  background: var(--btn-primary-hover);
-}
 
-.update-pop {
-  position: absolute;
-  top: calc(100% + 0.35rem);
-  left: 0;
-  z-index: 70;
-  width: max-content;
-  max-width: min(18rem, calc(100vw - 1rem));
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.6rem 0.7rem;
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
 
-.up-line {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-}
 
 /* Header controls: matte icon buttons, as in the editor's top bar. */
 .head-right {
@@ -735,17 +676,51 @@ function openHelp() {
   font-size: 0.85rem;
 }
 
+/* The footer is docked to the bottom of the screen; the page leaves room for it
+   (padding-bottom on .app). The log opens upward inside it and scrolls. */
 .debug {
-  margin-top: 1.5rem;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 35;
+  max-height: 60dvh;
+  overflow-y: auto;
+  padding: 0.4rem max(1rem, env(safe-area-inset-right)) max(0.45rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
   border-top: 1px solid var(--border);
-  padding-top: 0.5rem;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.debug > * {
+  max-width: 60rem;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .debug-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.35rem;
+}
+
+/* the update dot on the menu button */
+.menu-btn {
+  position: relative;
+}
+
+.update-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 .status-row {
@@ -753,7 +728,7 @@ function openHelp() {
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.25rem;
   color: var(--text-muted);
   font-size: 0.72rem;
 }
@@ -807,22 +782,28 @@ function openHelp() {
   opacity: 0.65;
 }
 
-.reload-btn {
-  font-size: 0.72rem;
-  font-weight: 550;
-  padding: 0.15rem 0.5rem;
-  background: var(--btn-bg);
+
+/* footer actions: small rounded pills (not .pill: that's the tab bar's slider) */
+.foot-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 0.75rem;
   border: 1px solid var(--btn-border);
+  border-radius: 999px;
+  background: var(--btn-bg);
   color: var(--btn-text);
-  border-radius: var(--btn-radius);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 550;
 }
 
-.reload-btn:hover {
+.foot-pill:hover {
   background: var(--btn-bg-hover);
   border-color: var(--btn-border-hover);
 }
 
-.reload-btn.update-ready {
+.foot-pill.update-ready {
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-bg);
   color: var(--btn-primary-text);
@@ -851,11 +832,5 @@ function openHelp() {
   color: var(--warn);
 }
 
-.update-btn {
-  min-height: 36px;
-}
 
-.reload-btn {
-  min-height: 32px;
-}
 </style>

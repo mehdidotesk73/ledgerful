@@ -1,15 +1,16 @@
 <script setup lang="ts">
 // Side menu: slides out from the left (opened by the ☰ button in the top bar).
-// The header holds the name, the look controls (dark / light, and ▾ for the
-// list of looks) and ✕. Sections below are always open: Records (Import /
-// Export); About sits at the bottom.
+// The header holds the name, an Update button when a newer build is ready, and
+// the look controls (dark / light, and ▾ for the list of looks). No close
+// button: tapping outside it (or Esc) closes it. Sections below are always
+// open: Records (Import / Export); About sits at the bottom.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronDown, Download, Moon, ShieldCheck, Sun, Upload, X } from '@lucide/vue'
+import { ChevronDown, Download, Moon, RefreshCw, ShieldCheck, Sun, Upload } from '@lucide/vue'
 import { useTheme } from '../lib/useTheme'
 import { THEMES } from '../lib/themes'
 
-const props = defineProps<{ open: boolean }>()
-const emit = defineEmits<{ (e: 'close'): void; (e: 'export'): void; (e: 'import'): void; (e: 'about'): void }>()
+const props = defineProps<{ open: boolean; updateAvailable?: boolean }>()
+const emit = defineEmits<{ (e: 'close'): void; (e: 'export'): void; (e: 'import'): void; (e: 'about'): void; (e: 'update'): void }>()
 
 const panel = ref<HTMLElement>()
 
@@ -61,6 +62,9 @@ onBeforeUnmount(() => {
     <nav v-if="open" ref="panel" class="drawer" aria-label="Menu">
       <div class="top">
         <span class="title">Ledgerful</span>
+        <button v-if="updateAvailable" class="update" title="A newer version is ready" @click="emit('update')">
+          <RefreshCw class="ic" aria-hidden="true" />Update
+        </button>
         <div class="top-right">
           <div ref="lookGroup" class="split">
             <button
@@ -100,7 +104,6 @@ onBeforeUnmount(() => {
               </template>
             </div>
           </div>
-          <button class="x" aria-label="Close menu" @click="emit('close')"><X class="ic" aria-hidden="true" /></button>
         </div>
       </div>
 
@@ -147,6 +150,27 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 0.75rem;
+}
+
+.update {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 28px;
+  margin: 0 auto 0 0.5rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--btn-primary-bg);
+  border-radius: 999px;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.update .ic {
+  width: 0.95rem;
+  height: 0.95rem;
 }
 
 .top-right {
@@ -243,15 +267,6 @@ onBeforeUnmount(() => {
   font-size: 1.15rem;
 }
 
-.x {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: none;
-  background: none;
-  color: var(--mute);
-}
 
 .ic {
   width: 1.05rem;
