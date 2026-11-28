@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import InfoTip from '../../components/InfoTip.vue'
 import { computed, ref } from 'vue'
-import { fmtDate, fmtDateTime, fmtMoney, fmtTime } from '../../lib/money'
+import { fmtDateTime, fmtMoney, fmtTime } from '../../lib/money'
 import { storeState } from '../../lib/storage/store'
 import BalanceSheet from './BalanceSheet.vue'
-import FigureRow, { type Figure } from './FigureRow.vue'
+import StatCard from '../../components/StatCard.vue'
 import RecordModal from './RecordModal.vue'
 import { useTracker } from './useTracker'
 
 const emit = defineEmits<{ (e: 'backup'): void }>()
-const { records, latest, previous, selected, currentProjection } = useTracker()
+const { records, latest, previous } = useTracker()
 
 const showModal = ref(false)
 const editLatest = ref(false)
@@ -25,35 +25,22 @@ function openEdit() {
 /** "Nov 26, 2:05 PM", or just "2:05 PM" when it's the same day as `ref`. */
 const when = (at: string, ref?: string) => (ref && ref.slice(0, 10) === at.slice(0, 10) ? fmtTime(at) : fmtDateTime(at, { short: true }))
 
-const figures = computed<Figure[]>(() => {
+/** Three stacked StatCards: Net equity (with when, and the change since the record before), owned, owed. */
+const stats = computed(() => {
   const l = latest.value
   if (!l) return []
   const prev = previous.value
   const change = prev ? l.left - prev.left : null
-  const out: Figure[] = [
+  return [
     {
-      label: 'Net equity',
-      value: fmtMoney(l.left),
-      tone: l.left < 0 ? 'neg' : 'pos',
-      sub:
-        `as of ${when(l.at)}` + (change != null ? ` · ${fmtMoney(change, { sign: true })} since ${when(prev!.at, l.at)}` : ''),
+      title: 'Net equity',
+      label: fmtMoney(l.left),
+      tone: (l.left < 0 ? 'neg' : 'pos') as 'pos' | 'neg',
+      description: `as of ${when(l.at)}` + (change != null ? ` · ${fmtMoney(change, { sign: true })} since ${when(prev!.at, l.at)}` : ''),
     },
-    { label: 'Total owned', value: fmtMoney(l.assets) },
-    { label: 'Total owed', value: fmtMoney(l.liabilities) },
+    { title: 'Total owned', label: fmtMoney(l.assets) },
+    { title: 'Total owed', label: fmtMoney(l.liabilities) },
   ]
-  const p = currentProjection.value
-  if (p) {
-    out.push({
-      label: `${selected.value.name} in ${selected.value.horizonDays} days`,
-      value: fmtMoney(p.end.value),
-      tone: p.end.value < 0 ? 'neg' : 'proj',
-      sub:
-        p.min.value < p.end.value
-          ? `low ${fmtMoney(p.min.value)} on ${fmtDate(p.min.date, { short: true })}`
-          : `on ${fmtDate(p.end.date, { short: true })}`,
-    })
-  }
-  return out
 })
 
 const exportNudge = computed(() => {
@@ -72,7 +59,9 @@ const exportNudge = computed(() => {
     </div>
 
     <template v-if="latest">
-      <FigureRow :figures="figures" />
+      <div class="stats">
+        <StatCard v-for="s in stats" :key="s.title" v-bind="s" />
+      </div>
       <div class="actions">
         <button class="btn" @click="openEdit">Edit latest</button>
         <button class="btn primary" @click="openNew">+ New record</button>
@@ -101,6 +90,13 @@ const exportNudge = computed(() => {
 </template>
 
 <style scoped>
+.stats {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+
 .head-row {
   display: flex;
   flex-wrap: wrap;

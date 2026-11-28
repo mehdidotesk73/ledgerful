@@ -2,6 +2,8 @@
 
 ## Net equity
 
+Three cards at the top show your latest record: **Net equity** (with the change since the record before), **Total owned** and **Total owed** (each with how many lines it adds up). Where your money is heading is on the **Future** tab.
+
 A record is a list of line items, each a name and an amount:
 
 - **Positive** amounts are things you have: bank balances, money coming in.
