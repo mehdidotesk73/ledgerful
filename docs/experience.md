@@ -395,6 +395,12 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.17.4 — 2026-11-28
+- **Changed:** Present shows three stacked cards (Net equity, Total owned, Total owed), each a
+  title, the value on the left and a short description on the right of the same row (as of / change
+  since the previous record; "across N lines"). The forecast card is gone from Present; it lives on
+  Future. `FigureRow` is now only used by Past.
+
 ### v0.17.3 — 2026-11-28
 - **Fixed:** in the installed app on iPhone the header (title, menu, theme, help) looked blurred and
   faded even unscrolled. With `apple-mobile-web-app-status-bar-style: black-translucent` the page ran

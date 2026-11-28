@@ -38,7 +38,8 @@ the user types. Single user, device-local (OPFS files), no accounts, no network 
 
 Three tabs, **Past · Present · Future** (default Present):
 
-- **Present** (`TodayView`) — figure row, the latest balance sheet, **+ New record** / **Edit
+- **Present** (`TodayView`) — three stacked cards (Net equity, Total owned, Total owed: value on the
+  left, a short description on the right; no forecast here), the latest balance sheet, **+ New record** / **Edit
   latest** (`RecordModal`: rows prefilled from the latest record, ± toggle, drag to reorder, date +
   time, "Save as template"), and a backup nudge after two weeks without an export.
 - **Past** (`HistoryView`) — one chart card with four views: **Totals** (net equity line, owned /
@@ -169,7 +170,7 @@ src/
   features/tracker/
     useTracker.ts          records / forecasts / template state, normalize + migrate, import bundles
     projectionText.ts      projection sentences, summaries, colours
-    TodayView, RecordModal, BalanceSheet, FigureRow                    Present
+    TodayView, RecordModal, BalanceSheet                               Present (FigureRow: Past's figures)
     HistoryView, LineChart, DonutChart, CandleChart, WindowPicker      Past (hand-rolled SVG)
     FutureView, ForecastChart, ForecastPanel, ProjectionPanel, DockPanel   Future
     BackupModal, MoneyInput, SignedMoneyInput, WheelPicker
