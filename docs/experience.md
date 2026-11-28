@@ -395,6 +395,12 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.17.1 — 2026-11-28
+- **Fixed:** installed full-screen on iPhone (`black-translucent` status bar), content scrolled under
+  the clock and battery and the sticky tab bar stuck behind them. A fixed `.status-shade` strip
+  (height `env(safe-area-inset-top)`, page colour) now covers that area, and the tab bar sticks
+  just below it. No change in a browser tab (the inset is 0 there).
+
 ### v0.17.0 — 2026-11-28
 - **Added:** a welcome screen (`components/WelcomeScreen.vue`), shown once on first open
   (localStorage `pocket-master:welcomed`) and from ☰ → **About Ledgerful**. It's there to earn

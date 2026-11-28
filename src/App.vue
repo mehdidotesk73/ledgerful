@@ -184,6 +184,9 @@ function openHelp() {
 
 <template>
   <main class="app">
+    <!-- Installed (full-screen) on iPhone the page runs under the clock and battery: this strip keeps
+         scrolled content from showing through there. Zero height in a browser tab. -->
+    <div class="status-shade" aria-hidden="true"></div>
     <header>
       <div class="title-row">
         <div class="head-left">
@@ -379,9 +382,20 @@ function openHelp() {
     max(1.25rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
 }
 
+.status-shade {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+}
+
 .tabs {
   position: sticky;
-  top: 0;
+  /* below the status bar when installed full-screen */
+  top: env(safe-area-inset-top, 0px);
   z-index: 30;
   padding: 0.4rem 0;
   background: color-mix(in srgb, var(--bg) 92%, transparent);
