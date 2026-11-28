@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { fmtDateTime, fmtMoney, fmtTime } from '../../lib/money'
 import { storeState } from '../../lib/storage/store'
 import BalanceSheet from './BalanceSheet.vue'
+import StatCard from '../../components/StatCard.vue'
 import RecordModal from './RecordModal.vue'
 import { useTracker } from './useTracker'
 
@@ -24,35 +25,21 @@ function openEdit() {
 /** "Nov 26, 2:05 PM", or just "2:05 PM" when it's the same day as `ref`. */
 const when = (at: string, ref?: string) => (ref && ref.slice(0, 10) === at.slice(0, 10) ? fmtTime(at) : fmtDateTime(at, { short: true }))
 
-/**
- * Three stacked cards: a title, the value on the left and a short description on
- * the right of the same row. (The forecast lives on Future, not here.)
- */
-interface Stat {
-  label: string
-  value: string
-  tone?: 'pos' | 'neg'
-  desc: string
-  desc2?: string
-}
-const lineCount = (n: number) => `across ${n} line${n === 1 ? '' : 's'}`
-const stats = computed<Stat[]>(() => {
+/** Three stacked StatCards: Net equity (with when, and the change since the record before), owned, owed. */
+const stats = computed(() => {
   const l = latest.value
   if (!l) return []
   const prev = previous.value
   const change = prev ? l.left - prev.left : null
-  const owned = l.lines.filter((x) => x.amount > 0).length
-  const owed = l.lines.filter((x) => x.amount < 0).length
   return [
     {
-      label: 'Net equity',
-      value: fmtMoney(l.left),
-      tone: l.left < 0 ? 'neg' : 'pos',
-      desc: `as of ${when(l.at)}`,
-      desc2: change != null ? `${fmtMoney(change, { sign: true })} since ${when(prev!.at, l.at)}` : undefined,
+      title: 'Net equity',
+      label: fmtMoney(l.left),
+      tone: (l.left < 0 ? 'neg' : 'pos') as 'pos' | 'neg',
+      description: `as of ${when(l.at)}` + (change != null ? ` · ${fmtMoney(change, { sign: true })} since ${when(prev!.at, l.at)}` : ''),
     },
-    { label: 'Total owned', value: fmtMoney(l.assets), desc: lineCount(owned) },
-    { label: 'Total owed', value: fmtMoney(l.liabilities), desc: lineCount(owed) },
+    { title: 'Total owned', label: fmtMoney(l.assets) },
+    { title: 'Total owed', label: fmtMoney(l.liabilities) },
   ]
 })
 
@@ -73,16 +60,7 @@ const exportNudge = computed(() => {
 
     <template v-if="latest">
       <div class="stats">
-        <section v-for="s in stats" :key="s.label" class="stat">
-          <h3 class="stat-title">{{ s.label }}</h3>
-          <div class="stat-row">
-            <span class="stat-value money" :class="s.tone">{{ s.value }}</span>
-            <span class="stat-desc">
-              <span>{{ s.desc }}</span>
-              <span v-if="s.desc2" class="stat-desc2">{{ s.desc2 }}</span>
-            </span>
-          </div>
-        </section>
+        <StatCard v-for="s in stats" :key="s.title" v-bind="s" />
       </div>
       <div class="actions">
         <button class="btn" @click="openEdit">Edit latest</button>
@@ -114,72 +92,10 @@ const exportNudge = computed(() => {
 <style scoped>
 .stats {
   display: grid;
-  gap: 0.6rem;
+  gap: 0.5rem;
   margin-bottom: 1rem;
 }
 
-.stat {
-  min-width: 0;
-  padding: 0.75rem 1rem 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-
-.stat-title {
-  margin: 0 0 0.2rem;
-  font-family: inherit;
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--mute);
-}
-
-/* value on the left, description on the right of the same row */
-.stat-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.1rem 0.75rem;
-}
-
-/* on a narrow screen the description drops under the value, still on the right */
-.stat-desc {
-  margin-left: auto;
-}
-
-.stat-value {
-  font-family: var(--font-display);
-  font-size: 1.7rem;
-  font-weight: 600;
-  line-height: 1.15;
-  white-space: nowrap;
-}
-
-.stat-value.pos {
-  color: var(--pos);
-}
-
-.stat-value.neg {
-  color: var(--negative);
-}
-
-.stat-desc {
-  display: grid;
-  justify-items: end;
-  text-align: right;
-  color: var(--mute);
-  font-size: 0.8rem;
-  line-height: 1.35;
-}
-
-.stat-desc > span {
-  white-space: nowrap;
-}
-
-.stat-desc2 {
-  font-size: 0.75rem;
-}
 
 .head-row {
   display: flex;

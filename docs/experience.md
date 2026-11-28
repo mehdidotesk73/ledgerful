@@ -396,10 +396,12 @@ on focus, and reject more than two decimals instead of rounding them away.
 ## Version History
 
 ### v0.17.4 — 2026-11-28
-- **Changed:** Present shows three stacked cards (Net equity, Total owned, Total owed), each a
-  title, the value on the left and a short description on the right of the same row (as of / change
-  since the previous record; "across N lines"). The forecast card is gone from Present; it lives on
-  Future. `FigureRow` is now only used by Past.
+- **Changed:** Present shows three stacked `StatCard`s (new, `components/StatCard.vue`: an optional
+  title, the label = the figure, large, and an optional one-line description): Net equity ("as of …
+  · change since the record before"), Total owned, Total owed. The forecast card is gone from
+  Present; it lives on Future. `FigureRow` is now only used by Past. (Tried first and dropped: a
+  description beside the value; three mockups — one card of rows, a hero + pair, slim cards with a
+  change chip. The user wanted one plain, reusable card.)
 
 ### v0.17.3 — 2026-11-28
 - **Fixed:** in the installed app on iPhone the header (title, menu, theme, help) looked blurred and
