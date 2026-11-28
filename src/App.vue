@@ -184,8 +184,9 @@ function openHelp() {
 
 <template>
   <main class="app">
-    <!-- Installed (full-screen) on iPhone the page runs under the clock and battery: this strip keeps
-         scrolled content from showing through there. Zero height in a browser tab. -->
+    <!-- If the page ever runs under the status bar (black-translucent), this strip keeps scrolled
+         content from showing through there. With the current 'black' style (index.html) the inset is
+         0 and it has no height. -->
     <div class="status-shade" aria-hidden="true"></div>
     <header>
       <div class="title-row">
