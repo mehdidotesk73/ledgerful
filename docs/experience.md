@@ -401,7 +401,8 @@ on focus, and reject more than two decimals instead of rounding them away.
   under the status bar, inside iOS's own soft "scroll edge" blur, which nothing in the app can turn
   off. Now `black`: iOS draws a solid status bar and the page starts below it. (v0.17.1's
   `.status-shade` strip stays as a guard; its height is 0 now.) iOS may only pick the new style up
-  after the Home Screen app is re-added.
+  after the Home Screen app is re-added. The page also keeps a 0.75rem gap below the top safe
+  area (it used to start right at it), since the blur reaches a little past the status bar.
 
 ### v0.17.2 — 2026-11-28
 - **Changed:** new backups (zip `index.json` and clipboard JSON) are tagged `app: 'ledgerful'`;

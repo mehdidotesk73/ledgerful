@@ -379,7 +379,8 @@ function openHelp() {
 .app {
   max-width: 60rem;
   margin: 0 auto;
-  padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+  /* a gap below the status bar too: iOS's soft top-edge blur reaches a little past it */
+  padding: calc(env(safe-area-inset-top, 0px) + 0.75rem) max(1rem, env(safe-area-inset-right))
     max(1.25rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
 }
 
