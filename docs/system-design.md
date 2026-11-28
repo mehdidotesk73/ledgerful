@@ -51,8 +51,8 @@ This is the shell that wraps every page/tab. It provides version checking, updat
 
 ### Key Features
 
-1. **Header** — app title (centered), Help button (top-right), "Update available" button (top-left when new version detected)
-2. **Footer** — build ID/timestamp (clickable to expand debug log), "Reload latest" button, version status
+1. **Top bar** (one sticky row, since v0.17.3) — ☰ menu (left; an accent dot on it when a new version is detected, and an **Update** pill in the side menu's header between the name and the look controls), the Past · Present · Future tabs, Help (right). The side menu has no ✕: a tap outside it or Esc closes it. The app title is a visually hidden `h1`; the look controls (dark/light + ▾ list of looks) sit in the side menu's header, next to ✕. The side menu's sections are always open (no collapsing).
+2. **Footer** — docked to the bottom of the screen (`position: fixed`; `.app` keeps bottom padding for it; the log opens upward inside it, max 60dvh, scrolling). One row: build commit (left) and Saved · installed · persistent (right), each a `TapTip` with the details (build date + version status; data size + what installed / persistent mean); then "View logs" and "Reload latest" as small pills (`.foot-pill`; not `.pill`, which is the tab bar's slider)
 3. **Debug panel** — collapsible log of on-screen messages (no console on mobile)
 4. **Help modal** — renders markdown docs from `docs/concepts/*.md`
 5. **Update detection** — background check against live origin, prompts user when new build is available
@@ -87,7 +87,7 @@ This is the shell that wraps every page/tab. It provides version checking, updat
 and Midnight & Champagne (dark); Porcelain and Fog (light). Update looks there and re-copy rather than
 editing here. `src/lib/themes.ts` / `useTheme.ts` are copied too: `data-theme` on `<html>`, a chosen
 dark and a chosen light look per device (localStorage `pocket-master:theme`), Dark/Light flips
-between them, and the header's ▾ menu picks a look. `src/styles/vars.css` maps the app's tokens
+between them, and ▾ in the side menu's header picks one. `src/styles/vars.css` maps the app's tokens
 onto the look's: `--accent` (interaction) = `--accent-blue`, `--pos` (money in, records line) =
 `--accent-green`, `--negative` = `--danger`, `--projection` = `--accent-amber`, `--assets` =
 `--alert-note`. Buttons are matte from the `--btn-*` tokens (kept 44px tall for phones). Display

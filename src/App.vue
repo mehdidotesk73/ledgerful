@@ -8,11 +8,10 @@ import { useVersionCheck } from './lib/useVersionCheck'
 import { refreshHealth } from './lib/storage/store'
 import { useStore } from './lib/storage/useStore'
 import { loadTracker, useTracker } from './features/tracker/useTracker'
-import { ChevronDown, CircleHelp, History, Menu, Moon, Sun, TrendingUp, Wallet } from '@lucide/vue'
+import { CircleHelp, History, Menu, TrendingUp, Wallet } from '@lucide/vue'
 import SideMenu from './components/SideMenu.vue'
 import WelcomeScreen from './components/WelcomeScreen.vue'
-import { useTheme } from './lib/useTheme'
-import { THEMES } from './lib/themes'
+import TapTip from './components/TapTip.vue'
 import TodayView from './features/tracker/TodayView.vue'
 import FutureView from './features/tracker/FutureView.vue'
 import HistoryView from './features/tracker/HistoryView.vue'
@@ -60,23 +59,6 @@ function openTransfer(section: 'export' | 'import') {
   transfer.value = section
 }
 
-// ---- look: Dark / Light flips between the chosen looks; the menu picks one (as in the editor)
-const { theme, mode, chosen, setTheme, toggleTheme } = useTheme()
-const showThemeMenu = ref(false)
-const themeGroup = ref<HTMLElement>()
-const themeGroups = [
-  { mode: 'dark' as const, label: 'Dark looks', items: THEMES.filter((t) => t.mode === 'dark') },
-  { mode: 'light' as const, label: 'Light looks', items: THEMES.filter((t) => t.mode === 'light') },
-]
-function chooseTheme(id: string) {
-  setTheme(id)
-  showThemeMenu.value = false
-}
-function onDocClickTheme(e: MouseEvent) {
-  if (showThemeMenu.value && themeGroup.value && !themeGroup.value.contains(e.target as Node)) showThemeMenu.value = false
-}
-onMounted(() => document.addEventListener('click', onDocClickTheme))
-onBeforeUnmount(() => document.removeEventListener('click', onDocClickTheme))
 // The welcome screen: once on first open, then from the side menu.
 const WELCOMED_KEY = 'pocket-master:welcomed'
 function seenWelcome(): boolean {
@@ -100,6 +82,9 @@ function openWelcome() {
   welcome.value = { first: false }
 }
 
+const saveLabel = computed(() => (store.saveState === 'saving' ? 'Saving…' : store.saveState === 'error' ? 'Save failed' : 'Saved'))
+const statusLabel = computed(() => `${saveLabel.value}. Tap for your data size`)
+
 const tab = ref<Tab>(initialTab())
 /** Where the selected pill sits (0–2), and which way the page content slides in. */
 const tabIndex = computed(() => TABS.findIndex((x) => x.id === tab.value))
@@ -115,17 +100,7 @@ function go(t: Tab) {
   window.scrollTo({ top: 0 })
 }
 const helpForTab: Record<Tab, string> = { past: 'past', present: 'present', future: 'future' }
-const showUpdatePanel = ref(false)
-const updateSlot = ref<HTMLElement>()
 const alreadyLatest = ref(false)
-
-function onDocClickUpdate(e: MouseEvent) {
-  if (showUpdatePanel.value && updateSlot.value && !updateSlot.value.contains(e.target as Node)) {
-    showUpdatePanel.value = false
-  }
-}
-onMounted(() => document.addEventListener('click', onDocClickUpdate))
-onBeforeUnmount(() => document.removeEventListener('click', onDocClickUpdate))
 
 const errorCount = computed(() => debugState.logs.filter((l) => l.kind === 'error').length)
 
@@ -158,6 +133,12 @@ async function copyLog() {
 // Reload to latest build. Ask the origin first: if we're already current,
 // say so instead of reloading into the same version. 'unknown' (offline, or
 // `vite dev`) falls through to the forced reload.
+/** The menu's Update button: close the menu and switch to the new build. */
+function onUpdateFromMenu() {
+  showMenu.value = false
+  onReloadLatest()
+}
+
 async function onReloadLatest() {
   // A worker already downloaded and waiting: switch to it (falls back to a forced reload).
   if (updateWaiting.value) {
@@ -184,92 +165,27 @@ function openHelp() {
 
 <template>
   <main class="app">
-    <!-- Installed (full-screen) on iPhone the page runs under the clock and battery: this strip keeps
-         scrolled content from showing through there. Zero height in a browser tab. -->
+    <!-- If the page ever runs under the status bar (black-translucent), this strip keeps scrolled
+         content from showing through there. With the current 'black' style (index.html) the inset is
+         0 and it has no height. -->
     <div class="status-shade" aria-hidden="true"></div>
-    <header>
-      <div class="title-row">
-        <div class="head-left">
+    <!-- One compact bar: menu · the three tabs · help. The app's name lives in the menu, the
+         welcome screen and under the Home Screen icon; the look picker is in the menu. -->
+    <header class="bar">
+      <h1 class="sr-only">Ledgerful</h1>
+      <div class="bar-left">
         <button
-          class="head-btn"
-          aria-label="Menu"
+          class="icon-btn menu-btn"
+          :aria-label="updateAvailable ? 'Menu (an update is ready)' : 'Menu'"
           title="Menu"
           :aria-expanded="showMenu"
           @click="showMenu = true"
         >
           <Menu class="ic" aria-hidden="true" />
+          <span v-if="updateAvailable" class="update-dot" aria-hidden="true"></span>
         </button>
-        <div class="update-slot" ref="updateSlot">
-          <button
-            v-if="updateAvailable"
-            class="update-btn"
-            @click="showUpdatePanel = !showUpdatePanel"
-          >
-            Update
-          </button>
-          <div
-            v-if="showUpdatePanel && updateAvailable"
-            class="update-pop"
-            role="dialog"
-          >
-            <div class="up-line">running {{ buildId }} · {{ buildTime }}</div>
-            <div v-if="published" class="up-line">live {{ published.commit }} · {{ published.builtAt }}</div>
-            <div v-if="store.unsaved.length" class="up-line">Finish or discard your edits first, or tap to update now.</div>
-            <button class="reload-btn update-ready" @click="onReloadLatest">
-              Update ready — Reload
-            </button>
-          </div>
-        </div>
-        </div>
-        <h1 class="app-title">Ledgerful</h1>
-        <div class="head-right">
-          <div ref="themeGroup" class="split-group" @keydown.esc="showThemeMenu = false">
-            <button
-              class="head-btn"
-              :title="`Look: ${theme.label}. Tap for your ${mode === 'light' ? 'dark' : 'light'} look.`"
-              :aria-label="`Switch to your ${mode === 'light' ? 'dark' : 'light'} look`"
-              @click="toggleTheme"
-            >
-              <component :is="mode === 'light' ? Sun : Moon" class="ic" aria-hidden="true" />
-            </button>
-            <button
-              class="head-btn narrow"
-              :class="{ active: showThemeMenu }"
-              :aria-expanded="showThemeMenu"
-              aria-haspopup="menu"
-              :aria-label="`Look: ${theme.label}. Choose another`"
-              :title="`Look: ${theme.label}`"
-              @click="showThemeMenu = !showThemeMenu"
-            >
-              <ChevronDown class="ic" aria-hidden="true" />
-            </button>
-            <div v-if="showThemeMenu" class="pop-menu theme-menu" role="menu" aria-label="Look">
-              <template v-for="g in themeGroups" :key="g.mode">
-                <span class="pop-menu-title">{{ g.label }}</span>
-                <button
-                  v-for="t in g.items"
-                  :key="t.id"
-                  class="pop-option"
-                  :class="{ active: theme.id === t.id }"
-                  role="menuitemradio"
-                  :aria-checked="theme.id === t.id"
-                  :title="chosen[t.mode] === t.id && theme.id !== t.id ? `Your ${t.mode} look` : undefined"
-                  @click="chooseTheme(t.id)"
-                >
-                  <span class="swatch" :style="{ background: t.bg, color: t.swatch }" aria-hidden="true">●</span>
-                  {{ t.label }}
-                </button>
-              </template>
-            </div>
-          </div>
-          <button class="head-btn" aria-label="Help" title="Help" @click="openHelp">
-            <CircleHelp class="ic" aria-hidden="true" />
-          </button>
-        </div>
       </div>
-    </header>
-
-    <nav class="tabs" aria-label="Sections">
+      <nav class="tabs" aria-label="Sections">
       <div class="seg" :class="tabDir" :style="{ '--i': tabIndex }">
         <!-- one pill; its leading edge moves first and its back edge follows, so it stretches as it slides -->
         <span class="pill" aria-hidden="true"></span>
@@ -283,7 +199,11 @@ function openHelp() {
           <component :is="t.icon" class="tab-ic" aria-hidden="true" />{{ t.label }}
         </button>
       </div>
-    </nav>
+      </nav>
+      <button class="icon-btn" aria-label="Help" title="Help" @click="openHelp">
+        <CircleHelp class="ic" aria-hidden="true" />
+      </button>
+    </header>
 
     <div class="content">
       <InstallHint v-if="loaded" :has-data="records.length > 0" />
@@ -302,23 +222,31 @@ function openHelp() {
     </div>
 
     <footer class="debug">
-      <div class="debug-bar">
-        <span class="build-stamp">
-          build {{ buildId }} · {{ buildTime }}
-          <template v-if="versionStatus === 'current'"> · up to date</template>
-          <template v-else-if="updateAvailable"> · {{ published?.commit ?? 'update' }} is ready</template>
-          <br />
-          <span class="save-state" :class="store.saveState">
-            {{ store.saveState === 'saving' ? 'Saving…' : store.saveState === 'error' ? 'Save failed' : 'Saved' }}
-          </span>
+      <!-- version on the left, save state on the right; tap either for the details -->
+      <div class="status-row">
+        <TapTip align="left" :label="`Build ${buildId}`">
+          build {{ buildId }}<span v-if="updateAvailable" class="dot" aria-hidden="true"></span>
+          <template #tip>
+            <span>Built {{ buildTime }}</span>
+            <span v-if="versionStatus === 'current'">Up to date</span>
+            <span v-else-if="updateAvailable">{{ published?.commit ?? 'A newer build' }} is ready: tap Reload latest</span>
+            <span v-else>Checking for updates…</span>
+          </template>
+        </TapTip>
+        <TapTip align="right" :label="statusLabel">
+          <span class="save-state" :class="store.saveState">{{ saveLabel }}</span>
           · {{ store.health.installed ? 'installed' : 'browser tab' }}
           · {{ store.health.persisted ? 'persistent' : store.health.persisted === false ? 'not persistent' : 'persistence unknown' }}
-          · your data {{ dataLabel }}
-        </span>
-
-
+          <template #tip>
+            <span>Your data: {{ dataLabel }}</span>
+            <span>{{ store.health.installed ? 'Running as the installed app.' : 'Running in a browser tab.' }}</span>
+            <span>{{ store.health.persisted ? 'The browser has agreed to keep your files.' : 'The browser may clear your files when space runs low.' }}</span>
+          </template>
+        </TapTip>
+      </div>
+      <div class="debug-bar">
         <button
-          class="reload-btn logs-btn"
+          class="foot-pill logs-btn"
           :class="{ 'has-errors': errorCount > 0 }"
           @click="showDebug = !showDebug"
         >
@@ -327,7 +255,7 @@ function openHelp() {
         </button>
 
         <button
-          class="reload-btn"
+          class="foot-pill"
           :class="{ 'update-ready': updateAvailable }"
           @click="onReloadLatest"
         >
@@ -350,7 +278,7 @@ function openHelp() {
           <span class="muted">
             {{ debugState.logs.length }} {{ debugState.logs.length === 1 ? 'entry' : 'entries' }}
           </span>
-          <button class="reload-btn" @click="copyLog">
+          <button class="foot-pill" @click="copyLog">
             {{ copied ? 'Copied ✓' : 'Copy log' }}
           </button>
         </div>
@@ -367,7 +295,7 @@ function openHelp() {
       </div>
     </footer>
 
-    <SideMenu :open="showMenu" @close="showMenu = false" @export="openTransfer('export')" @import="openTransfer('import')" @about="openWelcome" />
+    <SideMenu :open="showMenu" @close="showMenu = false" @export="openTransfer('export')" @import="openTransfer('import')" @about="openWelcome" :update-available="updateAvailable" @update="onUpdateFromMenu" />
     <WelcomeScreen v-if="welcome" :first="welcome.first" @close="closeWelcome" />
     <BackupModal v-if="transfer" :key="transfer" :section="transfer" @close="transfer = null" />
     <HelpModal :open="showHelp" :initial-doc="helpDoc" @close="showHelp = false" />
@@ -378,8 +306,9 @@ function openHelp() {
 .app {
   max-width: 60rem;
   margin: 0 auto;
-  padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    max(1.25rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  /* a gap below the status bar too: iOS's soft top-edge blur reaches a little past it */
+  padding: calc(env(safe-area-inset-top, 0px) + 0.75rem) max(1rem, env(safe-area-inset-right))
+    calc(8rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left));
 }
 
 .status-shade {
@@ -392,15 +321,40 @@ function openHelp() {
   background: var(--bg);
 }
 
-.tabs {
+/* The one top bar: menu · tabs · help. Sticky, just below the status bar. */
+.bar {
   position: sticky;
-  /* below the status bar when installed full-screen */
   top: env(safe-area-inset-top, 0px);
   z-index: 30;
-  padding: 0.4rem 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0;
+  margin-bottom: 0.6rem;
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+}
+
+
+.bar-left {
+  position: relative;
+}
+
+/* the Update chip hangs just below the menu button, so the tabs keep their width */
+
+.tabs {
+  min-width: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* Segmented control: a neutral track with a card-coloured pill that slides to the open tab. */
@@ -451,14 +405,16 @@ function openHelp() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  min-height: 40px;
+  gap: 0.3rem;
+  min-height: 32px;
+  min-width: 0;
   border: none;
   background: none;
   color: var(--mute);
   font-weight: 650;
-  font-size: 0.92rem;
-  padding: 0 0.25rem;
+  font-size: 0.86rem;
+  padding: 0 0.2rem;
+  white-space: nowrap;
   transition: color 0.2s;
 }
 
@@ -471,8 +427,9 @@ function openHelp() {
 }
 
 .tab-ic {
-  width: 17px;
-  height: 17px;
+  flex: none;
+  width: 16px;
+  height: 16px;
   stroke-width: 1.75;
 }
 
@@ -575,46 +532,10 @@ function openHelp() {
   min-width: 0;
 }
 
-.update-slot {
-  position: relative;
-}
 
-.update-btn {
-  background: var(--btn-primary-bg);
-  border: 1px solid var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  font-weight: 550;
-  font-size: 0.78rem;
-  padding: 0.3rem 0.6rem;
-  border-radius: var(--btn-radius);
-  white-space: nowrap;
-}
 
-.update-btn:hover {
-  background: var(--btn-primary-hover);
-}
 
-.update-pop {
-  position: absolute;
-  top: calc(100% + 0.35rem);
-  left: 0;
-  z-index: 70;
-  width: max-content;
-  max-width: min(18rem, calc(100vw - 1rem));
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.6rem 0.7rem;
-  background: var(--bg-elev);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
 
-.up-line {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-}
 
 /* Header controls: matte icon buttons, as in the editor's top bar. */
 .head-right {
@@ -625,34 +546,10 @@ function openHelp() {
   gap: 0.35rem;
 }
 
-.head-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid var(--btn-border);
-  border-radius: var(--btn-radius);
-  background: var(--btn-bg);
-  color: var(--btn-text);
-}
 
-.head-btn.narrow {
-  width: 24px;
-}
 
-.head-btn:hover {
-  background: var(--btn-bg-hover);
-  border-color: var(--btn-border-hover);
-}
 
-.head-btn.active {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-}
 
-.head-btn:focus-visible,
 .pop-option:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -751,23 +648,68 @@ function openHelp() {
   font-size: 0.85rem;
 }
 
+/* The footer is docked to the bottom of the screen; the page leaves room for it
+   (padding-bottom on .app). The log opens upward inside it and scrolls. */
 .debug {
-  margin-top: 1.5rem;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 35;
+  max-height: 60dvh;
+  overflow-y: auto;
+  padding: 0.4rem max(1rem, env(safe-area-inset-right)) max(0.45rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
   border-top: 1px solid var(--border);
-  padding-top: 0.5rem;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.debug > * {
+  max-width: 60rem;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .debug-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.35rem;
 }
 
-.build-stamp {
+/* the update dot on the menu button */
+.menu-btn {
+  position: relative;
+}
+
+.update-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
   color: var(--text-muted);
   font-size: 0.72rem;
-  margin-right: auto;
+}
+
+.status-row .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
 }
 
 /* An error the user can't notice is an error they won't report — so the
@@ -812,22 +754,28 @@ function openHelp() {
   opacity: 0.65;
 }
 
-.reload-btn {
-  font-size: 0.72rem;
-  font-weight: 550;
-  padding: 0.15rem 0.5rem;
-  background: var(--btn-bg);
+
+/* footer actions: small rounded pills (not .pill: that's the tab bar's slider) */
+.foot-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 0.75rem;
   border: 1px solid var(--btn-border);
+  border-radius: 999px;
+  background: var(--btn-bg);
   color: var(--btn-text);
-  border-radius: var(--btn-radius);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 550;
 }
 
-.reload-btn:hover {
+.foot-pill:hover {
   background: var(--btn-bg-hover);
   border-color: var(--btn-border-hover);
 }
 
-.reload-btn.update-ready {
+.foot-pill.update-ready {
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-bg);
   color: var(--btn-primary-text);
@@ -856,11 +804,5 @@ function openHelp() {
   color: var(--warn);
 }
 
-.update-btn {
-  min-height: 36px;
-}
 
-.reload-btn {
-  min-height: 32px;
-}
 </style>

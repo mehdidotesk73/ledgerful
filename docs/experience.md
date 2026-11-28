@@ -395,6 +395,26 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.17.3 — 2026-11-28
+- **Fixed:** in the installed app on iPhone the header (title, menu, theme, help) looked blurred and
+  faded even unscrolled. With `apple-mobile-web-app-status-bar-style: black-translucent` the page ran
+  under the status bar, inside iOS's own soft "scroll edge" blur, which nothing in the app can turn
+  off. Now `black`: iOS draws a solid status bar and the page starts below it. (v0.17.1's
+  `.status-shade` strip stays as a guard; its height is 0 now.) iOS may only pick the new style up
+  after the Home Screen app is re-added. The page also keeps a 0.75rem gap below the top safe
+  area (it used to start right at it), since the blur reaches a little past the status bar.
+- **Changed:** one compact top bar, ☰ · Past · Present · Future · ?, instead of a title row plus a
+  tab row (about 55pt back). The app name is now in the menu, the welcome screen and under the icon;
+  the look controls moved into the side menu's header (dark/light + ▾ list of looks, next to ✕), and
+  the menu's sections are always open. The footer is one row: build commit on the left and
+  Saved · installed · persistent on the right, each tapping open its details (`TapTip`).
+- **Changed:** the footer is docked to the bottom of the screen, with View logs / Reload latest as
+  small pills; an update shows as an accent dot on ☰ and an **Update** pill in the side menu's header;
+  the side menu has no ✕ (tap outside or Esc). Gotcha hit on the way: naming the footer buttons
+  `.pill` made them absolutely positioned, because the tab bar's slider already uses `.pill`.
+- **Added:** a shared `.icon-btn` (icon only, no outline or background, soft tint on hover) in
+  `styles/vars.css`; ☰ and Help use it.
+
 ### v0.17.2 — 2026-11-28
 - **Changed:** new backups (zip `index.json` and clipboard JSON) are tagged `app: 'ledgerful'`;
   imports accept `ledgerful` or the old `pocket-master`, so every earlier backup still loads.
