@@ -25,7 +25,7 @@ describe('clipboard export / paste import', () => {
   it('round-trips every projection, the template and every record', () => {
     const text = buildTransferJSON([projection, checking], defaultTemplate(), records)
     const doc = JSON.parse(text)
-    expect(doc.app).toBe('pocket-master')
+    expect(doc.app).toBe('ledgerful')
     expect(doc.records.map((r: { date: string }) => r.date)).toEqual(['2026-11-26', '2026-10-01']) // newest first
 
     const b = parseImportText(text)

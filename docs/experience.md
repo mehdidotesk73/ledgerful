@@ -395,6 +395,11 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.17.2 — 2026-11-28
+- **Changed:** new backups (zip `index.json` and clipboard JSON) are tagged `app: 'ledgerful'`;
+  imports accept `ledgerful` or the old `pocket-master`, so every earlier backup still loads.
+  localStorage keys keep `pocket-master:*` (renaming them needs a migration for no visible gain).
+
 ### v0.17.0 — 2026-11-28
 - **Added:** a welcome screen (`components/WelcomeScreen.vue`), shown once on first open
   (localStorage `pocket-master:welcomed`) and from ☰ → **About Ledgerful**. It's there to earn

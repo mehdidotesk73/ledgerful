@@ -4,8 +4,10 @@ Developer-facing documentation of how the app is structured, how data flows, and
 
 ## §1 — System Overview
 
-The app is **Ledgerful** (formerly Pocket Master). Internal ids keep `pocket-master` on purpose:
-storage keys, the store's `APP_ID`, the transfer format's `app` field and the site address.
+The app is **Ledgerful** (formerly Pocket Master). Backups are tagged `app: 'ledgerful'` (`APP_ID` in
+`store.ts` for zips, `TRANSFER_APP` in `useTracker.ts` for clipboard JSON) and import with either
+that or the old `pocket-master` (`APP_IDS` / `TRANSFER_APPS`). localStorage keys keep the
+`pocket-master:` prefix on purpose.
 
 This is a Vue 3 + TypeScript + Vite single-page app (SPA) that works as a progressive web app (PWA). It provides:
 
@@ -134,7 +136,7 @@ OPFS root
   - *Zip file*: fflate zip of `index.json` + `<id>.<ext>` (`records/<date>.json`, `projection.json`,
     `template.json`); zips in the old `files/<flat id>.<ext>` layout still import. iOS → share sheet
     ("Save to Files"); desktop Chromium → save dialog; else download.
-  - *Clipboard*: `buildTransferJSON` → one JSON document `{ app: 'pocket-master', format: 1,
+  - *Clipboard*: `buildTransferJSON` → one JSON document `{ app: 'ledgerful' (older: 'pocket-master'), format: 1,
     exportedAt, projections[], template, records[] }` (format 2; format 1 with a single
     `projection` still imports) (records newest first). Refused above
     `CLIPBOARD_LIMIT_BYTES` (500 KB) so a paste can't stall a phone; a few years of weekly records is

@@ -532,7 +532,9 @@ export function describeBundle(b: ImportBundle): string {
 }
 
 /** Identifies the clipboard / JSON export format. Bump `format` if its shape changes. */
-export const TRANSFER_APP = 'pocket-master'
+/** Written into clipboard / JSON exports. Older exports say 'pocket-master' (the app's first name); both import. */
+export const TRANSFER_APP = 'ledgerful'
+export const TRANSFER_APPS = [TRANSFER_APP, 'pocket-master']
 export const TRANSFER_FORMAT = 2
 /** Clipboard copies above this size are refused (use the zip): big pastes stall phones. */
 export const CLIPBOARD_LIMIT_BYTES = 500 * 1024
@@ -591,7 +593,7 @@ export function parseImportText(text: string): ImportBundle {
   const addProjection = (p: ProjectionFile) => add(projectionId(p.id), p)
   let kind: ImportBundle['kind']
 
-  if (parsed.app === TRANSFER_APP) {
+  if (TRANSFER_APPS.includes(String(parsed.app))) {
     if (num(parsed.format, 0) > TRANSFER_FORMAT) {
       throw new Error('That export was made by a newer version of the app. Tap “Reload latest” first.')
     }

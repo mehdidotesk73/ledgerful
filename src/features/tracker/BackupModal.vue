@@ -196,7 +196,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
             spellcheck="false"
             autocapitalize="off"
             autocomplete="off"
-            placeholder='{ "app": "pocket-master", … }'
+            placeholder='{ "app": "ledgerful", … }'
           ></textarea>
           <div class="data-actions">
             <button class="btn primary" :disabled="!pasteText.trim()" @click="parsePasted(pasteText)">Read it</button>
