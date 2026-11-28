@@ -1,40 +1,56 @@
 <script setup lang="ts">
 // Side menu: slides out from the left (opened by the ☰ button in the top bar).
-// Sections are collapsible and start collapsed: Records (Import / Export) and
-// Look (dark / light and the looks, moved here from the header to save space).
+// The header holds the name, the look controls (dark / light, and ▾ for the
+// list of looks) and ✕. Sections below are always open: Records (Import /
+// Export); About sits at the bottom.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronRight, Download, Moon, ShieldCheck, Sun, Upload, X } from '@lucide/vue'
+import { ChevronDown, Download, Moon, ShieldCheck, Sun, Upload, X } from '@lucide/vue'
 import { useTheme } from '../lib/useTheme'
 import { THEMES } from '../lib/themes'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'export'): void; (e: 'import'): void; (e: 'about'): void }>()
 
-const recordsOpen = ref(false)
-const lookOpen = ref(false)
 const panel = ref<HTMLElement>()
 
-// ---- look: Dark / Light flips between the chosen looks; the list picks one
-const { theme, mode, setTheme, toggleTheme } = useTheme()
-const looks = (m: 'dark' | 'light') => THEMES.filter((t) => t.mode === m)
+// ---- look: Dark / Light flips between the chosen looks; ▾ picks one
+const { theme, mode, chosen, setTheme, toggleTheme } = useTheme()
+const showLooks = ref(false)
+const lookGroup = ref<HTMLElement>()
+const groups = [
+  { mode: 'dark' as const, label: 'Dark looks', items: THEMES.filter((t) => t.mode === 'dark') },
+  { mode: 'light' as const, label: 'Light looks', items: THEMES.filter((t) => t.mode === 'light') },
+]
+function choose(id: string) {
+  setTheme(id)
+  showLooks.value = false
+}
+function onDocClick(e: MouseEvent) {
+  if (showLooks.value && lookGroup.value && !lookGroup.value.contains(e.target as Node)) showLooks.value = false
+}
 
-// Start collapsed each time the menu opens; move focus into it for keyboards.
+// Move focus into the menu when it opens, for keyboards.
 watch(
   () => props.open,
   (o) => {
-    if (o) {
-      recordsOpen.value = false
-      lookOpen.value = false
-      requestAnimationFrame(() => panel.value?.querySelector<HTMLElement>('button')?.focus())
-    }
+    showLooks.value = false
+    if (o) requestAnimationFrame(() => panel.value?.querySelector<HTMLElement>('button')?.focus())
   },
 )
 
 function onKey(e: KeyboardEvent) {
-  if (props.open && e.key === 'Escape') emit('close')
+  if (!props.open || e.key !== 'Escape') return
+  if (showLooks.value) showLooks.value = false
+  else emit('close')
 }
-onMounted(() => document.addEventListener('keydown', onKey))
-onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
+onMounted(() => {
+  document.addEventListener('keydown', onKey)
+  document.addEventListener('click', onDocClick)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKey)
+  document.removeEventListener('click', onDocClick)
+})
 </script>
 
 <template>
@@ -45,48 +61,54 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <nav v-if="open" ref="panel" class="drawer" aria-label="Menu">
       <div class="top">
         <span class="title">Ledgerful</span>
-        <button class="x" aria-label="Close menu" @click="emit('close')"><X class="ic" aria-hidden="true" /></button>
+        <div class="top-right">
+          <div ref="lookGroup" class="split">
+            <button
+              class="hbtn"
+              :title="`Look: ${theme.label}. Tap for your ${mode === 'light' ? 'dark' : 'light'} look.`"
+              :aria-label="`Switch to your ${mode === 'light' ? 'dark' : 'light'} look`"
+              @click="toggleTheme"
+            >
+              <component :is="mode === 'light' ? Sun : Moon" class="ic" aria-hidden="true" />
+            </button>
+            <button
+              class="hbtn narrow"
+              :class="{ on: showLooks }"
+              :aria-expanded="showLooks"
+              aria-haspopup="menu"
+              :aria-label="`Look: ${theme.label}. Choose another`"
+              @click="showLooks = !showLooks"
+            >
+              <ChevronDown class="ic" aria-hidden="true" />
+            </button>
+            <div v-if="showLooks" class="looks-pop" role="menu" aria-label="Look">
+              <template v-for="g in groups" :key="g.mode">
+                <span class="pop-title">{{ g.label }}</span>
+                <button
+                  v-for="t in g.items"
+                  :key="t.id"
+                  class="pop-option"
+                  :class="{ active: theme.id === t.id }"
+                  role="menuitemradio"
+                  :aria-checked="theme.id === t.id"
+                  :title="chosen[t.mode] === t.id && theme.id !== t.id ? `Your ${t.mode} look` : undefined"
+                  @click="choose(t.id)"
+                >
+                  <span class="swatch" :style="{ background: t.bg, color: t.swatch }" aria-hidden="true">●</span>
+                  {{ t.label }}
+                </button>
+              </template>
+            </div>
+          </div>
+          <button class="x" aria-label="Close menu" @click="emit('close')"><X class="ic" aria-hidden="true" /></button>
+        </div>
       </div>
 
       <section class="section">
-        <button
-          class="section-head"
-          :aria-expanded="recordsOpen"
-          aria-controls="menu-records"
-          @click="recordsOpen = !recordsOpen"
-        >
-          <ChevronRight class="ic chev" :class="{ open: recordsOpen }" aria-hidden="true" />
-          Records
-        </button>
-        <div v-show="recordsOpen" id="menu-records" class="section-body">
+        <h2 class="section-head">Records</h2>
+        <div class="section-body">
           <button class="tag-btn" @click="emit('import')"><Upload class="ic" aria-hidden="true" />Import</button>
           <button class="tag-btn" @click="emit('export')"><Download class="ic" aria-hidden="true" />Export</button>
-        </div>
-      </section>
-
-      <section class="section">
-        <button class="section-head" :aria-expanded="lookOpen" aria-controls="menu-look" @click="lookOpen = !lookOpen">
-          <ChevronRight class="ic chev" :class="{ open: lookOpen }" aria-hidden="true" />
-          Look
-          <span class="look-now">{{ theme.label }}</span>
-        </button>
-        <div v-show="lookOpen" id="menu-look" class="section-body look">
-          <button class="tag-btn" @click="toggleTheme">
-            <component :is="mode === 'light' ? Moon : Sun" class="ic" aria-hidden="true" />{{ mode === 'light' ? 'Switch to dark' : 'Switch to light' }}
-          </button>
-          <div class="looks" role="radiogroup" aria-label="Look">
-            <button
-              v-for="t in looks(mode)"
-              :key="t.id"
-              class="tag-btn"
-              role="radio"
-              :class="{ on: theme.id === t.id }"
-              :aria-checked="theme.id === t.id"
-              @click="setTheme(t.id)"
-            >
-              <span class="swatch" :style="{ background: t.bg, color: t.swatch }" aria-hidden="true">●</span>{{ t.label }}
-            </button>
-          </div>
         </div>
       </section>
 
@@ -127,6 +149,94 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   margin-bottom: 0.75rem;
 }
 
+.top-right {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* look: a split button, dark/light on the left and ▾ for the list */
+.split {
+  position: relative;
+  display: flex;
+}
+
+.hbtn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--btn-border);
+  background: var(--btn-bg);
+  color: var(--btn-text);
+}
+
+.hbtn:first-child {
+  border-radius: var(--btn-radius) 0 0 var(--btn-radius);
+}
+
+.hbtn.narrow {
+  width: 26px;
+  border-left: none;
+  border-radius: 0 var(--btn-radius) var(--btn-radius) 0;
+}
+
+.hbtn.on {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+}
+
+.looks-pop {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  gap: 0.1rem;
+  min-width: 13.5rem;
+  padding: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--panel);
+  box-shadow: 0 10px 24px rgba(var(--shadow-rgb), 0.4);
+}
+
+.pop-title {
+  padding: 0.35rem 0.45rem 0.15rem;
+  color: var(--mute);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pop-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 36px;
+  padding: 0 0.5rem;
+  border: none;
+  border-radius: 0.4rem;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.pop-option:hover,
+.pop-option.active {
+  background: var(--panel-2);
+}
+
+.pop-option.active {
+  font-weight: 650;
+}
+
 .title {
   font-family: var(--font-display);
   font-weight: 600;
@@ -154,17 +264,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 }
 
 .section-head {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: var(--tap);
-  padding: 0 0.2rem;
-  border: none;
-  background: none;
-  color: var(--ink);
-  font-weight: 650;
-  text-align: left;
+  margin: 0;
+  font-family: inherit;
+  padding: 0.6rem 0.2rem 0.45rem;
+  color: var(--mute);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .about {
@@ -182,44 +289,18 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   text-align: left;
 }
 
-.chev {
-  color: var(--mute);
-  transition: transform 0.15s ease;
-}
 
-.chev.open {
-  transform: rotate(90deg);
-}
 
 .section-body {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  padding: 0 0.2rem 0.75rem 1.65rem;
+  padding: 0 0.2rem 0.75rem;
 }
 
-.look-now {
-  margin-left: auto;
-  font-weight: 500;
-  font-size: 0.8rem;
-  color: var(--mute);
-}
 
-.section-body.look {
-  flex-direction: column;
-  align-items: flex-start;
-}
 
-.looks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
 
-.tag-btn.on {
-  border-color: var(--accent);
-  color: var(--ink);
-}
 
 .swatch {
   display: inline-grid;

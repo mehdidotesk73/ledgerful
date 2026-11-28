@@ -405,7 +405,8 @@ on focus, and reject more than two decimals instead of rounding them away.
   area (it used to start right at it), since the blur reaches a little past the status bar.
 - **Changed:** one compact top bar, ☰ · Past · Present · Future · ?, instead of a title row plus a
   tab row (about 55pt back). The app name is now in the menu, the welcome screen and under the icon;
-  the look picker moved into ☰ → **Look**. The footer is one row: build commit on the left and
+  the look controls moved into the side menu's header (dark/light + ▾ list of looks, next to ✕), and
+  the menu's sections are always open. The footer is one row: build commit on the left and
   Saved · installed · persistent on the right, each tapping open its details (`TapTip`).
 
 ### v0.17.2 — 2026-11-28

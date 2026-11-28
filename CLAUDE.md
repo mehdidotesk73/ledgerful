@@ -61,7 +61,7 @@ How the calculations, storage and update flow work is written up in `docs/system
 (§3 storage, §3b screens, §4 / §4a calculations, §8 updates). Read it before changing behaviour.
 
 The entire app is wrapped in a compact top bar and a footer. The **top bar** is one sticky row: ☰
-(opens `SideMenu`: Records import/export, **Look** = dark/light and the looks, About), the Past ·
+(opens `SideMenu`: the look controls — dark/light and ▾ the looks — next to ✕ in its header; Records import/export, always open; About), the Past ·
 Present · Future tabs, and Help (the conceptual-docs modal); an "Update" chip hangs under ☰ when a
 newer PWA build is live. The app name is a visually hidden `h1` (it shows in the menu, the welcome
 screen and under the Home Screen icon). The **footer** is one row, the build commit on the left and
@@ -176,7 +176,7 @@ src/
   components/
     HelpModal.vue          renders docs/concepts/*.md into the Help modal (one tab per file)
     InstallHint.vue        iOS "Add to Home Screen" instructions / Chromium Install button
-    SideMenu.vue           ☰ drawer (Records → Import / Export, Look, About)
+    SideMenu.vue           ☰ drawer (header: look controls + ✕; Records → Import / Export; About)
     InfoTip.vue            ⓘ button that shows / hides an explanation (chart notes, linked amounts)
     TapTip.vue             a tappable label with a small pop-up of details (footer build / save state)
     WelcomeScreen.vue      landing / welcome: what the app is + data privacy; first open, and ☰ → About
