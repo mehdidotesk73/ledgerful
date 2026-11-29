@@ -6,7 +6,7 @@
 // Green = it went up that day, red = down. Tap a candle to read it.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { DayCandle } from '../../lib/analysis'
-import { dayNum, fmtDate, fmtMoney, fmtTime, fromDayNum, monthFromIndex, monthIndex, monthLabel, ymd } from '../../lib/money'
+import { dayNum, fmtAxis, fmtDate, fmtMoney, fmtTime, fromDayNum, monthFromIndex, monthIndex, monthLabel, ymd } from '../../lib/money'
 
 /** `show` hides rising or falling days without changing the scale. */
 const props = withDefaults(defineProps<{ candles: DayCandle[]; show?: 'both' | 'up' | 'down'; height?: number }>(), { show: 'both', height: 220 })
@@ -31,11 +31,6 @@ function niceStep(range: number, target: number) {
   const mag = 10 ** Math.floor(Math.log10(raw || 1))
   const n = raw / mag
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag
-}
-const fmtAxis = (v: number) => {
-  const a = Math.abs(v)
-  const s = a >= 10_000 ? `$${Math.round(a / 1000)}k` : a >= 1000 ? `$${(a / 1000).toFixed(1).replace(/\.0$/, '')}k` : `$${Math.round(a)}`
-  return v < 0 ? `(${s})` : s
 }
 const up = (c: DayCandle) => c.close >= c.open
 

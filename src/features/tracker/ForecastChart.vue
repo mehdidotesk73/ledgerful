@@ -8,7 +8,7 @@
 // money in up from zero, money out down). The line is the running total,
 // drawn point to point through those days.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { fmtDate, fmtMoney, fromDayNum, monthIndex, monthLabel, monthFromIndex, dayNum, ymd } from '../../lib/money'
+import { dayNum, fmtAxis, fmtDate, fmtMoney, fromDayNum, monthFromIndex, monthIndex, monthLabel, ymd } from '../../lib/money'
 
 export interface Segment {
   id: string
@@ -146,12 +146,6 @@ const geom = computed(() => {
 
   return { W, H, sx, sy, bw, bars, yTicks, xTicks, pastPath, linePath, zeroY: sy(0) }
 })
-
-const fmtAxis = (v: number) => {
-  const a = Math.abs(v)
-  const s = a >= 10_000 ? `$${Math.round(a / 1000)}k` : a >= 1000 ? `$${(a / 1000).toFixed(1).replace(/\.0$/, '')}k` : `$${Math.round(a)}`
-  return v < 0 ? `(${s})` : s
-}
 
 // ---- tap / hover: nearest bar's breakdown
 const active = ref<number | null>(null)

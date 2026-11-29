@@ -266,7 +266,7 @@ const rows = computed(() =>
             {{ fmtDateTime(latest.at, { short: true }) }}) over {{ shown.horizonDays }} days
           </template>
           <template v-else>
-            No records yet, so this starts from <b class="money">$0.00</b> today over {{ shown.horizonDays }} days. Save a
+            No records yet, so this starts from <b class="money">{{ fmtMoney(0) }}</b> today over {{ shown.horizonDays }} days. Save a
             record on Present to start from your real balances.
           </template>
           <span v-if="forecastEdit || itemEdit" class="draft-tag">preview</span>

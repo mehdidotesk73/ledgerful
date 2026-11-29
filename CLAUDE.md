@@ -65,7 +65,7 @@ How the calculations, storage and update flow work is written up in `docs/system
 The entire app is wrapped in a compact top bar and a footer docked to the bottom of the screen. The
 **top bar** is one sticky row: ☰ (opens `SideMenu`, which closes on a tap outside it or Esc: its
 header has the name, an **Update** pill when a newer PWA build is live, and the look controls —
-dark/light and ▾ the looks; Records import/export, always open; an App section with Install app when the browser offers it; About), the Past · Present · Future
+dark/light and ▾ the looks; Records import/export, always open; Settings with the money unit; an App section with Install app when the browser offers it; About), the Past · Present · Future
 tabs, and Help (the conceptual-docs modal). A newer build shows as an accent dot on ☰. The app name is a visually hidden `h1` (it shows in the menu, the welcome
 screen and under the Home Screen icon). The **footer** is one row, the build commit on the left and
 Saved · installed · persistent on the right, each a `TapTip` whose pop-up holds the details (build
@@ -156,7 +156,8 @@ src/
   env.d.ts                 ambient types: vite/client, PWA virtual module, __BUILD_ID__/__BUILD_TIME__
   styles/                  vars.css, themes.css
   lib/
-    money.ts               cents helpers, currency formatting, day-number + local datetime helpers
+    money.ts               cents helpers, formatting in the chosen unit (unit, fmtMoney, fmtAxis), day numbers + local datetimes
+    useUnit.ts             the money unit ($ / € / custom), kept in localStorage; presets for ☰ → Settings
     finance.ts             records (sheet, upsert), schedules (every N unit), windows, project()
     analysis.ts            Past charts: lineSeries, windowMix, dailyCandles
     installPrompt.ts       catches Chromium's install offer at startup; canInstall / promptInstall()
@@ -181,7 +182,7 @@ src/
   components/
     HelpModal.vue          renders docs/concepts/*.md into the Help modal (one tab per file)
     InstallHint.vue        iOS "Add to Home Screen" instructions / Chromium Install button
-    SideMenu.vue           ☰ drawer (header: Update pill + look controls; Records → Import / Export; App → Install app; About)
+    SideMenu.vue           ☰ drawer (header: Update pill + look controls; Records → Import / Export; Settings → Unit; App → Install app; About)
     InfoTip.vue            ⓘ button that shows / hides an explanation (chart notes, linked amounts)
     TapTip.vue             a tappable label with a small pop-up of details (footer build / save state)
     StatCard.vue           minimal figure card: optional title, the label (the figure, large), optional description
@@ -212,6 +213,8 @@ package-lock.json              committed — CI runs `npm ci` and needs it
 - **Charts are hand-rolled SVG** (`LineChart`, `ForecastChart`, `DonutChart`, `CandleChart`), x = day
   number (or `atNum` for timed records), y = dollars. No chart library.
 - **Pure logic lives in `src/lib/`** — keep new computation there and keep components thin.
+- **Show money with `fmtMoney` / `fmtAxis`**, never a literal `$`: the unit is the user's choice
+  (☰ → Settings), a display label only.
 - **Money is summed in integer cents** (`toCents`/`fromCents`); stored values are dollars rounded to
   cents. **Dates are local `YYYY-MM-DD` strings** (a record's `at` is a local datetime); do day
   arithmetic with `dayNum()` / `atNum()`, never `Date` objects, so time zones/DST can't shift a date.

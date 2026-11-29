@@ -188,7 +188,14 @@ and from Present's backup nudge. The New record sheet (`RecordModal`) is a compa
 toggle · amount · ✕, with a drag grip on the left (pointer events; a row swaps with its neighbour
 once the gap it leaves exceeds the neighbour's still-visible height, i.e. past its midpoint). New
 records take the latest record's row order. Negative money displays as ($1.00) everywhere
-(`fmtMoney`, `fmtPlain`; fields show it only when not focused). The sign is a button because the iPhone decimal keypad has no minus key; typing a
+(`fmtMoney`, `fmtPlain`; fields show it only when not focused). **Enter** in an amount blurs it
+(`enterkeyhint="done"`), which places the value. **Unit:** `fmtMoney` and `fmtAxis` (chart
+labels) put the unit from `money.ts`'s reactive `unit` (`{ symbol, after }`, default `$` before)
+on a plain en-US number: one-character symbols hug the number (`€1,234.56`), longer ones get a
+space (`CHF 1,234.56`), `after` puts it behind (`1,234.56 kr`). `parseMoney` strips the unit (and
+`$ € £ ¥`) unless the unit could be part of a number. `lib/useUnit.ts` keeps it in localStorage
+(`pocket-master:unit`, like the look), loaded from `main.ts` before mount, and lists the presets
+for ☰ → Settings. A display label only: stored amounts and backups have no unit, nothing converts. The sign is a button because the iPhone decimal keypad has no minus key; typing a
 leading `-` on a keyboard also flips it. An amount can be a **formula** (`=` first, e.g.
 `=(1000+500)/2`): `lib/formula.ts` (`evalFormula`) is a small recursive-descent parser for numbers,
 `+ − × ÷`, brackets and unary minus, nothing else (no `eval`), rounded to cents. The row's ± applies

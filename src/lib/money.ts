@@ -1,4 +1,5 @@
-// Money and calendar-date helpers. Pure; no Vue, no storage.
+// Money and calendar-date helpers. Pure apart from the display unit (a small
+// reactive object, so amounts re-render when it changes); no storage.
 //
 // Money: amounts are stored as dollars rounded to cents, but every sum is done
 // in integer cents so 0.1 + 0.2 never shows up on screen.
@@ -6,6 +7,8 @@
 // Dates: a calendar date is a local 'YYYY-MM-DD' string. Arithmetic goes
 // through a "day number" (days since 1970-01-01 in UTC), so time zones and DST
 // can never move a date by one.
+
+import { reactive } from 'vue'
 
 export type ISODate = string // 'YYYY-MM-DD'
 
@@ -25,20 +28,58 @@ export function roundMoney(dollars: number): number {
   return fromCents(toCents(dollars))
 }
 
-const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
-const usd0 = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 0,
-})
+// ---------------------------------------------------------------- unit
+// The money unit shown with every amount: $ by default, € or any symbol or word
+// the user types (Settings in the side menu). It's only a label: amounts are
+// stored as plain numbers, so switching it never converts anything. Reactive,
+// so everything formatted with it re-renders when it changes.
 
-/** $1,234.56, and negatives in parentheses: ($1,234.56). `sign` adds + to positives. */
+export interface MoneyUnit {
+  /** As shown, e.g. "$", "€", "CHF", "kr". */
+  symbol: string
+  /** True: "1,234.56 kr"; false: "$1,234.56". */
+  after: boolean
+}
+
+export const DEFAULT_UNIT: MoneyUnit = { symbol: '$', after: false }
+export const unit = reactive<MoneyUnit>({ ...DEFAULT_UNIT })
+
+/** Clean up a unit before using it: trimmed, at most 8 characters, never empty. */
+export function normalizeUnit(raw: Partial<MoneyUnit> | null | undefined): MoneyUnit {
+  const symbol = typeof raw?.symbol === 'string' ? raw.symbol.trim().slice(0, 8) : ''
+  if (!symbol) return { ...DEFAULT_UNIT }
+  return { symbol, after: raw?.after === true }
+}
+
+export function setUnit(u: Partial<MoneyUnit>): void {
+  Object.assign(unit, normalizeUnit(u))
+}
+
+/** Put the unit on an already formatted number: "$1,234.56", "CHF 1,234.56", "1,234.56 kr". */
+export function withUnit(number: string): string {
+  const { symbol, after } = unit
+  if (after) return `${number} ${symbol}`
+  return symbol.length > 1 ? `${symbol} ${number}` : `${symbol}${number}`
+}
+
+const num2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const num0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+
+/** $1,234.56, and negatives in parentheses: ($1,234.56). `sign` adds + to positives. In the chosen unit. */
 export function fmtMoney(dollars: number, opts: { whole?: boolean; sign?: boolean } = {}): string {
   const v = Object.is(dollars, -0) ? 0 : dollars
-  const s = (opts.whole ? usd0 : usd).format(Math.abs(v))
+  const s = withUnit((opts.whole ? num0 : num2).format(Math.abs(v)))
   if (v < 0 && Math.round(Math.abs(v) * 100) !== 0) return `(${s})`
   if (opts.sign && v > 0) return `+${s}`
   return s
+}
+
+/** A short label for a chart axis: $950, $1.5k, $12k, ($3k). In the chosen unit. */
+export function fmtAxis(v: number): string {
+  const a = Math.abs(v)
+  const n = a >= 10_000 ? `${Math.round(a / 1000)}k` : a >= 1000 ? `${(a / 1000).toFixed(1).replace(/\.0$/, '')}k` : `${Math.round(a)}`
+  const s = withUnit(n)
+  return v < 0 ? `(${s})` : s
 }
 
 /** A bare amount for a field that isn't being edited: 730.48, or (730.48) when negative. */
@@ -60,7 +101,9 @@ export function fmtCents(cents: number, opts: { whole?: boolean; sign?: boolean 
 export function parseMoney(input: string | number | null | undefined): number | null {
   if (input == null) return null
   if (typeof input === 'number') return Number.isFinite(input) ? roundMoney(input) : null
-  let cleaned = input.replace(/[$,\s]/g, '').replace(/[−–]/g, '-')
+  // The unit is stripped too, unless it could be part of a number ("." or "-").
+  const own = /[\d.,()\-−–]/.test(unit.symbol) ? '' : unit.symbol
+  let cleaned = (own ? input.split(own).join('') : input).replace(/[$€£¥,\s]/g, '').replace(/[−–]/g, '-')
   const paren = /^\((.*)\)$/.exec(cleaned)
   if (paren) cleaned = `-${paren[1].replace(/^-/, '')}`
   if (cleaned === '' || cleaned === '-' || cleaned === '.') return null

@@ -35,7 +35,7 @@ const zeros = computed(() => props.record.lines.filter((l) => l.amount === 0))
       <span>Total owed</span><span class="money">{{ fmtMoney(record.liabilities) }}</span>
     </div>
 
-    <p v-if="zeros.length" class="zeros muted small">At $0: {{ zeros.map((z) => z.name).join(', ') }}</p>
+    <p v-if="zeros.length" class="zeros muted small">At {{ fmtMoney(0) }}: {{ zeros.map((z) => z.name).join(', ') }}</p>
 
     <div class="left-so-far">
       <span>Net equity</span>

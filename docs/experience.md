@@ -400,6 +400,14 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.19.0 — 2026-11-29
+- **Added:** a money unit in **☰ → Settings**: Dollar ($), Euro (€), or Custom (any symbol or word,
+  typed or pasted, before or after the number). Every amount, chart label and typed field follows
+  it; it's a display label only, so nothing is converted and backups don't carry it. Kept on the
+  device like the look (`lib/useUnit.ts`); formatting in `money.ts` (`unit`, `withUnit`, `fmtAxis`,
+  which replaces the three charts' copies). Hard-coded `$0` texts now use `fmtMoney(0)`.
+- **Added:** **Enter** in a record amount places it (the field lets go, the phone keyboard closes).
+
 ### v0.18.1 — 2026-11-29
 - **Fixed:** the Install button never appeared in desktop Chrome (and stopped appearing in Edge).
   Chromium's `beforeinstallprompt` fires once, early in the load; `InstallHint` only listened once

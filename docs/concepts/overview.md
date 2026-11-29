@@ -15,6 +15,8 @@ Your latest record is your live position. Earlier records become your history, w
 
 ## Where is my data?
 
+**☰ → Settings → Unit** picks the money unit shown with every amount: **Dollar ($)**, **Euro (€)**, or **Custom**, where you type or paste any symbol or word (like £, kr or CHF) and choose whether it goes before or after the number. It's only a label: nothing is converted.
+
 **☰ → About Ledgerful** shows the welcome screen again: how your records are kept, in short.
 
 Only on this device, inside this app. Nothing is sent anywhere, and there are no accounts.
