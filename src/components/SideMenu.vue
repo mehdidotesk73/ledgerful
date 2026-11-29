@@ -5,7 +5,8 @@
 // button: tapping outside it (or Esc) closes it. Sections below are always
 // open: Records (Import / Export); About sits at the bottom.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronDown, Download, Moon, RefreshCw, ShieldCheck, Sun, Upload } from '@lucide/vue'
+import { ChevronDown, Download, MonitorDown, Moon, RefreshCw, ShieldCheck, Sun, Upload } from '@lucide/vue'
+import { canInstall, promptInstall } from '../lib/installPrompt'
 import { useTheme } from '../lib/useTheme'
 import { THEMES } from '../lib/themes'
 
@@ -114,6 +115,11 @@ onBeforeUnmount(() => {
           <button class="tag-btn" @click="emit('export')"><Download class="ic" aria-hidden="true" />Export</button>
         </div>
       </section>
+
+      <!-- Only when the browser offers it (Chromium, not yet installed); the banner can be dismissed, this can't. -->
+      <button v-if="canInstall" class="tag-btn install-btn" @click="promptInstall(); emit('close')">
+        <MonitorDown class="ic" aria-hidden="true" />Install app
+      </button>
 
       <button class="about" @click="emit('about')"><ShieldCheck class="ic" aria-hidden="true" />About Ledgerful</button>
     </nav>
@@ -287,6 +293,10 @@ onBeforeUnmount(() => {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.install-btn {
+  align-self: flex-start;
 }
 
 .about {

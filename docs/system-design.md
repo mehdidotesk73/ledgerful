@@ -338,7 +338,11 @@ then the forced reload.
 180×180 opaque `apple-touch-icon.png`; `index.html` has the `apple-mobile-web-app-*` meta tags.
 Safe-area insets pad the shell, tab bar, modal header/footer and draft bars. `InstallHint.vue` shows
 iOS instructions (no install prompt exists there) or a Chromium Install button, and a stronger
-warning in a browser tab that already holds data.
+warning in a browser tab that already holds data. Chromium's offer (`beforeinstallprompt`) fires
+once, early, and is lost if nothing listens; the banner mounts only after the store loads, so the
+offer is caught at startup by `lib/installPrompt.ts` (imported in `main.ts` before mount), which
+exposes `canInstall` / `promptInstall()`. The side menu shows **Install app** whenever
+`canInstall`, so installing doesn't depend on a banner that can be dismissed for a week.
 
 ## §9 — Glossary
 

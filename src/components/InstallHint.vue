@@ -4,6 +4,7 @@
 // Install button via beforeinstallprompt. Hidden inside the installed app.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { isStandalone } from '../lib/storage/store'
+import { canInstall, promptInstall } from '../lib/installPrompt'
 
 const props = defineProps<{ hasData: boolean }>()
 
@@ -22,32 +23,14 @@ try {
   /* private mode */
 }
 
-type BIPEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
-const deferred = ref<BIPEvent | null>(null)
-function onBIP(e: Event) {
-  e.preventDefault()
-  deferred.value = e as BIPEvent
-}
+// The install offer itself is caught at startup (lib/installPrompt.ts): it can
+// fire before this banner mounts.
 function onInstalled() {
-  deferred.value = null
   standalone.value = true
 }
-onMounted(() => {
-  window.addEventListener('beforeinstallprompt', onBIP)
-  window.addEventListener('appinstalled', onInstalled)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('beforeinstallprompt', onBIP)
-  window.removeEventListener('appinstalled', onInstalled)
-})
-
-async function install() {
-  const ev = deferred.value
-  if (!ev) return
-  await ev.prompt()
-  await ev.userChoice.catch(() => null)
-  deferred.value = null
-}
+onMounted(() => window.addEventListener('appinstalled', onInstalled))
+onBeforeUnmount(() => window.removeEventListener('appinstalled', onInstalled))
+const install = () => promptInstall()
 
 function dismiss() {
   dismissedRecently.value = true
@@ -65,7 +48,7 @@ const show = computed(() => {
   if (standalone.value) return false
   if (strong.value) return true
   if (dismissedRecently.value) return false
-  return isIOS || !!deferred.value
+  return isIOS || canInstall.value
 })
 </script>
 
@@ -88,7 +71,7 @@ const show = computed(() => {
       </span>
     </div>
     <div class="btns">
-      <button v-if="deferred" class="btn primary" @click="install">Install</button>
+      <button v-if="canInstall" class="btn primary" @click="install">Install</button>
       <button v-if="!strong" class="btn ghost" @click="dismiss">Not now</button>
     </div>
     <span v-if="isIOS && !isIPad" class="arrow down" aria-hidden="true">↓</span>
