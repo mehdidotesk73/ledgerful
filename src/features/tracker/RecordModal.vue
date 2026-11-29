@@ -147,7 +147,8 @@ function shownAmount(r: Row): string {
     const v = evalFormula(r.text)
     if (v == null) return r.text
     const out = (r.negative ? -1 : 1) * v
-    return `ƒ ${out < -0.004 ? `(${Math.abs(out).toFixed(2)})` : Math.abs(out).toFixed(2)}`
+    // Just the result, like any amount: the formula shows only while editing.
+    return out < -0.004 ? `(${Math.abs(out).toFixed(2)})` : Math.abs(out).toFixed(2)
   }
   const v = parseMoney(r.text)
   if (r.text.trim() === '' || v == null) return r.text
@@ -577,7 +578,7 @@ onBeforeUnmount(() => {
   position: relative;
   background: var(--panel);
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 30px 6rem 40px;
+  grid-template-columns: 24px minmax(0, 1fr) 30px 6.75rem 40px;
   align-items: center;
   gap: 0.25rem;
   min-height: var(--tap);

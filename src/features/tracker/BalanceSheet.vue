@@ -18,7 +18,7 @@ const zeros = computed(() => props.record.lines.filter((l) => l.amount === 0))
     <h3 class="group">Owned</h3>
     <div v-for="l in assets" :key="l.id" class="row">
       <span class="name">{{ l.name }}</span>
-      <span class="money"><span v-if="l.formula" class="fx" :title="l.formula">ƒ</span>{{ fmtMoney(l.amount) }}</span>
+      <span class="money">{{ fmtMoney(l.amount) }}</span>
     </div>
     <div v-if="!assets.length" class="row muted small">None</div>
     <div class="row total">
@@ -28,7 +28,7 @@ const zeros = computed(() => props.record.lines.filter((l) => l.amount === 0))
     <h3 class="group">Owed</h3>
     <div v-for="l in liabilities" :key="l.id" class="row">
       <span class="name">{{ l.name }}</span>
-      <span class="money"><span v-if="l.formula" class="fx" :title="l.formula">ƒ</span>{{ fmtMoney(l.amount) }}</span>
+      <span class="money">{{ fmtMoney(l.amount) }}</span>
     </div>
     <div v-if="!liabilities.length" class="row muted small">None</div>
     <div class="row total">
@@ -94,11 +94,5 @@ const zeros = computed(() => props.record.lines.filter((l) => l.amount === 0))
   font-weight: 600;
   font-size: clamp(2rem, 9vw, 2.75rem);
   line-height: 1;
-}
-.fx {
-  margin-right: 0.3rem;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-style: italic;
-  color: var(--mute);
 }
 </style>

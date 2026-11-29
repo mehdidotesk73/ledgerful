@@ -408,6 +408,11 @@ on focus, and reject more than two decimals instead of rounding them away.
   which replaces the three charts' copies). Hard-coded `$0` texts now use `fmtMoney(0)`.
 - **Added:** **Enter** in a record amount places it (the field lets go, the phone keyboard closes).
 
+### v0.18.2 — 2026-11-29
+- **Changed:** a formula amount reads as its plain result, like any other amount, both in the record
+  sheet (no "ƒ" prefix) and on the balance sheet (no ƒ marker). The formula only shows while editing
+  that field. The amount column is a little wider, so (12,177.20)-sized values aren't clipped.
+
 ### v0.18.1 — 2026-11-29
 - **Fixed:** the Install button never appeared in desktop Chrome (and stopped appearing in Edge).
   Chromium's `beforeinstallprompt` fires once, early in the load; `InstallHint` only listened once

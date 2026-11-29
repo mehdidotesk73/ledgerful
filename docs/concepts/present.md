@@ -19,7 +19,7 @@ Tap **+ New record**. You get a compact list of rows, already filled in from you
 - Drag the **⠿** grip on the left of a row to move it. New records keep the order of your latest record.
 - **+ Add row** adds a line; **✕** removes one.
 - **Enter** places the amount you're typing: the field closes and shows the value as it will be saved.
-- **Formulas:** an amount can be worked out for you. Tap the amount, then **ƒ** (it takes the place of ✕ while you're typing there), and type after the **=**, like **=(1000+500)/2**. Numbers, **+ − × ÷** (or `* /`) and brackets work. The line keeps the formula, so it comes back ready to change next time; everything else (totals, charts, forecasts) uses the result, $750.00. The **+ / −** toggle still decides have or owe. Tap **ƒ** again to drop the formula and keep just the number. Amounts from a formula show a small **ƒ** on the balance sheet.
+- **Formulas:** an amount can be worked out for you. Tap the amount, then **ƒ** (it takes the place of ✕ while you're typing there), and type after the **=**, like **=(1000+500)/2**. Numbers, **+ − × ÷** (or `* /`) and brackets work. The line keeps the formula, so it comes back ready to change next time; everything else (totals, charts, forecasts) uses the result, $750.00. The **+ / −** toggle still decides have or owe. Tap **ƒ** again to drop the formula and keep just the number.
 - **Save as template** makes the current rows the starting list for every new record from now on.
 - **Each record has a date and time**, set to now when you open it; change either if you're catching up. You can save as many as you like on the same day. The latest one is your live position.
 - **Edit latest** opens your most recent record to change it. Older ones open from the Past tab.
