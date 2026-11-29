@@ -37,7 +37,6 @@ function notNow() {
   dismissed.value = true
   showSteps.value = false
 }
-const isIPhone = browser.family === 'ios' && !/iPad/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1)
 </script>
 
 <template>
@@ -45,7 +44,7 @@ const isIPhone = browser.family === 'ios' && !/iPad/.test(navigator.userAgent) &
     v-if="show"
     ref="root"
     class="install"
-    :class="{ strong, iphone: isIPhone && !strong }"
+    :class="{ strong }"
     role="note"
   >
     <div class="text">
@@ -83,7 +82,6 @@ const isIPhone = browser.family === 'ios' && !/iPad/.test(navigator.userAgent) &
       </button>
       <button v-if="!strong" class="btn ghost" @click="notNow">Not now</button>
     </div>
-    <span v-if="isIPhone && !strong" class="arrow down" aria-hidden="true">↓</span>
   </aside>
 </template>
 
@@ -127,36 +125,4 @@ const isIPhone = browser.family === 'ios' && !/iPad/.test(navigator.userAgent) &
   gap: 0.4rem;
 }
 
-/* On iPhone Safari the Share control lives in the bottom bar, so point there. */
-.install.iphone:not(.strong) {
-  position: fixed;
-  z-index: 60;
-  left: 0.75rem;
-  right: 0.75rem;
-  bottom: calc(0.75rem + env(safe-area-inset-bottom));
-  margin: 0;
-  box-shadow: var(--shadow);
-}
-
-.arrow {
-  display: none;
-}
-
-.install.iphone:not(.strong) .arrow {
-  display: block;
-  position: absolute;
-  left: 50%;
-  bottom: -1.6rem;
-  transform: translateX(-50%);
-  color: var(--accent);
-  font-size: 1.4rem;
-  font-weight: 600;
-  animation: bob 1.4s ease-in-out infinite;
-}
-
-@keyframes bob {
-  50% {
-    transform: translate(-50%, 4px);
-  }
-}
 </style>

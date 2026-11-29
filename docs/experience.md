@@ -208,7 +208,8 @@ month. With plain amounts, the forecast total on any day is on the Future chart.
 
 ## Patterns Worth Reusing
 
-- **Tab vs app is one check: any `display-mode` but `browser`** (plus iOS `navigator.standalone`).
+- **Tab vs app: `display-mode: browser` means tab, and it wins** (plus iOS `navigator.standalone`
+  first). Otherwise any app mode means app. An Edge tab on a Mac also matched an app mode.
   Checking only `standalone` misses app windows that report `minimal-ui` or
   `window-controls-overlay`. And `persisted()` says nothing about tab vs app: Chrome grants it to
   busy tabs too, and closing a tab never deletes a site's storage.
@@ -420,6 +421,11 @@ on focus, and reject more than two decimals instead of rounding them away.
 - **Changed:** the footer's right side is **App** or **Tab**, with "Saving…" / "Save failed" only
   while true. Persistent, the browser and the data size moved into its pop-up. The Export sheet says
   "Running as: the installed app / a Chrome tab".
+- **Fixed:** an Edge tab on a Mac reported itself as the app. A normal tab (`display-mode: browser`)
+  now wins over any app mode the browser also reports, and the start-up log records what the browser
+  said (`windowReport()`: "display-mode: browser; iOS standalone: n/a → Tab (Edge)").
+- **Changed:** the iPhone install banner sits at the top like the others, no longer pinned over the
+  docked footer (which hid the App / Tab status).
 - **Fixed:** the footer pop-ups were invisible: the docked footer clipped (`overflow-y: auto`)
   anything opening above it. The log now scrolls in its own box instead.
 

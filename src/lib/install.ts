@@ -20,10 +20,22 @@ import { computed, ref, shallowRef } from 'vue'
 
 const APP_MODES = ['standalone', 'minimal-ui', 'fullscreen', 'window-controls-overlay']
 
+const mode = (m: string) => !!window.matchMedia?.(`(display-mode: ${m})`).matches
+
 export function isAppWindow(): boolean {
   if (typeof window === 'undefined') return false
   if ((navigator as Navigator & { standalone?: boolean }).standalone === true) return true
-  return APP_MODES.some((m) => window.matchMedia?.(`(display-mode: ${m})`).matches)
+  // "browser" (a normal tab) wins: some browsers also report an app mode in a tab.
+  if (mode('browser')) return false
+  return APP_MODES.some(mode)
+}
+
+/** What the browser reports, for the on-screen log: "display-mode: browser; standalone: no". */
+export function windowReport(): string {
+  if (typeof window === 'undefined') return ''
+  const on = ['browser', ...APP_MODES].filter(mode)
+  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone
+  return `display-mode: ${on.join(', ') || 'none'}; iOS standalone: ${standalone === undefined ? 'n/a' : standalone ? 'yes' : 'no'} → ${isAppWindow() ? 'App' : 'Tab'} (${browser.name})`
 }
 
 /** Reactive: true in the app window. Updates if the browser moves the page between tab and app. */

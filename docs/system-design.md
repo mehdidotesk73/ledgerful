@@ -348,8 +348,11 @@ then the forced reload.
 Safe-area insets pad the shell, tab bar, modal header/footer and draft bars.
 
 **Tab or app, and installing** (`lib/install.ts`, the one place that knows browsers differ):
-- `isAppWindow()` / reactive `inApp`: the app window is any `display-mode` other than `browser`
-  (standalone, minimal-ui, fullscreen, window-controls-overlay) or iOS's `navigator.standalone`.
+- `isAppWindow()` / reactive `inApp`: iOS's `navigator.standalone`, else a tab whenever
+  `display-mode: browser` matches (it wins: an Edge tab also reported an app mode), else the app if
+  any app mode matches (standalone, minimal-ui, fullscreen, window-controls-overlay).
+  `windowReport()` logs what the browser said once at start-up (View logs), for when App / Tab
+  looks wrong on a device.
   `health.installed` is this (`store.isStandalone` = `isAppWindow`).
 - `browserInfo()`: family (`ios` for any browser on iPhone / iPad, `mac-safari`, `chromium`,
   `firefox`, `other`), a display name, and `separateData`: true where the installed app keeps its

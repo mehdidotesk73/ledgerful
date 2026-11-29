@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { browser } from './lib/install'
+import { browser, windowReport } from './lib/install'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import HelpModal from './components/HelpModal.vue'
 import InstallHint from './components/InstallHint.vue'
@@ -35,7 +35,15 @@ const updateAvailable = computed(() => versionStatus.value === 'update-ready' ||
 // ---- app state: storage + tracker
 const { state: store, needsInstallWarning, dataLabel } = useStore()
 const { loaded, records, loadError } = useTracker()
-onMounted(() => loadTracker())
+onMounted(() => {
+  loadTracker()
+  // One line, once: what the browser says about tab vs app (ask for Copy log if App / Tab looks wrong).
+  try {
+    logDebug(windowReport())
+  } catch {
+    /* never let a diagnostic break start-up */
+  }
+})
 
 type Tab = 'past' | 'present' | 'future'
 const TABS: { id: Tab; label: string; icon: typeof History }[] = [
