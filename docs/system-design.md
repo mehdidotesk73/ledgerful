@@ -350,7 +350,8 @@ Safe-area insets pad the shell, tab bar, modal header/footer and draft bars.
 **Tab or app, and installing** (`lib/install.ts`, the one place that knows browsers differ):
 - `isAppWindow()` / reactive `inApp`: iOS's `navigator.standalone`, else a tab whenever
   `display-mode: browser` matches (it wins: an Edge tab also reported an app mode), else the app if
-  any app mode matches (standalone, minimal-ui, fullscreen, window-controls-overlay).
+  any app mode matches (standalone, minimal-ui, window-controls-overlay). Not `fullscreen`: a
+  browser window in full screen reports it for an ordinary tab (seen in Edge on a Mac).
   `windowReport()` logs what the browser said once at start-up (View logs), for when App / Tab
   looks wrong on a device.
   `health.installed` is this (`store.isStandalone` = `isAppWindow`).

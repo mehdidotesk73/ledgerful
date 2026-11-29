@@ -209,7 +209,9 @@ month. With plain amounts, the forecast total on any day is on the Future chart.
 ## Patterns Worth Reusing
 
 - **Tab vs app: `display-mode: browser` means tab, and it wins** (plus iOS `navigator.standalone`
-  first). Otherwise any app mode means app. An Edge tab on a Mac also matched an app mode.
+  first). Otherwise standalone, minimal-ui or window-controls-overlay means app. **Never
+  `fullscreen`:** a full-screen browser window reports it for an ordinary tab (Edge on a Mac
+  showed only `fullscreen`). Log what `matchMedia` says once at start-up; that log found it.
   Checking only `standalone` misses app windows that report `minimal-ui` or
   `window-controls-overlay`. And `persisted()` says nothing about tab vs app: Chrome grants it to
   busy tabs too, and closing a tab never deletes a site's storage.
@@ -410,7 +412,7 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ### v0.19.1 — 2026-11-29
 - **Changed:** one signal for **tab or app**: any app window counts (standalone, minimal-ui,
-  fullscreen, window-controls-overlay, iOS Home Screen), not only `standalone`. Persistent is now a
+  window-controls-overlay, iOS Home Screen), not only `standalone`; never `fullscreen`. Persistent is now a
   health detail and no longer decides install prompts.
 - **Changed:** **☰ → App → Install app** shows in every tab. It opens the browser's install dialog
   where there is one, otherwise the banner with this browser's steps (iPhone / iPad Share → Add to
@@ -421,9 +423,10 @@ on focus, and reject more than two decimals instead of rounding them away.
 - **Changed:** the footer's right side is **App** or **Tab**, with "Saving…" / "Save failed" only
   while true. Persistent, the browser and the data size moved into its pop-up. The Export sheet says
   "Running as: the installed app / a Chrome tab".
-- **Fixed:** an Edge tab on a Mac reported itself as the app. A normal tab (`display-mode: browser`)
-  now wins over any app mode the browser also reports, and the start-up log records what the browser
-  said (`windowReport()`: "display-mode: browser; iOS standalone: n/a → Tab (Edge)").
+- **Fixed:** an Edge tab on a Mac reported itself as the app. The log showed `display-mode:
+  fullscreen` and nothing else: the Edge window was in full screen, which ordinary tabs report too.
+  `fullscreen` no longer counts as an app window; `browser` still wins over any app mode, and the
+  start-up log records what the browser said (`windowReport()`).
 - **Changed:** the iPhone install banner sits at the top like the others, no longer pinned over the
   docked footer (which hid the App / Tab status).
 - **Fixed:** the footer pop-ups were invisible: the docked footer clipped (`overflow-y: auto`)

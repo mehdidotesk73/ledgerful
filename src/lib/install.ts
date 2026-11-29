@@ -18,7 +18,11 @@ import { computed, ref, shallowRef } from 'vue'
 
 // ---------------------------------------------------------------- tab or app
 
-const APP_MODES = ['standalone', 'minimal-ui', 'fullscreen', 'window-controls-overlay']
+// Not 'fullscreen': a browser window put into full screen (the Mac's green button,
+// F11) reports it for an ordinary tab too. A full-screen app window still counts
+// if it also reports standalone; otherwise it reads as a tab, which only means
+// the install suggestion shows.
+const APP_MODES = ['standalone', 'minimal-ui', 'window-controls-overlay']
 
 const mode = (m: string) => !!window.matchMedia?.(`(display-mode: ${m})`).matches
 
@@ -33,7 +37,7 @@ export function isAppWindow(): boolean {
 /** What the browser reports, for the on-screen log: "display-mode: browser; standalone: no". */
 export function windowReport(): string {
   if (typeof window === 'undefined') return ''
-  const on = ['browser', ...APP_MODES].filter(mode)
+  const on = ['browser', 'fullscreen', ...APP_MODES].filter(mode)
   const standalone = (navigator as Navigator & { standalone?: boolean }).standalone
   return `display-mode: ${on.join(', ') || 'none'}; iOS standalone: ${standalone === undefined ? 'n/a' : standalone ? 'yes' : 'no'} → ${isAppWindow() ? 'App' : 'Tab'} (${browser.name})`
 }
