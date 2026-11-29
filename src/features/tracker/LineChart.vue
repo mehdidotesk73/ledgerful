@@ -2,7 +2,7 @@
 // Hand-rolled SVG line chart. Sized by a ResizeObserver so it always fills its
 // container at 1:1 pixels; x is a day number, y is dollars.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { fmtDate, fmtMoney, fromDayNum, monthIndex, monthLabel, ymd, monthFromIndex, dayNum } from '../../lib/money'
+import { dayNum, fmtAxis, fmtDate, fmtMoney, fromDayNum, monthFromIndex, monthIndex, monthLabel, ymd } from '../../lib/money'
 
 export interface ChartSeries {
   label: string
@@ -109,12 +109,6 @@ const geom = computed(() => {
 
   return { W, H, sx, sy, x0, x1, yTicks, xTicks, paths, zeroY: y0 < 0 && y1 > 0 ? sy(0) : null }
 })
-
-const fmtAxis = (v: number) => {
-  const a = Math.abs(v)
-  const s = a >= 10_000 ? `$${Math.round(a / 1000)}k` : a >= 1000 ? `$${(a / 1000).toFixed(1).replace(/\.0$/, '')}k` : `$${Math.round(a)}`
-  return v < 0 ? `(${s})` : s
-}
 
 // ---- tap / hover readout
 const hoverX = ref<number | null>(null)

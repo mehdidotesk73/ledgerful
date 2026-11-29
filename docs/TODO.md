@@ -34,6 +34,8 @@ Track feature development, improvements, and known issues here. Move completed w
   "income and spending combined" label (`isCombinedDrift`); step-line forecast.
 - **v0.7.0 — timestamped records** — `BalanceRecord.at`, `recordId(at)`, `normalizeRecord`/`loadFrom`
   migration, `RecordModal` `editing` prop, Past rows open records.
+- **v0.19.0 — money unit + Enter places an amount** — ☰ → Settings → Unit (`lib/useUnit.ts`,
+  `unit` / `withUnit` / `fmtAxis` in `money.ts`); Enter blurs a record amount.
 - **v0.18.1 — install offer caught at startup** — `lib/installPrompt.ts`; **Install app** in ☰.
 - **v0.18.0 — record formulas** — an amount can be `=(1000+500)/2`; the line keeps the formula and
   stores the result (`lib/formula.ts`, ƒ button in `RecordModal`; v0.18.2 shows only the result outside editing).

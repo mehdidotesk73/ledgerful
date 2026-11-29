@@ -75,7 +75,7 @@ export function describeLink(l: PastLink): string {
 
 /** How a linked amount was worked out: "From 12 records, Sep 1 – Nov 28: −$1.07 a day × 30.44 days." */
 export function describeMeasure(l: PastLink, m: PastMeasure, every: Every): string {
-  if (!m.count) return 'No records in that window yet, so it’s $0 for now.'
+  if (!m.count) return `No records in that window yet, so it’s ${fmtMoney(0, { whole: true })} for now.`
   const span = m.from === m.to ? fmtDate(m.from!, { short: true }) : `${fmtDate(m.from!, { short: true })} – ${fmtDate(m.to!, { short: true })}`
   const from = `From ${m.count} record${m.count === 1 ? '' : 's'}, ${span}`
   if (l.measure === 'average') return `${from}: an average of ${fmtMoney(m.value)}.`

@@ -135,6 +135,12 @@ function onAmountBlur() {
   clearTimeout(fxTimer)
   fxTimer = setTimeout(() => (fxRow.value = null), 600)
 }
+// Enter places the amount: the field lets go (the keyboard closes on a phone)
+// and shows the value the way it will be saved.
+function placeAmount(e: KeyboardEvent) {
+  if (e.isComposing) return
+  ;(e.target as HTMLInputElement).blur()
+}
 function shownAmount(r: Row): string {
   if (editingAmount.value === r.id) return r.text
   if (isFormula(r.text)) {
@@ -395,6 +401,7 @@ onBeforeUnmount(() => {
               :value="shownAmount(r)"
               :class="[r.negative ? 'neg' : 'pos', { fx: isFormula(r.text) }]"
               type="text"
+              enterkeyhint="done"
               :inputmode="isFormula(r.text) ? 'text' : 'decimal'"
               autocapitalize="off"
               autocomplete="off"
@@ -405,6 +412,7 @@ onBeforeUnmount(() => {
               @focus="onAmountFocus(r, $event)"
               @blur="onAmountBlur"
               @input="onAmount(r, $event)"
+              @keydown.enter.prevent="placeAmount($event)"
             />
             <button
               v-if="fxRow === r.id"

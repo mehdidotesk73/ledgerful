@@ -3,11 +3,14 @@
 // The header holds the name, an Update button when a newer build is ready, and
 // the look controls (dark / light, and ▾ for the list of looks). No close
 // button: tapping outside it (or Esc) closes it. Sections below are always
-// open: Records (Import / Export); About sits at the bottom.
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+// open: Records (Import / Export), Settings (the money unit), App (Install,
+// when the browser offers it); About sits at the bottom.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronDown, Download, MonitorDown, Moon, RefreshCw, ShieldCheck, Sun, Upload } from '@lucide/vue'
 import { canInstall, promptInstall } from '../lib/installPrompt'
 import { useTheme } from '../lib/useTheme'
+import { UNIT_PRESETS, presetOf, setUnit, unit } from '../lib/useUnit'
+import { fmtMoney } from '../lib/money'
 import { THEMES } from '../lib/themes'
 
 const props = defineProps<{ open: boolean; updateAvailable?: boolean }>()
@@ -30,6 +33,27 @@ function choose(id: string) {
 function onDocClick(e: MouseEvent) {
   if (showLooks.value && lookGroup.value && !lookGroup.value.contains(e.target as Node)) showLooks.value = false
 }
+
+// ---- Settings: the money unit. Dollar and Euro are presets; Custom takes any
+// symbol or word (pasted or typed) and where it goes, before or after the number.
+const preset = computed(() => presetOf(unit))
+const customOpen = ref(presetOf(unit) === 'custom')
+const customText = ref(presetOf(unit) === 'custom' ? unit.symbol : '')
+const customAfter = ref(presetOf(unit) === 'custom' ? unit.after : true)
+function pickPreset(id: string) {
+  const p = UNIT_PRESETS.find((x) => x.id === id)
+  if (!p) return
+  customOpen.value = false
+  setUnit(p.unit)
+}
+function pickCustom() {
+  customOpen.value = true
+  if (customText.value.trim()) setUnit({ symbol: customText.value, after: customAfter.value })
+}
+function applyCustom() {
+  if (customText.value.trim()) setUnit({ symbol: customText.value, after: customAfter.value })
+}
+const example = computed(() => fmtMoney(1234.56))
 
 // Move focus into the menu when it opens, for keyboards.
 watch(
@@ -113,6 +137,47 @@ onBeforeUnmount(() => {
         <div class="section-body">
           <button class="tag-btn" @click="emit('import')"><Upload class="ic" aria-hidden="true" />Import</button>
           <button class="tag-btn" @click="emit('export')"><Download class="ic" aria-hidden="true" />Export</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-head">Settings</h2>
+        <div class="setting">
+          <span class="setting-label" id="unit-label">Unit</span>
+          <div class="seg" role="radiogroup" aria-labelledby="unit-label">
+            <button
+              v-for="p in UNIT_PRESETS"
+              :key="p.id"
+              class="seg-btn"
+              role="radio"
+              :aria-checked="!customOpen && preset === p.id"
+              :class="{ on: !customOpen && preset === p.id }"
+              @click="pickPreset(p.id)"
+            >
+              {{ p.label }}
+            </button>
+            <button class="seg-btn" role="radio" :aria-checked="customOpen" :class="{ on: customOpen }" @click="pickCustom">
+              Custom
+            </button>
+          </div>
+          <div v-if="customOpen" class="custom">
+            <input
+              v-model="customText"
+              class="input unit-input"
+              maxlength="8"
+              placeholder="£, kr, CHF…"
+              aria-label="Custom unit: any symbol or word"
+              autocapitalize="off"
+              autocomplete="off"
+              spellcheck="false"
+              @input="applyCustom"
+            />
+            <div class="seg small" role="radiogroup" aria-label="Where the unit goes">
+              <button class="seg-btn" role="radio" :aria-checked="!customAfter" :class="{ on: !customAfter }" @click="customAfter = false; applyCustom()">Before</button>
+              <button class="seg-btn" role="radio" :aria-checked="customAfter" :class="{ on: customAfter }" @click="customAfter = true; applyCustom()">After</button>
+            </div>
+          </div>
+          <p class="setting-note">Shows as <b class="money">{{ example }}</b>. Only the label changes: amounts aren’t converted.</p>
         </div>
       </section>
 
@@ -316,6 +381,60 @@ onBeforeUnmount(() => {
 }
 
 
+
+.setting {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0 0.2rem 0.75rem;
+}
+
+.setting-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* A compact segmented choice, matching the tag buttons. */
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.seg-btn {
+  height: 32px;
+  padding: 0 0.65rem;
+  border: 1px solid var(--btn-border);
+  border-radius: var(--btn-radius);
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  font-size: 0.8rem;
+  font-weight: 550;
+}
+
+.seg-btn.on {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--btn-bg));
+}
+
+.custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.unit-input {
+  width: 7rem;
+  height: 32px;
+  font-size: 16px; /* below 16px iOS zooms in on focus */
+}
+
+.setting-note {
+  margin: 0;
+  color: var(--mute);
+  font-size: 0.78rem;
+}
 
 .section-body {
   display: flex;
