@@ -197,7 +197,9 @@ which prefixes `=` (or turns a formula back into its result). iOS chooses the ke
 field gains focus, and only lets script move focus synchronously inside the tap, so the click
 handler sets `inputMode` on the element directly, focuses a hidden text input (`kb-proxy`) and then
 the field again, all in the same tick (a `nextTick` refocus left the number keypad up). ƒ stays
-250 ms after blur because a phone tap blurs the field before the click.
+600 ms after blur because a phone tap blurs the field before the click. ƒ sits right-aligned in a
+40px column, clear of the field: iOS gives a focused field a tap area wider than its box, which
+swallowed taps on ƒ's left half.
 
 ## §4a — History analysis (`src/lib/analysis.ts`)
 

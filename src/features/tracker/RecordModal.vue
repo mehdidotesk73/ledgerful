@@ -130,9 +130,10 @@ function onAmountFocus(r: Row, e: FocusEvent) {
 }
 function onAmountBlur() {
   editingAmount.value = null
-  // Keep ƒ in place a moment: on a phone the tap that hits it blurs the field first.
+  // Keep ƒ in place a moment: on a phone the tap that hits it blurs the field first
+  // (and a slow tap's click can come a few hundred ms later).
   clearTimeout(fxTimer)
-  fxTimer = setTimeout(() => (fxRow.value = null), 250)
+  fxTimer = setTimeout(() => (fxRow.value = null), 600)
 }
 function shownAmount(r: Row): string {
   if (editingAmount.value === r.id) return r.text
@@ -568,7 +569,7 @@ onBeforeUnmount(() => {
   position: relative;
   background: var(--panel);
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 30px 6rem 30px;
+  grid-template-columns: 24px minmax(0, 1fr) 30px 6rem 40px;
   align-items: center;
   gap: 0.25rem;
   min-height: var(--tap);
@@ -707,6 +708,11 @@ onBeforeUnmount(() => {
 
 /* ƒ: shown in the ✕ slot while the row's amount is being typed in. */
 .fx-btn {
+  /* iOS widens a focused field's tap area past its edge, so ƒ keeps clear of
+     the amount: right-aligned in its 40px column, a gap on its left. */
+  justify-self: end;
+  width: 32px;
+  height: 36px;
   font-family: Georgia, 'Times New Roman', serif;
   font-style: italic;
   font-size: 1.15rem;

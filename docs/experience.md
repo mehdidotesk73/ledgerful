@@ -404,6 +404,8 @@ on focus, and reject more than two decimals instead of rounding them away.
 - **Gotcha:** changing `inputmode` and refocusing in `nextTick` kept the iPhone number keypad up. iOS
   picks the keyboard on focus and ignores focus moves outside the tap's own call stack, so ƒ now
   switches the mode and hops focus through a hidden text field synchronously.
+- **Gotcha:** a button right next to a focused input loses taps on its near side on iOS (the focused
+  field's hit area extends past its edge). Keep a gap: ƒ is right-aligned in a 40px column.
 
 ### v0.17.5 — 2026-11-29
 - **Changed:** the welcome screen's privacy points are now three, in this order: **Nothing is sent
