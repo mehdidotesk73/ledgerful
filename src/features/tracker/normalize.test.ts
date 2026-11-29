@@ -177,3 +177,20 @@ describe('record moments (v0.7)', () => {
     expect(recordId(r!.at)).toBe('records/2026-11-26T08-15-00')
   })
 })
+
+describe('record formulas', () => {
+  it('keeps a line formula and its stored amount, drops a non-formula string', () => {
+    const rec = normalizeRecord({
+      at: '2026-03-01T09:00:00',
+      lines: [
+        { id: 'a', name: 'Split rent', amount: -750, formula: ' =(1000+500)/2 ' },
+        { id: 'b', name: 'Checking', amount: 900, formula: 'oops' },
+        { id: 'c', name: 'Card', amount: -20 },
+      ],
+    })!
+    expect(rec.lines[0]).toEqual({ id: 'a', name: 'Split rent', amount: -750, formula: '=(1000+500)/2' })
+    expect(rec.lines[1]).not.toHaveProperty('formula')
+    expect(rec.lines[2]).not.toHaveProperty('formula')
+    expect(rec.left).toBe(130)
+  })
+})

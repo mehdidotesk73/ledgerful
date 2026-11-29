@@ -395,6 +395,18 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.18.0 — 2026-11-29
+- **Added:** record amounts can be formulas, e.g. `=(1000+500)/2`. The line keeps the formula
+  (`RecordLine.formula`) and saves its result as the amount; reopening a record brings the formula
+  back. A **ƒ** button (in the ✕ slot while an amount is focused) switches a field to a formula with
+  the full keyboard, since the iPhone decimal keypad has no `=`. The balance sheet marks such lines
+  with ƒ. Safe parser in `lib/formula.ts` (arithmetic only), with tests.
+- **Gotcha:** changing `inputmode` and refocusing in `nextTick` kept the iPhone number keypad up. iOS
+  picks the keyboard on focus and ignores focus moves outside the tap's own call stack, so ƒ now
+  switches the mode and hops focus through a hidden text field synchronously.
+- **Gotcha:** a button right next to a focused input loses taps on its near side on iOS (the focused
+  field's hit area extends past its edge). Keep a gap: ƒ is right-aligned in a 40px column.
+
 ### v0.17.5 — 2026-11-29
 - **Changed:** the welcome screen's privacy points are now three, in this order: **Nothing is sent
   anywhere** (no servers, no cloud copy; your data is a file in this app's private storage on this

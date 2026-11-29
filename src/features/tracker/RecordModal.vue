@@ -7,9 +7,15 @@
 // The sign is a ± toggle because the iPhone decimal keypad has no minus key.
 // Negative amounts read as (730.48) until the field is focused; while typing,
 // it's just the number. Rows reorder by dragging the grip on the left.
+//
+// An amount can be a formula: "=(1000+500)/2". The line keeps the formula (it
+// comes back here, ready to edit) and saves its result as the amount. The
+// decimal keypad has no "=", so while an amount is focused, its row's ✕ turns
+// into ƒ, which switches the field to a formula (full keyboard) and back.
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { GripVertical } from '@lucide/vue'
 import { type BalanceRecord, type RecordLine, type TemplateLine, newId, sheet } from '../../lib/finance'
+import { evalFormula, isFormula } from '../../lib/formula'
 import { fmtDateTime, fmtMoney, isLocalDateTime, nowLocal, parseMoney } from '../../lib/money'
 import { markUnsaved } from '../../lib/storage/store'
 import { useTracker } from './useTracker'
@@ -24,7 +30,7 @@ interface Row {
   id: string
   name: string
   negative: boolean
-  text: string // magnitude as typed
+  text: string // magnitude as typed, or a formula ("=…") whose result the sign applies to
 }
 
 // The record's moment: a date and a time (HH:MM). Seconds are kept from when
@@ -62,12 +68,14 @@ function fill(from: BalanceRecord | null, useRecordRows = false) {
     ...source.map((t) => {
       const prev = byId.get(t.id)
       const amount = prev?.amount ?? t.amount
-      return {
-        id: t.id,
-        name: t.name,
-        negative: amount != null && amount !== 0 ? amount < 0 : t.negative,
-        text: toText(amount),
+      const negative = amount != null && amount !== 0 ? amount < 0 : t.negative
+      // A formula comes back as typed. Its result can itself be negative, so the
+      // toggle is whatever turns that result into the saved amount.
+      const result = prev?.formula ? evalFormula(prev.formula) : null
+      if (prev?.formula && result != null) {
+        return { id: t.id, name: t.name, negative: result !== 0 && amount !== 0 ? (amount! < 0) !== (result < 0) : negative, text: prev.formula }
       }
+      return { id: t.id, name: t.name, negative, text: toText(amount) }
     }),
   )
 }
@@ -84,10 +92,14 @@ const at = computed(() => `${when.value.slice(0, 16)}:${seconds}`)
 /** Another record already at this exact moment (saving would replace it). */
 const clash = computed(() => at.value !== props.editing?.at && recordTimes.value.has(at.value))
 
-const magnitude = (r: Row) => Math.abs(parseMoney(r.text) ?? 0)
-const signed = (r: Row) => (r.negative ? -1 : 1) * magnitude(r)
+/** The row's number before its sign: a formula's result, or the typed magnitude. */
+const base = (r: Row) => (isFormula(r.text) ? (evalFormula(r.text) ?? 0) : Math.abs(parseMoney(r.text) ?? 0))
+const signed = (r: Row) => (r.negative ? -1 : 1) * base(r) || 0
 // More than 2 decimals is a typo (e.g. "300.00650"), not something to round away silently.
-const invalid = (r: Row) => r.text.trim() !== '' && (parseMoney(r.text) == null || /\.\d{3,}/.test(r.text))
+const invalid = (r: Row) =>
+  isFormula(r.text)
+    ? evalFormula(r.text) == null
+    : r.text.trim() !== '' && (parseMoney(r.text) == null || /\.\d{3,}/.test(r.text))
 
 // Typing a minus or pasting (730.48) flips the row negative and keeps just the number.
 function onAmount(r: Row, e: Event) {
@@ -104,19 +116,64 @@ function onAmount(r: Row, e: Event) {
 const editingAmount = ref<string | null>(null)
 // Show the bare number while editing, and select it so typing replaces it
 // (otherwise "(300.00)" → "300.00" can leave the caret at the end).
+// A formula keeps the caret at the end instead, so it can be extended.
 function onAmountFocus(r: Row, e: FocusEvent) {
   editingAmount.value = r.id
+  fxRow.value = r.id
+  clearTimeout(fxTimer)
   const el = e.target as HTMLInputElement
   nextTick(() => {
-    if (document.activeElement === el) el.select()
+    if (document.activeElement !== el) return
+    if (isFormula(r.text)) el.setSelectionRange(el.value.length, el.value.length)
+    else el.select()
   })
+}
+function onAmountBlur() {
+  editingAmount.value = null
+  // Keep ƒ in place a moment: on a phone the tap that hits it blurs the field first
+  // (and a slow tap's click can come a few hundred ms later).
+  clearTimeout(fxTimer)
+  fxTimer = setTimeout(() => (fxRow.value = null), 600)
 }
 function shownAmount(r: Row): string {
   if (editingAmount.value === r.id) return r.text
+  if (isFormula(r.text)) {
+    const v = evalFormula(r.text)
+    if (v == null) return r.text
+    const out = (r.negative ? -1 : 1) * v
+    return `ƒ ${out < -0.004 ? `(${Math.abs(out).toFixed(2)})` : Math.abs(out).toFixed(2)}`
+  }
   const v = parseMoney(r.text)
   if (r.text.trim() === '' || v == null) return r.text
   const mag = Math.abs(v).toFixed(2)
   return r.negative && Math.abs(v) >= 0.005 ? `(${mag})` : mag
+}
+
+// ---- ƒ: turn the focused amount into a formula, or a formula back into its result
+const fxRow = ref<string | null>(null)
+let fxTimer: ReturnType<typeof setTimeout> | undefined
+// iOS picks the keyboard when a field gains focus, and only lets a script move
+// focus during the tap itself. So everything happens synchronously here: the
+// field becomes a text input (or back to decimal), focus hops to a hidden text
+// field and straight back, and iOS rebuilds the keyboard for it.
+const kbProxy = ref<HTMLInputElement>()
+function toggleFormula(r: Row) {
+  if (isFormula(r.text)) {
+    const v = evalFormula(r.text)
+    if (v != null && v < 0) r.negative = !r.negative
+    r.text = v == null ? '' : toText(v)
+  } else {
+    r.text = `=${r.text.trim()}`
+  }
+  touched.value = true
+  const el = rowEls.get(r.id)?.querySelector<HTMLInputElement>('input.amount')
+  if (!el) return
+  const formula = isFormula(r.text)
+  el.inputMode = formula ? 'text' : 'decimal'
+  el.value = r.text
+  kbProxy.value?.focus({ preventScroll: true })
+  el.focus({ preventScroll: true })
+  if (formula) el.setSelectionRange(el.value.length, el.value.length)
 }
 
 // ---- drag to reorder (pointer events: works for touch, pen and mouse)
@@ -200,7 +257,11 @@ function removeRow(id: string) {
 }
 
 const draftLines = computed<RecordLine[]>(() =>
-  rows.map((r) => ({ id: r.id, name: r.name.trim() || 'Unnamed', amount: signed(r) })),
+  rows.map((r): RecordLine => {
+    const line: RecordLine = { id: r.id, name: r.name.trim() || 'Unnamed', amount: signed(r) }
+    if (isFormula(r.text)) line.formula = r.text.trim()
+    return line
+  }),
 )
 const live = computed(() => sheet(draftLines.value))
 const hasInvalid = computed(() => rows.some(invalid))
@@ -267,6 +328,7 @@ onMounted(() => {
   document.body.style.overflow = 'hidden'
 })
 onBeforeUnmount(() => {
+  clearTimeout(fxTimer)
   markUnsaved('record-modal', false)
   document.removeEventListener('keydown', onKey)
   document.body.style.overflow = ''
@@ -281,6 +343,8 @@ onBeforeUnmount(() => {
         <button class="x" aria-label="Close" @click="close">✕</button>
       </header>
 
+      <!-- Focus hops here for a moment when ƒ switches keyboards (see toggleFormula). -->
+      <input ref="kbProxy" class="kb-proxy" type="text" tabindex="-1" aria-hidden="true" />
       <div class="body" @input="onBodyInput">
         <label class="when">
           <span>Date and time</span>
@@ -292,7 +356,8 @@ onBeforeUnmount(() => {
 
         <p class="hint small muted">
           Tap <b class="pos">+</b>/<b class="neg">−</b> to switch a row between something you have and something you
-          owe. Drag <GripVertical class="inline-ic" aria-hidden="true" /> to reorder.
+          owe. Drag <GripVertical class="inline-ic" aria-hidden="true" /> to reorder. For a formula like
+          <code>=(1000+500)/2</code>, tap an amount, then <b>ƒ</b>.
         </p>
 
         <ul ref="list" class="rows">
@@ -326,16 +391,33 @@ onBeforeUnmount(() => {
             </button>
             <input
               class="amount"
-              :class="r.negative ? 'neg' : 'pos'"
               :value="shownAmount(r)"
-              inputmode="decimal"
+              :class="[r.negative ? 'neg' : 'pos', { fx: isFormula(r.text) }]"
+              type="text"
+              :inputmode="isFormula(r.text) ? 'text' : 'decimal'"
+              autocapitalize="off"
+              autocomplete="off"
+              :autocorrect="'off'"
+              spellcheck="false"
               placeholder="0.00"
-              :aria-label="`${r.name || 'Row'} amount${r.negative ? ' (owed)' : ''}`"
+              :aria-label="`${r.name || 'Row'} amount${r.negative ? ' (owed)' : ''}${isFormula(r.text) ? ' (formula)' : ''}`"
               @focus="onAmountFocus(r, $event)"
-              @blur="editingAmount = null"
+              @blur="onAmountBlur"
               @input="onAmount(r, $event)"
             />
-            <button class="rm" :aria-label="`Remove ${r.name || 'row'}`" @click="removeRow(r.id)">✕</button>
+            <button
+              v-if="fxRow === r.id"
+              class="rm fx-btn"
+              :class="{ on: isFormula(r.text) }"
+              :aria-label="isFormula(r.text) ? `${r.name || 'Row'}: use the result instead of the formula` : `${r.name || 'Row'}: type a formula`"
+              :aria-pressed="isFormula(r.text)"
+              @pointerdown.prevent
+              @mousedown.prevent
+              @click="toggleFormula(r)"
+            >
+              ƒ
+            </button>
+            <button v-else class="rm" :aria-label="`Remove ${r.name || 'row'}`" @click="removeRow(r.id)">✕</button>
           </li>
         </ul>
         <p v-if="!rows.length" class="muted small">No rows. Add one below.</p>
@@ -487,7 +569,7 @@ onBeforeUnmount(() => {
   position: relative;
   background: var(--panel);
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 30px 6rem 30px;
+  grid-template-columns: 24px minmax(0, 1fr) 30px 6rem 40px;
   align-items: center;
   gap: 0.25rem;
   min-height: var(--tap);
@@ -609,6 +691,37 @@ onBeforeUnmount(() => {
   background: none;
   color: var(--mute);
   padding: 0;
+}
+
+.kb-proxy {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  font-size: 16px; /* below 16px iOS would zoom on focus */
+  pointer-events: none;
+}
+
+/* ƒ: shown in the ✕ slot while the row's amount is being typed in. */
+.fx-btn {
+  /* iOS widens a focused field's tap area past its edge, so ƒ keeps clear of
+     the amount: right-aligned in its 40px column, a gap on its left. */
+  justify-self: end;
+  width: 32px;
+  height: 36px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 1.15rem;
+  border-radius: 0.4rem;
+}
+
+.fx-btn.on {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .row-actions {

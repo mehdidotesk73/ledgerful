@@ -34,6 +34,8 @@ Track feature development, improvements, and known issues here. Move completed w
   "income and spending combined" label (`isCombinedDrift`); step-line forecast.
 - **v0.7.0 — timestamped records** — `BalanceRecord.at`, `recordId(at)`, `normalizeRecord`/`loadFrom`
   migration, `RecordModal` `editing` prop, Past rows open records.
+- **v0.18.0 — record formulas** — an amount can be `=(1000+500)/2`; the line keeps the formula and
+  stores the result (`lib/formula.ts`, ƒ button in `RecordModal`, ƒ marker in `BalanceSheet`).
 
 ## Next (Current Sprint)
 

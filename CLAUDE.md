@@ -41,7 +41,8 @@ Three tabs, **Past · Present · Future** (default Present):
 - **Present** (`TodayView`) — three stacked `StatCard`s (Net equity with an "as of / change"
   description, Total owned, Total owed; no forecast here), the latest balance sheet, **+ New record** / **Edit
   latest** (`RecordModal`: rows prefilled from the latest record, ± toggle, drag to reorder, date +
-  time, "Save as template"), and a backup nudge after two weeks without an export.
+  time, "Save as template"; an amount can be a formula like `=(1000+500)/2`, typed via the ƒ button: the
+  line keeps `formula`, `amount` is its result), and a backup nudge after two weeks without an export.
 - **Past** (`HistoryView`) — one chart card with four views: **Totals** (net equity line, owned /
   owed dots), **Timeseries** (every line, tap to hide), **Averages** (donut of each line's average
   over a `WindowPicker` window, tap a line to leave it out), **Rates** (one candle per day, by date,
@@ -158,6 +159,7 @@ src/
     money.ts               cents helpers, currency formatting, day-number + local datetime helpers
     finance.ts             records (sheet, upsert), schedules (every N unit), windows, project()
     analysis.ts            Past charts: lineSeries, windowMix, dailyCandles
+    formula.ts             record amount formulas ("=(1000+500)/2"): safe arithmetic parser, no eval
     legacy.ts              pre-v0.15 computed projections, only to freeze old files to amounts
     clipboard.ts           copy/paste with phone fallbacks
     themes.ts, useTheme.ts, useVersionCheck.ts
