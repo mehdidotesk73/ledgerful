@@ -5,7 +5,8 @@
 // button: tapping outside it (or Esc) closes it. Sections below are always
 // open: Records (Import / Export); About sits at the bottom.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronDown, Download, Moon, RefreshCw, ShieldCheck, Sun, Upload } from '@lucide/vue'
+import { ChevronDown, Download, MonitorDown, Moon, RefreshCw, ShieldCheck, Sun, Upload } from '@lucide/vue'
+import { canInstall, promptInstall } from '../lib/installPrompt'
 import { useTheme } from '../lib/useTheme'
 import { THEMES } from '../lib/themes'
 
@@ -112,6 +113,16 @@ onBeforeUnmount(() => {
         <div class="section-body">
           <button class="tag-btn" @click="emit('import')"><Upload class="ic" aria-hidden="true" />Import</button>
           <button class="tag-btn" @click="emit('export')"><Download class="ic" aria-hidden="true" />Export</button>
+        </div>
+      </section>
+
+      <!-- Only when the browser offers it (Chromium, not yet installed); the banner can be dismissed, this can't. -->
+      <section v-if="canInstall" class="section">
+        <h2 class="section-head">App</h2>
+        <div class="section-body">
+          <button class="tag-btn" @click="promptInstall(); emit('close')">
+            <MonitorDown class="ic" aria-hidden="true" />Install app
+          </button>
         </div>
       </section>
 

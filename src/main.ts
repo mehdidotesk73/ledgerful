@@ -9,6 +9,8 @@ import './styles/themes.css'
 import './styles/vars.css'
 // Sets data-theme on <html> at import time, before the first paint.
 import './lib/useTheme'
+// Catches the browser's install offer before it can fire unheard (see the file).
+import './lib/installPrompt'
 
 const app = createApp(App)
 

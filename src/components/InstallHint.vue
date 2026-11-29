@@ -1,83 +1,42 @@
 <script setup lang="ts">
-// Explains how to install the app (storage spec §3 "Install banner").
-// iOS has no install prompt, so we show instructions; Chromium gets a real
-// Install button via beforeinstallprompt. Hidden inside the installed app.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { isStandalone } from '../lib/storage/store'
+// The install banner. It shows whenever the data is at risk: in a browser tab
+// whose storage the browser hasn't agreed to keep (the same test as the
+// footer's "not persistent"), and never in the installed app. Its Install
+// button is the menu's ☰ → Install app (lib/installPrompt.ts), shown when the
+// browser has offered to install; iOS has no such offer, so it gets the Add to
+// Home Screen steps, and any other browser is pointed to its own Install option.
+import { computed, ref } from 'vue'
+import { storeState } from '../lib/storage/store'
+import { canInstall, promptInstall } from '../lib/installPrompt'
 
 const props = defineProps<{ hasData: boolean }>()
 
-const KEY = 'installHintDismissedAt'
 const ua = navigator.userAgent
 const isIOS =
   /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1)
 const isIPad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1)
 
-const standalone = ref(isStandalone())
-const dismissedRecently = ref(false)
-try {
-  const at = Number(localStorage.getItem(KEY) || 0)
-  dismissedRecently.value = Date.now() - at < 7 * 86_400_000
-} catch {
-  /* private mode */
-}
+// "Not now" hides it for this visit only: it comes back while the data is at risk.
+const dismissed = ref(false)
 
-type BIPEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
-const deferred = ref<BIPEvent | null>(null)
-function onBIP(e: Event) {
-  e.preventDefault()
-  deferred.value = e as BIPEvent
-}
-function onInstalled() {
-  deferred.value = null
-  standalone.value = true
-}
-onMounted(() => {
-  window.addEventListener('beforeinstallprompt', onBIP)
-  window.addEventListener('appinstalled', onInstalled)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('beforeinstallprompt', onBIP)
-  window.removeEventListener('appinstalled', onInstalled)
-})
-
-async function install() {
-  const ev = deferred.value
-  if (!ev) return
-  await ev.prompt()
-  await ev.userChoice.catch(() => null)
-  deferred.value = null
-}
-
-function dismiss() {
-  dismissedRecently.value = true
-  try {
-    localStorage.setItem(KEY, String(Date.now()))
-  } catch {
-    /* private mode */
-  }
-}
-
-// A browser tab that already holds data is the risky case: its storage is
-// separate from the installed app's. Warn even if the banner was dismissed.
-const strong = computed(() => !standalone.value && props.hasData)
-const show = computed(() => {
-  if (standalone.value) return false
-  if (strong.value) return true
-  if (dismissedRecently.value) return false
-  return isIOS || !!deferred.value
-})
+const atRisk = computed(
+  () => storeState.ready && !storeState.health.installed && storeState.health.persisted !== true,
+)
+// A tab that already holds data is the risky case: its storage is separate from
+// the installed app's. That version can't be dismissed.
+const strong = computed(() => atRisk.value && props.hasData)
+const show = computed(() => atRisk.value && (strong.value || !dismissed.value))
 </script>
 
 <template>
   <aside v-if="show" class="install" :class="{ strong, ipad: isIPad, iphone: isIOS && !isIPad }" role="note">
     <div class="text">
       <template v-if="strong">
-        <b>You’re in a browser tab.</b> What you save here is kept separately from the installed app, and the
-        browser may clear it. Install the app and use that instead (back up first, then import there).
+        <b>You’re in a browser tab, and the browser may clear what you save here.</b> It’s also kept separately
+        from the installed app. Install the app and use that instead (back up first, then import there).
       </template>
       <template v-else>
-        <b>Install this app to keep your data safe.</b>
+        <b>Install this app to keep your data safe.</b> In a browser tab, the browser may clear your files.
       </template>
       <span v-if="isIOS">
         Tap <b>Share</b>
@@ -86,10 +45,12 @@ const show = computed(() => {
         </svg>
         (on newer iPhones it’s under <b>⋯</b>), then <b>Add to Home Screen</b>. Leave <b>Open as Web App</b> on.
       </span>
+      <span v-else-if="canInstall"> You can also install any time from <b>☰ → Install app</b>.</span>
+      <span v-else> Use your browser’s <b>Install</b> option, in the address bar or the browser’s menu.</span>
     </div>
     <div class="btns">
-      <button v-if="deferred" class="btn primary" @click="install">Install</button>
-      <button v-if="!strong" class="btn ghost" @click="dismiss">Not now</button>
+      <button v-if="canInstall" class="btn primary" @click="promptInstall">Install</button>
+      <button v-if="!strong" class="btn ghost" @click="dismissed = true">Not now</button>
     </div>
     <span v-if="isIOS && !isIPad" class="arrow down" aria-hidden="true">↓</span>
   </aside>

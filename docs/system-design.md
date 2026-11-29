@@ -336,9 +336,16 @@ then the forced reload.
 
 **Home Screen install:** manifest has real name/colours, `start_url`/`scope` `/`, 192/512 icons plus a
 180×180 opaque `apple-touch-icon.png`; `index.html` has the `apple-mobile-web-app-*` meta tags.
-Safe-area insets pad the shell, tab bar, modal header/footer and draft bars. `InstallHint.vue` shows
-iOS instructions (no install prompt exists there) or a Chromium Install button, and a stronger
-warning in a browser tab that already holds data.
+Safe-area insets pad the shell, tab bar, modal header/footer and draft bars. `InstallHint.vue` (the
+install banner) shows whenever the data is at risk: `storeState.ready`, not installed, and
+`health.persisted !== true` (the footer's "not persistent"). It carries an Install button when the
+browser has offered one (the same `promptInstall()` as ☰ → Install app), iOS Add to Home Screen
+steps, or else a pointer to the browser's own Install option. "Not now" hides it for the visit only;
+in a tab that already holds data it can't be dismissed and warns more strongly. Chromium's offer (`beforeinstallprompt`) fires
+once, early, and is lost if nothing listens; the banner mounts only after the store loads, so the
+offer is caught at startup by `lib/installPrompt.ts` (imported in `main.ts` before mount), which
+exposes `canInstall` / `promptInstall()`. The side menu shows an **App** section with **Install app** whenever
+`canInstall`, so installing doesn't depend on a banner that can be dismissed for a week.
 
 ## §9 — Glossary
 

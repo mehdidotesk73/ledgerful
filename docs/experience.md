@@ -208,6 +208,11 @@ month. With plain amounts, the forecast total on any day is on the Future chart.
 
 ## Patterns Worth Reusing
 
+- **Catch `beforeinstallprompt` at startup, not in a component.** It fires once, early, and isn't
+  replayed. A component that mounts after async work (here, loading the store) misses it, while
+  Chrome still shows its own Install chip in the address bar. Keep the event in a module imported
+  by `main.ts`, and let any button read it.
+
 ### Two-Party Link Apps: the URL Fragment as Credential, and the Join Race
 
 Two people share one thing via a link, with no accounts — a chat, a 1:1 handoff, an approval between
@@ -394,6 +399,16 @@ text, so typing appends ("300.00650") and rounding hides it as 300.01. Select th
 on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
+
+### v0.18.1 — 2026-11-29
+- **Fixed:** the Install button never appeared in desktop Chrome (and stopped appearing in Edge).
+  Chromium's `beforeinstallprompt` fires once, early in the load; `InstallHint` only listened once
+  mounted, after the store loaded, so the offer usually went unheard. It's now caught at startup in
+  `lib/installPrompt.ts`.
+- **Added:** **Install app** in its own **App** section of the ☰ menu, shown whenever the browser offers to install.
+- **Changed:** the install banner follows storage health: it shows whenever the app runs in a browser
+  tab whose storage isn't persistent, with the same Install as the menu (or the iOS steps, or a
+  pointer to the browser's own Install). "Not now" hides it for the visit, not a week.
 
 ### v0.18.0 — 2026-11-29
 - **Added:** record amounts can be formulas, e.g. `=(1000+500)/2`. The line keeps the formula
