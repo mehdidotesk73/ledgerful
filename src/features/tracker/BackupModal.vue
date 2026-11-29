@@ -8,6 +8,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { copyText, readClipboardText } from '../../lib/clipboard'
 import { fmtDate } from '../../lib/money'
+import { browser } from '../../lib/install'
 import { noteExported, refreshHealth, storeState } from '../../lib/storage/store'
 import { exportAll, formatBytes, useStore } from '../../lib/storage/useStore'
 import { CLIPBOARD_LIMIT_BYTES, type ImportBundle, describeBundle, parseImportText, useTracker } from './useTracker'
@@ -237,8 +238,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
             <template v-if="storeState.backend !== 'opfs'">Not available: nothing is kept</template>
             <template v-else>about {{ formatBytes(h.quotaBytes) }}, set by the browser</template>
           </dd>
-          <dt>Installed app</dt>
-          <dd :class="{ warn: !h.installed }">{{ h.installed ? 'Yes' : 'No, opened in a browser tab' }}</dd>
+          <dt>Running as</dt>
+          <dd :class="{ warn: !h.installed }">{{ h.installed ? 'The installed app' : `A ${browser.name} tab` }}</dd>
           <dt>Protected from clean-up</dt>
           <dd :class="{ warn: h.persisted === false }">
             {{ h.persisted == null ? 'Unknown' : h.persisted ? 'Yes' : 'No' }}

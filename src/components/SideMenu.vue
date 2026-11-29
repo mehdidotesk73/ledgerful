@@ -4,10 +4,10 @@
 // the look controls (dark / light, and ▾ for the list of looks). No close
 // button: tapping outside it (or Esc) closes it. Sections below are always
 // open: Records (Import / Export), Settings (the money unit), App (Install,
-// when the browser offers it); About sits at the bottom.
+// whenever this is a browser tab); About sits at the bottom.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronDown, Download, MonitorDown, Moon, RefreshCw, ShieldCheck, Sun, Upload } from '@lucide/vue'
-import { canInstall, promptInstall } from '../lib/installPrompt'
+import { inApp, runInstall, showSteps } from '../lib/install'
 import { useTheme } from '../lib/useTheme'
 import { UNIT_PRESETS, presetOf, setUnit, unit } from '../lib/useUnit'
 import { fmtMoney } from '../lib/money'
@@ -54,6 +54,13 @@ function applyCustom() {
   if (customText.value.trim()) setUnit({ symbol: customText.value, after: customAfter.value })
 }
 const example = computed(() => fmtMoney(1234.56))
+
+// ---- App → Install app: the browser's dialog where there is one; otherwise
+// the install banner opens with this browser's steps.
+async function install() {
+  emit('close')
+  if ((await runInstall()) === 'steps') showSteps.value = true
+}
 
 // Move focus into the menu when it opens, for keyboards.
 watch(
@@ -181,11 +188,11 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- Only when the browser offers it (Chromium, not yet installed); the banner can be dismissed, this can't. -->
-      <section v-if="canInstall" class="section">
+      <!-- Whenever this is a browser tab, not the installed app (lib/install.ts). -->
+      <section v-if="!inApp" class="section">
         <h2 class="section-head">App</h2>
         <div class="section-body">
-          <button class="tag-btn" @click="promptInstall(); emit('close')">
+          <button class="tag-btn" @click="install">
             <MonitorDown class="ic" aria-hidden="true" />Install app
           </button>
         </div>

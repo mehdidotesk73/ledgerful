@@ -1,58 +1,87 @@
 <script setup lang="ts">
-// The install banner. It shows whenever the data is at risk: in a browser tab
-// whose storage the browser hasn't agreed to keep (the same test as the
-// footer's "not persistent"), and never in the installed app. Its Install
-// button is the menu's ☰ → Install app (lib/installPrompt.ts), shown when the
-// browser has offered to install; iOS has no such offer, so it gets the Add to
-// Home Screen steps, and any other browser is pointed to its own Install option.
-import { computed, ref } from 'vue'
-import { storeState } from '../lib/storage/store'
-import { canInstall, promptInstall } from '../lib/installPrompt'
+// The install banner, shown whenever the app runs in a browser tab (never in
+// the installed app). What it says depends on one thing, whether the installed
+// app would keep its own files (lib/install.ts):
+// - Chrome / Edge: tab and app share the files, so it's a small suggestion
+//   with "Not now" (hidden for this visit).
+// - Safari, and any browser on iPhone / iPad: the app keeps its own files, so
+//   what's saved in this tab stays here. With records already in this tab it
+//   can't be dismissed, and says how to move them (Export, then Import).
+// Install runs the browser's own dialog where there is one; otherwise it shows
+// the steps for this browser. ☰ → App → Install app does the same, and opens
+// this banner with the steps when there's no dialog (showSteps).
+import { computed, nextTick, ref, watch } from 'vue'
+import { browser, inApp, installMethod, runInstall, showSteps } from '../lib/install'
 
 const props = defineProps<{ hasData: boolean }>()
 
-const ua = navigator.userAgent
-const isIOS =
-  /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1)
-const isIPad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1)
-
-// "Not now" hides it for this visit only: it comes back while the data is at risk.
 const dismissed = ref(false)
+const separate = browser.separateData
+const strong = computed(() => separate && props.hasData)
+const show = computed(() => !inApp.value && (strong.value || showSteps.value || !dismissed.value))
+// On iPhone / iPad the steps are the only way, so they're always shown.
+const stepsOpen = computed(() => showSteps.value || installMethod.value === 'ios-share')
 
-const atRisk = computed(
-  () => storeState.ready && !storeState.health.installed && storeState.health.persisted !== true,
-)
-// A tab that already holds data is the risky case: its storage is separate from
-// the installed app's. That version can't be dismissed.
-const strong = computed(() => atRisk.value && props.hasData)
-const show = computed(() => atRisk.value && (strong.value || !dismissed.value))
+const root = ref<HTMLElement>()
+watch(showSteps, async (on) => {
+  if (!on) return
+  dismissed.value = false
+  await nextTick()
+  root.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+})
+
+async function install() {
+  if ((await runInstall()) === 'steps') showSteps.value = true
+}
+function notNow() {
+  dismissed.value = true
+  showSteps.value = false
+}
 </script>
 
 <template>
-  <aside v-if="show" class="install" :class="{ strong, ipad: isIPad, iphone: isIOS && !isIPad }" role="note">
+  <aside
+    v-if="show"
+    ref="root"
+    class="install"
+    :class="{ strong }"
+    role="note"
+  >
     <div class="text">
       <template v-if="strong">
-        <b>You’re in a browser tab, and the browser may clear what you save here.</b> It’s also kept separately
-        from the installed app. Install the app and use that instead (back up first, then import there).
+        <b>You’re in a {{ browser.name }} tab.</b> The installed app keeps its own files, so what you save here
+        stays in this tab. Install the app and use that: Export here, then Import in the app.
+      </template>
+      <template v-else-if="separate">
+        <b>Install Ledgerful</b> and use it from your Home Screen: the installed app keeps your records safe on
+        their own, apart from this tab.
       </template>
       <template v-else>
-        <b>Install this app to keep your data safe.</b> In a browser tab, the browser may clear your files.
+        <b>Install Ledgerful</b> for its own window. Your records carry over: the app and this tab share them.
       </template>
-      <span v-if="isIOS">
-        Tap <b>Share</b>
-        <svg class="share" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" />
-        </svg>
-        (on newer iPhones it’s under <b>⋯</b>), then <b>Add to Home Screen</b>. Leave <b>Open as Web App</b> on.
+
+      <span v-if="stepsOpen" class="steps">
+        <template v-if="installMethod === 'ios-share'">
+          Tap <b>Share</b>
+          <svg class="share" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" />
+          </svg>
+          (on newer iPhones it’s under <b>⋯</b>), then <b>Add to Home Screen</b>. Leave <b>Open as Web App</b> on.
+        </template>
+        <template v-else-if="installMethod === 'mac-dock'">In Safari’s menu bar: <b>File → Add to Dock</b>.</template>
+        <template v-else-if="installMethod === 'chromium-menu'">
+          Use the install icon at the right of the address bar, or the {{ browser.name }} menu (<b>⋮</b> or <b>⋯</b>):
+          <b>Install Ledgerful</b>, or <b>Open in Ledgerful</b> if it’s already installed.
+        </template>
+        <template v-else>{{ browser.name === 'this browser' ? 'This browser' : browser.name }} can’t install web apps. Open Ledgerful in Chrome, Edge or Safari to install it.</template>
       </span>
-      <span v-else-if="canInstall"> You can also install any time from <b>☰ → Install app</b>.</span>
-      <span v-else> Use your browser’s <b>Install</b> option, in the address bar or the browser’s menu.</span>
     </div>
     <div class="btns">
-      <button v-if="canInstall" class="btn primary" @click="promptInstall">Install</button>
-      <button v-if="!strong" class="btn ghost" @click="dismissed = true">Not now</button>
+      <button v-if="installMethod !== 'ios-share' && installMethod !== 'none' && !stepsOpen" class="btn primary" @click="install">
+        Install
+      </button>
+      <button v-if="!strong" class="btn ghost" @click="notNow">Not now</button>
     </div>
-    <span v-if="isIOS && !isIPad" class="arrow down" aria-hidden="true">↓</span>
   </aside>
 </template>
 
@@ -80,6 +109,11 @@ const show = computed(() => atRisk.value && (strong.value || !dismissed.value))
   flex: 1 1 16rem;
 }
 
+.steps {
+  display: block;
+  margin-top: 0.3rem;
+}
+
 .share {
   width: 1.1em;
   height: 1.1em;
@@ -91,36 +125,4 @@ const show = computed(() => atRisk.value && (strong.value || !dismissed.value))
   gap: 0.4rem;
 }
 
-/* On iPhone Safari the Share control lives in the bottom bar, so point there. */
-.install.iphone:not(.strong) {
-  position: fixed;
-  z-index: 60;
-  left: 0.75rem;
-  right: 0.75rem;
-  bottom: calc(0.75rem + env(safe-area-inset-bottom));
-  margin: 0;
-  box-shadow: var(--shadow);
-}
-
-.arrow {
-  display: none;
-}
-
-.install.iphone:not(.strong) .arrow {
-  display: block;
-  position: absolute;
-  left: 50%;
-  bottom: -1.6rem;
-  transform: translateX(-50%);
-  color: var(--accent);
-  font-size: 1.4rem;
-  font-weight: 600;
-  animation: bob 1.4s ease-in-out infinite;
-}
-
-@keyframes bob {
-  50% {
-    transform: translate(-50%, 4px);
-  }
-}
 </style>

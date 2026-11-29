@@ -65,11 +65,12 @@ How the calculations, storage and update flow work is written up in `docs/system
 The entire app is wrapped in a compact top bar and a footer docked to the bottom of the screen. The
 **top bar** is one sticky row: ☰ (opens `SideMenu`, which closes on a tap outside it or Esc: its
 header has the name, an **Update** pill when a newer PWA build is live, and the look controls —
-dark/light and ▾ the looks; Records import/export, always open; Settings with the money unit; an App section with Install app when the browser offers it; About), the Past · Present · Future
+dark/light and ▾ the looks; Records import/export, always open; Settings with the money unit; an App section with Install app in any browser tab; About), the Past · Present · Future
 tabs, and Help (the conceptual-docs modal). A newer build shows as an accent dot on ☰. The app name is a visually hidden `h1` (it shows in the menu, the welcome
 screen and under the Home Screen icon). The **footer** is one row, the build commit on the left and
-Saved · installed · persistent on the right, each a `TapTip` whose pop-up holds the details (build
-date and up-to-date status; data size and what installed / persistent mean); below it two small
+**App** or **Tab** on the right (with "Saving…" / "Save failed" only while true), each a `TapTip`
+whose pop-up holds the details (build date and up-to-date status; app or which browser's tab,
+persistent or not, data size); below it two small
 pills, "View logs" (the debug log opens upward inside the footer, with copy) and "Reload latest". See `docs/system-design.md` §2.
 
 The user previews on a **phone** (mobile Safari), so favour mobile-friendly layouts and remember there's no dev console on device — see Debugging below.
@@ -129,7 +130,7 @@ whatever they're actually asking about.
 - **No external data** — the app is self-contained. You can run it here (`npm run build && npx vite
   preview`) and drive it with Playwright; OPFS works in headless Chromium on localhost. What you
   can't reproduce is iOS Safari's storage behaviour (eviction, install containers) — lean on the
-  user's on-device screenshots and the footer's storage-health line for that.
+  user's on-device screenshots and the footer's App / Tab pop-up for that.
 
 ## Deploys
 
@@ -160,7 +161,7 @@ src/
     useUnit.ts             the money unit ($ / € / custom), kept in localStorage; presets for ☰ → Settings
     finance.ts             records (sheet, upsert), schedules (every N unit), windows, project()
     analysis.ts            Past charts: lineSeries, windowMix, dailyCandles
-    installPrompt.ts       catches Chromium's install offer at startup; canInstall / promptInstall()
+    install.ts             tab or app (inApp), browser + whether its app keeps separate data, install adapter (runInstall)
     formula.ts             record amount formulas ("=(1000+500)/2"): safe arithmetic parser, no eval
     legacy.ts              pre-v0.15 computed projections, only to freeze old files to amounts
     clipboard.ts           copy/paste with phone fallbacks
@@ -181,7 +182,7 @@ src/
     *.test.ts              normalize/migration, projection text, export/import
   components/
     HelpModal.vue          renders docs/concepts/*.md into the Help modal (one tab per file)
-    InstallHint.vue        iOS "Add to Home Screen" instructions / Chromium Install button
+    InstallHint.vue        install banner in every tab: Install (dialog or this browser's steps) / Not now
     SideMenu.vue           ☰ drawer (header: Update pill + look controls; Records → Import / Export; Settings → Unit; App → Install app; About)
     InfoTip.vue            ⓘ button that shows / hides an explanation (chart notes, linked amounts)
     TapTip.vue             a tappable label with a small pop-up of details (footer build / save state)

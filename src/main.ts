@@ -10,7 +10,7 @@ import './styles/vars.css'
 // Sets data-theme on <html> at import time, before the first paint.
 import './lib/useTheme'
 // Catches the browser's install offer before it can fire unheard (see the file).
-import './lib/installPrompt'
+import './lib/install'
 // The money unit ($, €, custom), loaded before the first paint.
 import './lib/useUnit'
 

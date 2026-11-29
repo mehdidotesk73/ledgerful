@@ -21,7 +21,7 @@ Your latest record is your live position. Earlier records become your history, w
 
 Only on this device, inside this app. Nothing is sent anywhere, and there are no accounts.
 
-- **Use the installed app.** On iPhone: open the site in Safari, tap **Share** (or **⋯** then Share), then **Add to Home Screen**. The installed app, a Safari tab and a Chrome tab each keep **separate** data that never mixes.
+- **Use the installed app.** On iPhone: open the site in Safari, tap **Share** (or **⋯** then Share), then **Add to Home Screen**. On iPhone the installed app, a Safari tab and a Chrome tab each keep **separate** data that never mixes. On a computer, Chrome or Edge share the data between the tab and the installed app; **☰ → App → Install app** shows how to install in whichever browser you are using. The footer says **App** or **Tab**; tap it for details.
 - **Back up now and then** with **Export** in the menu (☰ → Records). Deleting the app from your Home Screen, or clearing website data in Settings, deletes your records.
 - **Private browsing** starts empty and forgets everything when the tab closes.
 - **One device only.** There's no sync between your phone and computer yet. To move data, export on one and import on the other.
