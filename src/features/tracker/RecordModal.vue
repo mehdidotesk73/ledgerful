@@ -151,6 +151,11 @@ function shownAmount(r: Row): string {
 // ---- ƒ: turn the focused amount into a formula, or a formula back into its result
 const fxRow = ref<string | null>(null)
 let fxTimer: ReturnType<typeof setTimeout> | undefined
+// iOS picks the keyboard when a field gains focus, and only lets a script move
+// focus during the tap itself. So everything happens synchronously here: the
+// field becomes a text input (or back to decimal), focus hops to a hidden text
+// field and straight back, and iOS rebuilds the keyboard for it.
+const kbProxy = ref<HTMLInputElement>()
 function toggleFormula(r: Row) {
   if (isFormula(r.text)) {
     const v = evalFormula(r.text)
@@ -160,11 +165,14 @@ function toggleFormula(r: Row) {
     r.text = `=${r.text.trim()}`
   }
   touched.value = true
-  // Refocus so the keyboard follows the new inputmode (full keyboard for a formula).
   const el = rowEls.get(r.id)?.querySelector<HTMLInputElement>('input.amount')
   if (!el) return
-  el.blur()
-  nextTick(() => el.focus())
+  const formula = isFormula(r.text)
+  el.inputMode = formula ? 'text' : 'decimal'
+  el.value = r.text
+  kbProxy.value?.focus({ preventScroll: true })
+  el.focus({ preventScroll: true })
+  if (formula) el.setSelectionRange(el.value.length, el.value.length)
 }
 
 // ---- drag to reorder (pointer events: works for touch, pen and mouse)
@@ -334,6 +342,8 @@ onBeforeUnmount(() => {
         <button class="x" aria-label="Close" @click="close">✕</button>
       </header>
 
+      <!-- Focus hops here for a moment when ƒ switches keyboards (see toggleFormula). -->
+      <input ref="kbProxy" class="kb-proxy" type="text" tabindex="-1" aria-hidden="true" />
       <div class="body" @input="onBodyInput">
         <label class="when">
           <span>Date and time</span>
@@ -382,6 +392,7 @@ onBeforeUnmount(() => {
               class="amount"
               :value="shownAmount(r)"
               :class="[r.negative ? 'neg' : 'pos', { fx: isFormula(r.text) }]"
+              type="text"
               :inputmode="isFormula(r.text) ? 'text' : 'decimal'"
               autocapitalize="off"
               autocomplete="off"
@@ -679,6 +690,19 @@ onBeforeUnmount(() => {
   background: none;
   color: var(--mute);
   padding: 0;
+}
+
+.kb-proxy {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  font-size: 16px; /* below 16px iOS would zoom on focus */
+  pointer-events: none;
 }
 
 /* ƒ: shown in the ✕ slot while the row's amount is being typed in. */

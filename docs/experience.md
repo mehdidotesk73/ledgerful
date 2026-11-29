@@ -401,6 +401,9 @@ on focus, and reject more than two decimals instead of rounding them away.
   back. A **ƒ** button (in the ✕ slot while an amount is focused) switches a field to a formula with
   the full keyboard, since the iPhone decimal keypad has no `=`. The balance sheet marks such lines
   with ƒ. Safe parser in `lib/formula.ts` (arithmetic only), with tests.
+- **Gotcha:** changing `inputmode` and refocusing in `nextTick` kept the iPhone number keypad up. iOS
+  picks the keyboard on focus and ignores focus moves outside the tap's own call stack, so ƒ now
+  switches the mode and hops focus through a hidden text field synchronously.
 
 ### v0.17.5 — 2026-11-29
 - **Changed:** the welcome screen's privacy points are now three, in this order: **Nothing is sent

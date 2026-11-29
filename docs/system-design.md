@@ -193,8 +193,11 @@ leading `-` on a keyboard also flips it. An amount can be a **formula** (`=` fir
 `=(1000+500)/2`): `lib/formula.ts` (`evalFormula`) is a small recursive-descent parser for numbers,
 `+ − × ÷`, brackets and unary minus, nothing else (no `eval`), rounded to cents. The row's ± applies
 to the result. The decimal keypad has no `=`, so while an amount is focused its ✕ slot shows **ƒ**,
-which prefixes `=` (or turns a formula back into its result) and refocuses the field with
-`inputmode="text"`; ƒ stays 250 ms after blur because a phone tap blurs the field before the click.
+which prefixes `=` (or turns a formula back into its result). iOS chooses the keyboard only when a
+field gains focus, and only lets script move focus synchronously inside the tap, so the click
+handler sets `inputMode` on the element directly, focuses a hidden text input (`kb-proxy`) and then
+the field again, all in the same tick (a `nextTick` refocus left the number keypad up). ƒ stays
+250 ms after blur because a phone tap blurs the field before the click.
 
 ## §4a — History analysis (`src/lib/analysis.ts`)
 
