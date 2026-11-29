@@ -35,6 +35,7 @@ import {
   upsertRecord,
 } from '../../lib/finance'
 import { resolveLinks } from '../../lib/analysis'
+import { isFormula } from '../../lib/formula'
 import { type LegacyItem, type LegacyRecurring, type RateStart, type RecurringValue, everydayItem, freezeItems } from '../../lib/legacy'
 import { atKey, isISODate, isLocalDateTime, localFromISO, roundMoney, today } from '../../lib/money'
 import { Store, getStore, init } from '../../lib/storage/store'
@@ -348,11 +349,16 @@ export function normalizeRecord(raw: unknown): BalanceRecord | null {
   const r = (raw ?? {}) as Record<string, unknown>
   const at = recordAt(r)
   if (!at || !Array.isArray(r.lines)) return null
-  const lines: RecordLine[] = arr(r.lines).map((l) => ({
-    id: str(l.id) || newId(),
-    name: str(l.name, 'Unnamed'),
-    amount: 'kind' in l ? legacySigned(l) : roundMoney(num(l.amount)),
-  }))
+  const lines: RecordLine[] = arr(r.lines).map((l) => {
+    const line: RecordLine = {
+      id: str(l.id) || newId(),
+      name: str(l.name, 'Unnamed'),
+      amount: 'kind' in l ? legacySigned(l) : roundMoney(num(l.amount)),
+    }
+    // A formula is kept as typed; the stored amount stays the truth for totals.
+    if (typeof l.formula === 'string' && isFormula(l.formula)) line.formula = l.formula.trim()
+    return line
+  })
   // Totals are recomputed rather than trusted.
   return makeRecord(at, lines, str(r.savedAt) || new Date().toISOString())
 }

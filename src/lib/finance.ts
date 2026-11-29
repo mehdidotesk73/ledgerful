@@ -33,6 +33,8 @@ export interface RecordLine {
   id: string
   name: string
   amount: number
+  /** As typed, e.g. "=(1000+500)/2", when the amount came from a formula; `amount` holds its result (with the row's sign). */
+  formula?: string
 }
 
 export interface BalanceRecord {

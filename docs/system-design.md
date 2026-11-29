@@ -189,7 +189,12 @@ toggle · amount · ✕, with a drag grip on the left (pointer events; a row swa
 once the gap it leaves exceeds the neighbour's still-visible height, i.e. past its midpoint). New
 records take the latest record's row order. Negative money displays as ($1.00) everywhere
 (`fmtMoney`, `fmtPlain`; fields show it only when not focused). The sign is a button because the iPhone decimal keypad has no minus key; typing a
-leading `-` on a keyboard also flips it.
+leading `-` on a keyboard also flips it. An amount can be a **formula** (`=` first, e.g.
+`=(1000+500)/2`): `lib/formula.ts` (`evalFormula`) is a small recursive-descent parser for numbers,
+`+ − × ÷`, brackets and unary minus, nothing else (no `eval`), rounded to cents. The row's ± applies
+to the result. The decimal keypad has no `=`, so while an amount is focused its ✕ slot shows **ƒ**,
+which prefixes `=` (or turns a formula back into its result) and refocuses the field with
+`inputmode="text"`; ƒ stays 250 ms after blur because a phone tap blurs the field before the click.
 
 ## §4a — History analysis (`src/lib/analysis.ts`)
 
@@ -225,7 +230,10 @@ All sums in integer cents.
   uses `date`. Pre-v0.7 date-only records take their savedAt local time when it's the same day,
   else noon, and their files are renamed on load (`loadFrom`). Charts place records at `atNum(at)`.
 - **Records** are lists of line items `{ id, name, amount }` with a **signed** amount: positive =
-  asset, negative = liability. No line kinds. (Schema 1 had kinds and card share %; `normalizeRecord`
+  asset, negative = liability. No line kinds. A line may carry `formula?: string` (as typed, `=…`);
+  `amount` is still the stored truth (its result with the row's sign), so totals, charts and
+  forecasts never evaluate formulas. `normalizeRecord` keeps `formula` only if it starts with `=`.
+  No schema bump: older builds just ignore the field. (Schema 1 had kinds and card share %; `normalizeRecord`
   converts those on load, cards at their share.)
 - **Sheet** (shown as Total owned / Total owed / Net equity): assets = Σ positive lines; liabilities = Σ |negative lines|; left = assets − liabilities.
 - **Template** (`template.json`): the rows every new record starts with, `{ id, name, negative,
