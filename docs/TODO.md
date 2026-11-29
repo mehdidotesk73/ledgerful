@@ -36,7 +36,7 @@ Track feature development, improvements, and known issues here. Move completed w
   migration, `RecordModal` `editing` prop, Past rows open records.
 - **v0.18.1 — install offer caught at startup** — `lib/installPrompt.ts`; **Install app** in ☰.
 - **v0.18.0 — record formulas** — an amount can be `=(1000+500)/2`; the line keeps the formula and
-  stores the result (`lib/formula.ts`, ƒ button in `RecordModal`, ƒ marker in `BalanceSheet`).
+  stores the result (`lib/formula.ts`, ƒ button in `RecordModal`; v0.18.2 shows only the result outside editing).
 
 ## Next (Current Sprint)
 
