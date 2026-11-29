@@ -406,6 +406,9 @@ on focus, and reject more than two decimals instead of rounding them away.
   mounted, after the store loaded, so the offer usually went unheard. It's now caught at startup in
   `lib/installPrompt.ts`.
 - **Added:** **Install app** in the ☰ menu, shown whenever the browser offers to install.
+- **Changed:** the install banner follows storage health: it shows whenever the app runs in a browser
+  tab whose storage isn't persistent, with the same Install as the menu (or the iOS steps, or a
+  pointer to the browser's own Install). "Not now" hides it for the visit, not a week.
 
 ### v0.18.0 — 2026-11-29
 - **Added:** record amounts can be formulas, e.g. `=(1000+500)/2`. The line keeps the formula
