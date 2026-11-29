@@ -370,7 +370,8 @@ Safe-area insets pad the shell, tab bar, modal header/footer and draft bars.
   the app. Persistent doesn't affect it.
 - **Checked on devices (v0.19.1), re-check after changing any of this:** Edge and Chrome on a Mac,
   each as a tab and as the installed app, each windowed and full screen (tab → Tab, app → App);
-  Safari and Chrome on iPhone, each as a tab and added to the Home Screen.
+  Safari on a Mac, as a tab and added to the Dock (File → Add to Dock); Safari and Chrome on
+  iPhone, each as a tab and added to the Home Screen.
 
 ## §9 — Glossary
 
