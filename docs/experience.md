@@ -405,7 +405,7 @@ on focus, and reject more than two decimals instead of rounding them away.
   Chromium's `beforeinstallprompt` fires once, early in the load; `InstallHint` only listened once
   mounted, after the store loaded, so the offer usually went unheard. It's now caught at startup in
   `lib/installPrompt.ts`.
-- **Added:** **Install app** in the ☰ menu, shown whenever the browser offers to install.
+- **Added:** **Install app** in its own **App** section of the ☰ menu, shown whenever the browser offers to install.
 - **Changed:** the install banner follows storage health: it shows whenever the app runs in a browser
   tab whose storage isn't persistent, with the same Install as the menu (or the iOS steps, or a
   pointer to the browser's own Install). "Not now" hides it for the visit, not a week.

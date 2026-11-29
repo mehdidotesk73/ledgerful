@@ -65,7 +65,7 @@ How the calculations, storage and update flow work is written up in `docs/system
 The entire app is wrapped in a compact top bar and a footer docked to the bottom of the screen. The
 **top bar** is one sticky row: ☰ (opens `SideMenu`, which closes on a tap outside it or Esc: its
 header has the name, an **Update** pill when a newer PWA build is live, and the look controls —
-dark/light and ▾ the looks; Records import/export, always open; Install app when the browser offers it; About), the Past · Present · Future
+dark/light and ▾ the looks; Records import/export, always open; an App section with Install app when the browser offers it; About), the Past · Present · Future
 tabs, and Help (the conceptual-docs modal). A newer build shows as an accent dot on ☰. The app name is a visually hidden `h1` (it shows in the menu, the welcome
 screen and under the Home Screen icon). The **footer** is one row, the build commit on the left and
 Saved · installed · persistent on the right, each a `TapTip` whose pop-up holds the details (build
@@ -181,7 +181,7 @@ src/
   components/
     HelpModal.vue          renders docs/concepts/*.md into the Help modal (one tab per file)
     InstallHint.vue        iOS "Add to Home Screen" instructions / Chromium Install button
-    SideMenu.vue           ☰ drawer (header: Update pill + look controls; Records → Import / Export; Install app; About)
+    SideMenu.vue           ☰ drawer (header: Update pill + look controls; Records → Import / Export; App → Install app; About)
     InfoTip.vue            ⓘ button that shows / hides an explanation (chart notes, linked amounts)
     TapTip.vue             a tappable label with a small pop-up of details (footer build / save state)
     StatCard.vue           minimal figure card: optional title, the label (the figure, large), optional description

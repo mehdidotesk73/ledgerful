@@ -344,7 +344,7 @@ steps, or else a pointer to the browser's own Install option. "Not now" hides it
 in a tab that already holds data it can't be dismissed and warns more strongly. Chromium's offer (`beforeinstallprompt`) fires
 once, early, and is lost if nothing listens; the banner mounts only after the store loads, so the
 offer is caught at startup by `lib/installPrompt.ts` (imported in `main.ts` before mount), which
-exposes `canInstall` / `promptInstall()`. The side menu shows **Install app** whenever
+exposes `canInstall` / `promptInstall()`. The side menu shows an **App** section with **Install app** whenever
 `canInstall`, so installing doesn't depend on a banner that can be dismissed for a week.
 
 ## §9 — Glossary
