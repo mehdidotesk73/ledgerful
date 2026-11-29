@@ -16,6 +16,7 @@
 import { reactive } from 'vue'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { logDebug } from '../../debug'
+import { isAppWindow } from '../install'
 import type { WorkerRequest, WorkerResponse } from './worker'
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
@@ -473,12 +474,8 @@ export function init(): Promise<Store> {
   return initPromise
 }
 
-export function isStandalone(): boolean {
-  return (
-    window.matchMedia?.('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  )
-}
+/** In the app's own window (installed), not a browser tab: see lib/install.ts. */
+export const isStandalone = isAppWindow
 
 async function requestPersistence() {
   try {

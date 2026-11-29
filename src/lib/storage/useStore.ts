@@ -8,8 +8,9 @@ import { today } from '../money'
 
 export function useStore() {
   const saveState = computed(() => storeState.saveState)
+  /** The installed app, but the browser hasn't promised to keep its files (a tab has the install banner instead). */
   const needsInstallWarning = computed(
-    () => storeState.ready && (!storeState.health.installed || storeState.health.persisted === false),
+    () => storeState.ready && storeState.health.installed && storeState.health.persisted === false,
   )
   /** Your data's real size, e.g. "3.3 KB in 6 files" (measured from the files, not the browser). */
   const dataLabel = computed(() => {

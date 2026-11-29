@@ -52,7 +52,7 @@ This is the shell that wraps every page/tab. It provides version checking, updat
 ### Key Features
 
 1. **Top bar** (one sticky row, since v0.17.3) — ☰ menu (left; an accent dot on it when a new version is detected, and an **Update** pill in the side menu's header between the name and the look controls), the Past · Present · Future tabs, Help (right). The side menu has no ✕: a tap outside it or Esc closes it. The app title is a visually hidden `h1`; the look controls (dark/light + ▾ list of looks) sit in the side menu's header, next to ✕. The side menu's sections are always open (no collapsing).
-2. **Footer** — docked to the bottom of the screen (`position: fixed`; `.app` keeps bottom padding for it; the log opens upward inside it, max 60dvh, scrolling). One row: build commit (left) and Saved · installed · persistent (right), each a `TapTip` with the details (build date + version status; data size + what installed / persistent mean); then "View logs" and "Reload latest" as small pills (`.foot-pill`; not `.pill`, which is the tab bar's slider)
+2. **Footer** — docked to the bottom of the screen (`position: fixed`; `.app` keeps bottom padding for it; the footer itself never clips, so the `TapTip` pop-ups can open above it; the log opens upward and scrolls in its own box, max 55dvh). One row: build commit (left) and **App** or **Tab** (right), preceded by "Saving…" or "Save failed" only while that's true, each a `TapTip` with the details (build date + version status; app or which browser's tab, persistent or not in plain words, data size); then "View logs" and "Reload latest" as small pills (`.foot-pill`; not `.pill`, which is the tab bar's slider)
 3. **Debug panel** — collapsible log of on-screen messages (no console on mobile)
 4. **Help modal** — renders markdown docs from `docs/concepts/*.md`
 5. **Update detection** — background check against live origin, prompts user when new build is available
@@ -128,7 +128,9 @@ OPFS root
   error banner saying nothing will be kept.
 - **Persistence:** `navigator.storage.persist()` on start; the footer shows installed / persistent /
   **your data** (`storeState.data`: count and UTF-8 byte total of the index's current files, kept in
-  step on every index write), with a warning when not installed or not persistent. The Export sheet
+  step on every index write). Persistent is a health detail only (footer pop-up, Export sheet): it
+  doesn't decide install prompts. The footer adds a warning only for the installed app that isn't
+  persistent; a tab has the install banner. The Export sheet
   also shows `estimate().quota` as "space allowed". `estimate().usage` is not shown: iOS Safari
   reported ~100 MB for ~3 KB of data (offline caches, padding).
 - **Export/import** (`BackupModal` with `section: 'export' | 'import'`, opened from the side menu
@@ -343,16 +345,25 @@ then the forced reload.
 
 **Home Screen install:** manifest has real name/colours, `start_url`/`scope` `/`, 192/512 icons plus a
 180×180 opaque `apple-touch-icon.png`; `index.html` has the `apple-mobile-web-app-*` meta tags.
-Safe-area insets pad the shell, tab bar, modal header/footer and draft bars. `InstallHint.vue` (the
-install banner) shows whenever the data is at risk: `storeState.ready`, not installed, and
-`health.persisted !== true` (the footer's "not persistent"). It carries an Install button when the
-browser has offered one (the same `promptInstall()` as ☰ → Install app), iOS Add to Home Screen
-steps, or else a pointer to the browser's own Install option. "Not now" hides it for the visit only;
-in a tab that already holds data it can't be dismissed and warns more strongly. Chromium's offer (`beforeinstallprompt`) fires
-once, early, and is lost if nothing listens; the banner mounts only after the store loads, so the
-offer is caught at startup by `lib/installPrompt.ts` (imported in `main.ts` before mount), which
-exposes `canInstall` / `promptInstall()`. The side menu shows an **App** section with **Install app** whenever
-`canInstall`, so installing doesn't depend on a banner that can be dismissed for a week.
+Safe-area insets pad the shell, tab bar, modal header/footer and draft bars.
+
+**Tab or app, and installing** (`lib/install.ts`, the one place that knows browsers differ):
+- `isAppWindow()` / reactive `inApp`: the app window is any `display-mode` other than `browser`
+  (standalone, minimal-ui, fullscreen, window-controls-overlay) or iOS's `navigator.standalone`.
+  `health.installed` is this (`store.isStandalone` = `isAppWindow`).
+- `browserInfo()`: family (`ios` for any browser on iPhone / iPad, `mac-safari`, `chromium`,
+  `firefox`, `other`), a display name, and `separateData`: true where the installed app keeps its
+  own files apart from the tab's (iOS, Mac Safari's Add to Dock); Chromium's tab and app share them.
+- `installMethod`: `prompt` (Chromium's `beforeinstallprompt` offer, caught at import time since it
+  fires once, early, before the banner mounts), else `ios-share`, `mac-dock`, `chromium-menu`
+  (address-bar icon / menu, or "Open in app" when already installed) or `none` (Firefox on a
+  computer). `runInstall()` shows the dialog or returns `'steps'`.
+- **☰ → App → Install app** shows whenever `!inApp`; with no dialog it sets `showSteps`, which opens
+  the banner with this browser's steps.
+- **Install banner** (`InstallHint.vue`) whenever `!inApp`. Shared data (Chromium): a small
+  suggestion with Install / Not now (hidden for the visit). Separate data: says the app keeps its own
+  files; with records already in the tab it can't be dismissed and says to Export, then Import in
+  the app. Persistent doesn't affect it.
 
 ## §9 — Glossary
 

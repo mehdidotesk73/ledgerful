@@ -208,6 +208,13 @@ month. With plain amounts, the forecast total on any day is on the Future chart.
 
 ## Patterns Worth Reusing
 
+- **Tab vs app is one check: any `display-mode` but `browser`** (plus iOS `navigator.standalone`).
+  Checking only `standalone` misses app windows that report `minimal-ui` or
+  `window-controls-overlay`. And `persisted()` says nothing about tab vs app: Chrome grants it to
+  busy tabs too, and closing a tab never deletes a site's storage.
+- **A fixed footer with `overflow: auto` clips its own pop-ups.** Keep the scroll on the inner
+  panel that needs it, so tooltips can open above the footer.
+
 - **Catch `beforeinstallprompt` at startup, not in a component.** It fires once, early, and isn't
   replayed. A component that mounts after async work (here, loading the store) misses it, while
   Chrome still shows its own Install chip in the address bar. Keep the event in a module imported
@@ -399,6 +406,22 @@ text, so typing appends ("300.00650") and rounding hides it as 300.01. Select th
 on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
+
+### v0.19.1 — 2026-11-29
+- **Changed:** one signal for **tab or app**: any app window counts (standalone, minimal-ui,
+  fullscreen, window-controls-overlay, iOS Home Screen), not only `standalone`. Persistent is now a
+  health detail and no longer decides install prompts.
+- **Changed:** **☰ → App → Install app** shows in every tab. It opens the browser's install dialog
+  where there is one, otherwise the banner with this browser's steps (iPhone / iPad Share → Add to
+  Home Screen, Mac Safari File → Add to Dock, Chrome / Edge address-bar icon or Open in app, or a
+  note that Firefox can't install). The banner shows in every tab; it's a small dismissable
+  suggestion where tab and app share data (Chrome / Edge) and a firmer note where the app keeps its
+  own (Safari, iPhone). `lib/install.ts` replaces `lib/installPrompt.ts`.
+- **Changed:** the footer's right side is **App** or **Tab**, with "Saving…" / "Save failed" only
+  while true. Persistent, the browser and the data size moved into its pop-up. The Export sheet says
+  "Running as: the installed app / a Chrome tab".
+- **Fixed:** the footer pop-ups were invisible: the docked footer clipped (`overflow-y: auto`)
+  anything opening above it. The log now scrolls in its own box instead.
 
 ### v0.19.0 — 2026-11-29
 - **Added:** a money unit in **☰ → Settings**: Dollar ($), Euro (€), or Custom (any symbol or word,

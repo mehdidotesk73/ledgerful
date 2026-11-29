@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { browser } from './lib/install'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import HelpModal from './components/HelpModal.vue'
 import InstallHint from './components/InstallHint.vue'
@@ -82,8 +83,11 @@ function openWelcome() {
   welcome.value = { first: false }
 }
 
-const saveLabel = computed(() => (store.saveState === 'saving' ? 'Saving…' : store.saveState === 'error' ? 'Save failed' : 'Saved'))
-const statusLabel = computed(() => `${saveLabel.value}. Tap for your data size`)
+// Footer, right: App or Tab, and the save state only when it's worth seeing
+// (a write in progress, or one that failed). Details are in the tap pop-up.
+const saveNote = computed(() => (store.saveState === 'saving' ? 'Saving…' : store.saveState === 'error' ? 'Save failed' : ''))
+const whereLabel = computed(() => (store.health.installed ? 'App' : 'Tab'))
+const statusLabel = computed(() => `${saveNote.value ? `${saveNote.value}. ` : ''}Running as ${store.health.installed ? 'the installed app' : `a ${browser.name} tab`}. Tap for details`)
 
 const tab = ref<Tab>(initialTab())
 /** Where the selected pill sits (0–2), and which way the page content slides in. */
@@ -234,13 +238,19 @@ function openHelp() {
           </template>
         </TapTip>
         <TapTip align="right" :label="statusLabel">
-          <span class="save-state" :class="store.saveState">{{ saveLabel }}</span>
-          · {{ store.health.installed ? 'installed' : 'browser tab' }}
-          · {{ store.health.persisted ? 'persistent' : store.health.persisted === false ? 'not persistent' : 'persistence unknown' }}
+          <span v-if="saveNote" class="save-state" :class="store.saveState">{{ saveNote }} ·</span>
+          {{ whereLabel }}
           <template #tip>
+            <span>{{ store.health.installed ? 'Running as the installed app.' : `Running in a ${browser.name} tab.` }}</span>
+            <span>{{
+              store.health.persisted
+                ? 'Persistent: the browser has promised to keep your files.'
+                : store.health.persisted === false
+                  ? 'Not persistent: the browser may clear your files when the device runs low on space.'
+                  : 'The browser doesn’t say whether it will keep your files.'
+            }}</span>
             <span>Your data: {{ dataLabel }}</span>
-            <span>{{ store.health.installed ? 'Running as the installed app.' : 'Running in a browser tab.' }}</span>
-            <span>{{ store.health.persisted ? 'The browser has agreed to keep your files.' : 'The browser may clear your files when space runs low.' }}</span>
+            <span v-if="saveNote">{{ store.saveState === 'error' ? 'The last change couldn’t be saved: see View logs.' : 'Saving a change…' }}</span>
           </template>
         </TapTip>
       </div>
@@ -270,7 +280,7 @@ function openHelp() {
       </div>
 
       <p v-if="needsInstallWarning" class="storage-warn">
-        Your files could be cleared by the browser. Install to Home Screen to keep them.
+        The browser may clear your files when the device runs low on space. Export a backup now and then.
       </p>
 
       <div v-if="showDebug" class="log-window">
@@ -656,8 +666,7 @@ function openHelp() {
   right: 0;
   bottom: 0;
   z-index: 35;
-  max-height: 60dvh;
-  overflow-y: auto;
+  /* no overflow clip here: the status pop-ups open above the footer (the log scrolls itself) */
   padding: 0.4rem max(1rem, env(safe-area-inset-right)) max(0.45rem, env(safe-area-inset-bottom))
     max(1rem, env(safe-area-inset-left));
   border-top: 1px solid var(--border);
@@ -735,6 +744,8 @@ function openHelp() {
 
 .log-window {
   margin-top: 0.5rem;
+  max-height: 55dvh;
+  overflow-y: auto;
 }
 
 .log-head {
