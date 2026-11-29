@@ -7,7 +7,7 @@
 // own site, to check for a newer version (useVersionCheck / the service
 // worker); no analytics, no third-party scripts or fonts, no accounts.
 import { onBeforeUnmount, onMounted } from 'vue'
-import { CloudOff, FileLock2, History, TrendingUp, UserX, Wallet, WifiOff } from '@lucide/vue'
+import { CloudOff, History, TrendingUp, UserX, Wallet, WifiOff } from '@lucide/vue'
 
 defineProps<{ first: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -32,17 +32,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         <h2>Your records never leave this device</h2>
         <ul class="points">
           <li>
-            <FileLock2 class="pi" aria-hidden="true" />
-            <div>
-              <b>Every record is a file on this device.</b>
-              <span>Each balance sheet you save is a small file kept in this app's private storage, on this device. That file is the only copy, and only you can open it.</span>
-            </div>
-          </li>
-          <li>
             <CloudOff class="pi" aria-hidden="true" />
             <div>
               <b>Nothing is sent anywhere.</b>
-              <span>Ledgerful has no servers for your data and no cloud copy. Nothing you enter is uploaded, synced or shared.</span>
+              <span>No servers, no cloud copy: nothing you enter is uploaded, synced or shared. Your data is kept in this app's private storage, on this device. That file is the only copy, and only you can open it.</span>
             </div>
           </li>
           <li>

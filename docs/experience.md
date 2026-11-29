@@ -395,6 +395,12 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.17.5 — 2026-11-29
+- **Changed:** the welcome screen's privacy points are now three, in this order: **Nothing is sent
+  anywhere** (no servers, no cloud copy; your data is a file in this app's private storage on this
+  device, the only copy), **No account, no tracking**, **Works offline**. "Every record is a file"
+  was folded into the first point.
+
 ### v0.17.4 — 2026-11-28
 - **Changed:** Present shows three stacked `StatCard`s (new, `components/StatCard.vue`: an optional
   title, the label = the figure, large, and an optional one-line description): Net equity ("as of …
