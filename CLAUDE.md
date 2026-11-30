@@ -47,7 +47,7 @@ Three tabs, **Past · Present · Future** (default Present):
   owed dots), **Timeseries** (every line, tap to hide), **Averages** (donut of each line's average
   over a `WindowPicker` window, tap a line to leave it out), **Rates** (one candle per day, by date,
   from `dailyCandles`). Then the records table; tap a record to edit or delete it.
-- **Future** (`FutureView`) — pick a **forecast** (a stored `ProjectionFile`: name, which lines of
+- **Future** (`FutureView`) — pick a **forecast** (Edit / New / Duplicate; a stored `ProjectionFile`: name, which lines of
   the latest record it starts from, days ahead), see its chart (`ForecastChart`: a bar on each day
   something happens, the running total as a step line, past records leading in), and its
   **projections**: **Recurring** (amount, start date, every N days/weeks/months/years) or

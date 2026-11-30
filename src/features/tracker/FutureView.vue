@@ -3,11 +3,12 @@
 // record and adds up its projections (the items) over the days ahead.
 //
 // Two editors, both docked panels that leave the chart visible and drive it live:
-//   - Edit / New forecast  → ForecastPanel (name, starting lines, days ahead)
+//   - Edit / New / Duplicate forecast  → ForecastPanel (name, starting lines, days ahead);
+//     Duplicate opens it as a new forecast filled from the selected one ("… copy")
 //   - a projection row / + Add → ProjectionPanel (type carousel + fields)
 // New things are drafts until saved: Cancel leaves nothing behind.
 import { computed, nextTick, reactive, ref } from 'vue'
-import { GripVertical, Link2, Pencil, Plus } from '@lucide/vue'
+import { Copy, GripVertical, Link2, Pencil, Plus } from '@lucide/vue'
 import { HORIZON_PRESETS, type ProjectionFile, type ProjectionItem, defaultProjection, newId, startValueCents } from '../../lib/finance'
 import { atNum, dayNum, fmtDate, fmtDateTime, fmtMoney, today } from '../../lib/money'
 import ForecastChart, { type Segment } from './ForecastChart.vue'
@@ -16,7 +17,7 @@ import ProjectionPanel from './ProjectionPanel.vue'
 import { UI_INFO, colorFor, summarize, uiTypeOf } from './projectionText'
 import { useTracker } from './useTracker'
 
-const { projections, selected, selectedId, records, latest, projectFor, resolve, saveProjection, createProjection, deleteProjection, selectProjection } =
+const { projections, selected, selectedId, records, latest, projectFor, resolve, saveProjection, deleteProjection, selectProjection } =
   useTracker()
 
 /** How far back the chart shows past records. */
@@ -102,11 +103,18 @@ async function saveForecast() {
   selectProjection(e.draft.id)
   forecastEdit.value = null
 }
-async function duplicateForecast() {
-  const e = forecastEdit.value
-  if (!e) return
-  await createProjection(`${e.draft.name.trim() || 'Forecast'} copy`, e.draft)
-  forecastEdit.value = null
+// A copy of the selected forecast as a new draft: its own id and projection ids,
+// "… copy" as the name. Nothing is stored until Create, like New.
+function duplicateForecast() {
+  const f = selected.value
+  if (!f) return
+  itemEdit.value = null
+  const copy = JSON.parse(JSON.stringify(f)) as ProjectionFile
+  copy.id = newId()
+  copy.name = `${f.name.trim() || 'Forecast'} copy`
+  copy.items = copy.items.map((i) => ({ ...i, id: newId() }))
+  forecastEdit.value = { draft: copy, isNew: true }
+  showChart()
 }
 async function deleteForecast() {
   const e = forecastEdit.value
@@ -255,6 +263,7 @@ const rows = computed(() =>
       </label>
       <button class="btn small-btn" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
       <button class="btn small-btn" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
+      <button class="btn small-btn" :disabled="!selected" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
     </div>
 
     <section v-if="shown" class="card" :class="{ previewing: forecastEdit || itemEdit }">
@@ -348,7 +357,6 @@ const rows = computed(() =>
       :can-delete="projections.length > 1"
       @save="saveForecast"
       @cancel="forecastEdit = null"
-      @duplicate="duplicateForecast"
       @remove="deleteForecast"
     />
     <ProjectionPanel
@@ -368,11 +376,27 @@ const rows = computed(() =>
   margin-top: 1rem;
 }
 
+/* Phone: the picker takes its own row, Edit / New / Duplicate sit together below it.
+   Wider: one row. */
 .forecast-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: repeat(3, max-content) minmax(0, 1fr);
   align-items: end;
   gap: 0.4rem;
+}
+
+.forecast-bar .pick {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 560px) {
+  .forecast-bar {
+    grid-template-columns: minmax(0, 1fr) repeat(3, max-content);
+  }
+
+  .forecast-bar .pick {
+    grid-column: auto;
+  }
 }
 
 .pick {

@@ -34,6 +34,7 @@ Track feature development, improvements, and known issues here. Move completed w
   "income and spending combined" label (`isCombinedDrift`); step-line forecast.
 - **v0.7.0 — timestamped records** — `BalanceRecord.at`, `recordId(at)`, `normalizeRecord`/`loadFrom`
   migration, `RecordModal` `editing` prop, Past rows open records.
+- **v0.19.2 — Duplicate forecast** next to Edit / New, as a new draft (`duplicateForecast` in `FutureView`).
 - **v0.19.1 — tab or app, install adapter** — `lib/install.ts` (`inApp`, `browserInfo`,
   `installMethod`, `runInstall`); Install app in every tab; footer App / Tab; footer pop-ups fixed.
 - **v0.19.0 — money unit + Enter places an amount** — ☰ → Settings → Unit (`lib/useUnit.ts`,

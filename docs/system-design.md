@@ -171,7 +171,8 @@ button whose text takes its own line in a wrapping flex row. A linked item's typ
 "Recurring" tag; its amount label reads "Amount each time · linked to Past".
 Future's list marks linked items
 "Recurring · linked to Past" with a `describeLink` line; `ProjectionPanel` shows their amount locked.
-Future = forecast picker + **Edit** / **New** → `ForecastPanel`; `ForecastChart` (a one-day-wide stacked bar on
+Future = forecast picker + **Edit** / **New** / **Duplicate** → `ForecastPanel` (Duplicate opens it as a
+new draft copied from the selected forecast: new forecast and projection ids, "… copy"; stored on Create); `ForecastChart` (a one-day-wide stacked bar on
 each day any projection changes the total — day-over-day differences of `project().contributions` — with
 the forecast total, starting balance included, as a step line — flat between event days, vertical on
 each — past records leading in); projections list + **Add** → `ProjectionPanel`

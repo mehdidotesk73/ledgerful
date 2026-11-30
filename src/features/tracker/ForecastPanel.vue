@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Edit a forecast's setup: its name, which lines of the latest record it starts
 // from, and how many days ahead it runs. Changes show on the chart above as you
-// make them (v-model); nothing is stored until Save. Also duplicate / delete.
+// make them (v-model); nothing is stored until Save. Also delete (Duplicate is next to Edit / New).
 import { computed, ref } from 'vue'
 import { HORIZON_PRESETS, MAX_HORIZON_DAYS, type ProjectionFile, startValueCents } from '../../lib/finance'
 import { fmtCents, fmtDateTime } from '../../lib/money'
@@ -10,7 +10,7 @@ import { useTracker } from './useTracker'
 
 const draft = defineModel<ProjectionFile>({ required: true })
 defineProps<{ isNew: boolean; canDelete: boolean }>()
-const emit = defineEmits<{ (e: 'save'): void; (e: 'cancel'): void; (e: 'duplicate'): void; (e: 'remove'): void }>()
+const emit = defineEmits<{ (e: 'save'): void; (e: 'cancel'): void; (e: 'remove'): void }>()
 
 const { latest, knownLines } = useTracker()
 
@@ -105,7 +105,6 @@ function remove() {
     </div>
 
     <div v-if="!isNew" class="more">
-      <button class="btn" @click="emit('duplicate')">Duplicate</button>
       <button class="btn danger" :disabled="!canDelete" @click="remove">{{ confirmDelete ? 'Tap again to delete' : 'Delete forecast' }}</button>
     </div>
     <p v-if="!isNew && !canDelete" class="muted small">This is your only forecast, so it can't be deleted.</p>
