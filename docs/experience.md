@@ -410,6 +410,12 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.19.2 — 2026-11-30
+- **Changed:** **Duplicate** forecast sits next to Edit / New (it was a button inside the Edit panel
+  that saved a copy straight away). It opens the New forecast panel filled from the selected
+  forecast, projections included, named "… copy"; nothing is stored until Create. On a phone the
+  picker takes its own row with Edit / New / Duplicate below it.
+
 ### v0.19.1 — 2026-11-29
 - **Changed:** one signal for **tab or app**: any app window counts (standalone, minimal-ui,
   window-controls-overlay, iOS Home Screen), not only `standalone`; never `fullscreen`. Persistent is now a

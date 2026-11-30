@@ -20,7 +20,7 @@ Pick one from **Forecast** at the top. You can keep several, for example:
 - **Everything**: all lines of your latest record (net equity), with pay, rent and spending.
 - **Checking**: just checking (and maybe your cards), to see how checking swings during the month.
 
-**Edit** changes the forecast's name, which lines of your latest record it starts from, and how many days ahead it runs. **Duplicate** and **Delete** are there too. **New** makes a new forecast and opens it for editing. Both editors sit at the bottom of the screen, so you can watch the chart change as you go. Nothing is kept until you tap **Save** or **Create**.
+**Edit** changes the forecast's name, which lines of your latest record it starts from, and how many days ahead it runs. **Delete** is there too. **New** makes a new forecast and opens it for editing. **Duplicate** does the same with a copy of the forecast you're looking at, its projections included, named "… copy": change what you like, then **Create**. Both editors sit at the bottom of the screen, so you can watch the chart change as you go. Nothing is kept until you tap **Save** or **Create**.
 
 ## Projections
 
