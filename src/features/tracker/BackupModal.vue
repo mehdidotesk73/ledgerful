@@ -109,12 +109,24 @@ async function onFile(e: Event) {
   }
 }
 
+/** "Merged: 3 updated, 1 deleted, 30 already up to date." */
+function mergeSummary(r: { written: number; removed: number; kept: number }): string {
+  const parts: string[] = []
+  if (r.written) parts.push(`${r.written} added or updated`)
+  if (r.removed) parts.push(`${r.removed} deleted`)
+  if (r.kept) parts.push(`${r.kept} already up to date here`)
+  return parts.length ? `Merged: ${parts.join(', ')}.` : 'Merged: nothing to change.'
+}
+
 async function confirmImport(mode: 'merge' | 'replace') {
   if (!pending.value) return
   busy.value = true
   try {
-    await applyImport(pending.value, mode)
-    msg.value = `Imported ${describeBundle(pending.value)}.`
+    const r = await applyImport(pending.value, mode)
+    msg.value =
+      mode === 'replace'
+        ? `Replaced everything with ${describeBundle(pending.value)}.`
+        : mergeSummary(r)
     pending.value = null
     clipSize.value = exportText().bytes
     await refreshHealth()
@@ -216,8 +228,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
             <button class="btn ghost" :disabled="busy" @click="pending = null">Cancel</button>
           </div>
           <p class="muted small">
-            Merge keeps your current records and adds these (same dates are replaced). Replace deletes what’s here
-            first.
+            Merge goes item by item and keeps whichever version changed last: newer records, forecasts and the
+            template come in, things deleted there more recently are deleted here, and anything newer here stays.
+            Replace deletes what’s here first.
           </p>
         </div>
 

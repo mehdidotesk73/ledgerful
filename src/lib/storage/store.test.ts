@@ -63,6 +63,46 @@ describe('file store (memory backend)', () => {
     expect(await t.read('records/2026-01-01')).toBe('{"left":5}')
   })
 
+  it('leaves a delete marker on remove, and a later write clears it', async () => {
+    const s = new Store(new MemoryBackend())
+    await s.load()
+    await s.write('records/a', '1')
+    await s.remove('records/a')
+    expect(Object.keys(s.syncState().deleted)).toEqual(['records/a'])
+    await s.write('records/a', '2')
+    expect(s.syncState().deleted).toEqual({})
+    await s.write('records/b', '1')
+    await s.remove('records/b', { marker: false }) // a rename tidy-up, not a delete
+    expect(s.syncState().deleted).toEqual({})
+  })
+
+  it('merges item by item: newest change wins, deletes travel, change times are kept', async () => {
+    const old = '2026-01-01T00:00:00.000Z'
+    const later = '2026-06-01T00:00:00.000Z'
+    // the other copy: one item edited later, one deleted later, one edited earlier
+    const there = new Store(new MemoryBackend())
+    await there.load()
+    await there.write('records/new', 'there', 'json', { updatedAt: later })
+    await there.write('records/stale', 'there-old', 'json', { updatedAt: old })
+    await there.remove('records/gone', { deletedAt: later })
+    const zip = await there.exportZip()
+
+    const here = new Store(new MemoryBackend())
+    await here.load()
+    await here.write('records/new', 'here', 'json', { updatedAt: old })
+    await here.write('records/stale', 'here-newer', 'json', { updatedAt: later })
+    await here.write('records/gone', 'here', 'json', { updatedAt: old })
+    const { files, deleted } = Store.readZip(zip)
+    const r = await here.importFiles(files, 'merge', deleted)
+
+    expect(r).toEqual({ written: 1, removed: 1, kept: 1 })
+    expect(await here.read('records/new')).toBe('there')
+    expect(here.syncState().files['records/new'].updatedAt).toBe(later)
+    expect(await here.read('records/stale')).toBe('here-newer')
+    expect(here.has('records/gone')).toBe(false)
+    expect(here.syncState().deleted['records/gone']).toBe(later)
+  })
+
   it('migrates the schema-1 flat layout into real folders', async () => {
     const b = new MemoryBackend()
     b.files.set(

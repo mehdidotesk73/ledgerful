@@ -34,6 +34,9 @@ Track feature development, improvements, and known issues here. Move completed w
   "income and spending combined" label (`isCombinedDrift`); step-line forecast.
 - **v0.7.0 — timestamped records** — `BalanceRecord.at`, `recordId(at)`, `normalizeRecord`/`loadFrom`
   migration, `RecordModal` `editing` prop, Past rows open records.
+- **v0.20.0 — merge foundation (device sync step 1)** — change times per item, delete markers in
+  the index (`Store.remove` / `syncState`), `lib/sync.ts` `planMerge` (newest wins), Merge import
+  uses it, clipboard format 3.
 - **v0.19.2 — Duplicate forecast** next to Edit / New, as a new draft (`duplicateForecast` in `FutureView`).
 - **v0.19.1 — tab or app, install adapter** — `lib/install.ts` (`inApp`, `browserInfo`,
   `installMethod`, `runInstall`); Install app in every tab; footer App / Tab; footer pop-ups fixed.
@@ -44,6 +47,13 @@ Track feature development, improvements, and known issues here. Move completed w
   stores the result (`lib/formula.ts`, ƒ button in `RecordModal`; v0.18.2 shows only the result outside editing).
 
 ## Next (Current Sprint)
+
+**Device sync over the same Wi-Fi** (no cloud copy; decided 2026-11-30):
+- [x] Step 1: merge foundation (v0.20.0)
+- [ ] Step 2: one-time QR pairing (device ids + a shared secret, kept on each device)
+- [ ] Step 3: handshake mailbox on the Netlify site (Functions + Blobs; encrypted, expires in ~1 min)
+- [ ] Step 4: WebRTC data channel, local candidates only (no STUN): exchange `syncState`, send what
+      `planMerge` says the other side needs, live while both are open
 
 One-time setup — tick these off as they're done:
 

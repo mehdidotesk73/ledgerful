@@ -12,7 +12,10 @@ Your records live only on this device, inside this app. Open the menu (**☰**, 
 - **Zip or JSON file**: pick a zip you exported, or a JSON file (this app's or the earlier prototype's).
 - **Paste from clipboard**: reads the copied JSON. iPhone asks you to tap **Paste** first. If the app can't read the clipboard, a box appears: paste the text into it and tap **Read it**.
 
-Either way, you then choose **Merge**, which keeps your records and replaces any on the same dates, or **Replace everything**. Nothing changes until you choose.
+Either way, you then choose **Merge** or **Replace everything**. Nothing changes until you choose.
+
+- **Merge** goes item by item (each record, each forecast, the template) and keeps whichever version was changed last. Newer ones come in, anything newer here stays, and something deleted on the other copy after its last change here is deleted here too. Backups remember what you deleted, so merging an older backup won't bring deleted records back. Afterwards it tells you what changed, like "3 added or updated, 1 deleted, 30 already up to date here".
+- **Replace everything** makes this copy exactly the backup: anything not in it is deleted.
 
 **Your data** is the exact size of your files, measured by the app (e.g. 3.3 KB in 6 files). **Space allowed** is roughly how much the browser lets this app store. The browser's own "used" figure isn't shown: it counts the app's offline copy and padding, not your data, and can read 100 MB for a few KB of records.
 

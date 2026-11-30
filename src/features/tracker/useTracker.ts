@@ -38,7 +38,8 @@ import { resolveLinks } from '../../lib/analysis'
 import { isFormula } from '../../lib/formula'
 import { type LegacyItem, type LegacyRecurring, type RateStart, type RecurringValue, everydayItem, freezeItems } from '../../lib/legacy'
 import { atKey, isISODate, isLocalDateTime, localFromISO, roundMoney, today } from '../../lib/money'
-import { Store, getStore, init } from '../../lib/storage/store'
+import { type ImportResult, Store, getStore, init } from '../../lib/storage/store'
+import type { IncomingFile, SyncState } from '../../lib/sync'
 import { logDebug } from '../../debug'
 
 export const TEMPLATE_ID = 'template'
@@ -385,8 +386,8 @@ async function loadFrom(store: Store) {
       }
       // Pre-v0.7 files are named by date only: rename to the date-time name.
       if (m.id !== recordId(rec.at)) {
-        if (!store.has(recordId(rec.at))) await store.writeJSON(recordId(rec.at), rec)
-        await store.remove(m.id)
+        if (!store.has(recordId(rec.at))) await store.writeJSON(recordId(rec.at), rec, { updatedAt: m.updatedAt })
+        await store.remove(m.id, { marker: false })
       }
       recs.push(rec)
     } catch (e) {
@@ -404,7 +405,7 @@ async function loadFrom(store: Store) {
         await store.writeJSON(projectionId(p.id), p)
       }
       if (!store.has(TEMPLATE_ID)) await store.writeJSON(TEMPLATE_ID, normalizeTemplate(legacy))
-      await store.remove(LEGACY_SETTINGS_ID)
+      await store.remove(LEGACY_SETTINGS_ID, { marker: false })
       logDebug('Split settings into projections/ and template.json')
     }
   }
@@ -415,7 +416,7 @@ async function loadFrom(store: Store) {
       const p = normalizeProjection(legacy, { id: 'everything', horizonDays: legacyHorizon })
       await store.writeJSON(projectionId(p.id), p)
     }
-    await store.remove(LEGACY_PROJECTION_ID)
+    await store.remove(LEGACY_PROJECTION_ID, { marker: false })
     logDebug('Moved projection.json into projections/')
   }
 
@@ -425,7 +426,7 @@ async function loadFrom(store: Store) {
     if (!raw) continue
     const p = normalizeProjection(raw, { id: m.id.slice(PROJECTIONS_PREFIX.length) })
     // Older shapes are rewritten once as plain amounts.
-    if ((raw as { schema?: unknown }).schema !== 4) await store.writeJSON(m.id, p)
+    if ((raw as { schema?: unknown }).schema !== 4) await store.writeJSON(m.id, p, { updatedAt: m.updatedAt })
     list.push(p)
   }
   if (!list.length) {
@@ -519,7 +520,12 @@ async function saveTemplate(rows: TemplateLine[]) {
 
 export type ImportBundle = {
   kind: 'zip' | 'json' | 'prototype'
-  files: { id: string; ext: string; text: string }[]
+  /** Each file may carry when it last changed (format 3 / zip); without one it counts as changed now. */
+  files: IncomingFile[]
+  /** Delete markers: id → when it was deleted (format 3 / zip). */
+  deleted: Record<string, string>
+  /** Records deleted in the copy this came from. */
+  deletedCount: number
   recordCount: number
   /** Forecast files (projections/<id>.json). */
   forecastCount: number
@@ -533,6 +539,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export function describeBundle(b: ImportBundle): string {
   const parts = [plural(b.recordCount, 'record')]
   if (b.forecastCount) parts.push(`${plural(b.forecastCount, 'forecast')} with ${plural(b.projectionCount, 'projection')}`)
+  if (b.deletedCount) parts.push(`${plural(b.deletedCount, 'deleted record')}`)
   const tail = b.files.some((f) => f.id === TEMPLATE_ID) ? ' and a template' : ''
   return parts.join(', ') + tail
 }
@@ -541,7 +548,8 @@ export function describeBundle(b: ImportBundle): string {
 /** Written into clipboard / JSON exports. Older exports say 'pocket-master' (the app's first name); both import. */
 export const TRANSFER_APP = 'ledgerful'
 export const TRANSFER_APPS = [TRANSFER_APP, 'pocket-master']
-export const TRANSFER_FORMAT = 2
+/** 3 adds `updated` (id → last change) and `deleted` (id → when), for merging item by item. */
+export const TRANSFER_FORMAT = 3
 /** Clipboard copies above this size are refused (use the zip): big pastes stall phones. */
 export const CLIPBOARD_LIMIT_BYTES = 500 * 1024
 
@@ -549,7 +557,14 @@ export const CLIPBOARD_LIMIT_BYTES = 500 * 1024
  * Everything as one readable JSON document: the same data as the files,
  * `records` newest first. This is what Copy to clipboard puts on the clipboard.
  */
-export function buildTransferJSON(ps: ProjectionFile[], t: TemplateFile, recs: BalanceRecord[]): string {
+export function buildTransferJSON(
+  ps: ProjectionFile[],
+  t: TemplateFile,
+  recs: BalanceRecord[],
+  sync: SyncState = { files: {}, deleted: {} },
+): string {
+  const updated: Record<string, string> = {}
+  for (const [id, f] of Object.entries(sync.files)) updated[id] = f.updatedAt
   const doc = {
     app: TRANSFER_APP,
     format: TRANSFER_FORMAT,
@@ -557,13 +572,18 @@ export function buildTransferJSON(ps: ProjectionFile[], t: TemplateFile, recs: B
     projections: ps,
     template: t,
     records: [...recs].sort((a, b) => byAt(b, a)),
+    /** When each item (by file id) last changed, and what was deleted when: Merge keeps the newest. */
+    updated,
+    deleted: sync.deleted,
   }
   return JSON.stringify(doc, null, 1)
 }
 
-const bundle = (kind: ImportBundle['kind'], files: ImportBundle['files']): ImportBundle => ({
+const bundle = (kind: ImportBundle['kind'], files: ImportBundle['files'], deleted: Record<string, string> = {}): ImportBundle => ({
   kind,
   files,
+  deleted,
+  deletedCount: Object.keys(deleted).filter((id) => id.startsWith('records/')).length,
   recordCount: files.filter((f) => f.id.startsWith('records/')).length,
   forecastCount: files.filter((f) => f.id.startsWith(PROJECTIONS_PREFIX)).length,
   projectionCount: files
@@ -623,18 +643,26 @@ export function parseImportText(text: string): ImportBundle {
     else skipped++
   }
   if (skipped) logDebug(`Import skipped ${skipped} record(s) without a valid date`, 'warn')
-  if (!files.length) throw new Error('That export is empty: no records, projections or template.')
-  return bundle(kind, files)
+  // Format 3: when each item last changed, and deletes, so Merge keeps the newest.
+  const updated = isStringMap(parsed.updated) ? parsed.updated : {}
+  const deleted = isStringMap(parsed.deleted) ? parsed.deleted : {}
+  for (const f of files) if (updated[f.id]) f.updatedAt = updated[f.id]
+  if (!files.length && !Object.keys(deleted).length) throw new Error('That export is empty: no records, projections or template.')
+  return bundle(kind, files, deleted)
 }
 
 /** Read a .zip backup or a .json export (this app's or the prototype's); validates without writing. */
+const isStringMap = (v: unknown): v is Record<string, string> =>
+  !!v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every((x) => typeof x === 'string')
+
 async function readImport(file: File): Promise<ImportBundle> {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b
   if (!isZip) return parseImportText(new TextDecoder().decode(bytes))
 
   const out: ImportBundle['files'] = []
-  for (const f of Store.readZip(bytes).files) {
+  const zip = Store.readZip(bytes)
+  for (const f of zip.files) {
     // Older backups: the combined settings file, or the single projection file.
     if (f.id === LEGACY_SETTINGS_ID) {
       const parsed = JSON.parse(f.text)
@@ -650,18 +678,20 @@ async function readImport(file: File): Promise<ImportBundle> {
   }
   // If both a legacy settings and template were present, keep the last template only.
   const dedup = new Map(out.map((f) => [f.id, f]))
-  return bundle('zip', [...dedup.values()])
+  return bundle('zip', [...dedup.values()], zip.deleted)
 }
 
-async function applyImport(b: ImportBundle, mode: 'merge' | 'replace') {
+/** Write an import (Merge: newest change wins, item by item) and reload; says what changed. */
+async function applyImport(b: ImportBundle, mode: 'merge' | 'replace'): Promise<ImportResult> {
   const store = getStore()
-  await store.importFiles(b.files, mode)
+  const result = await store.importFiles(b.files, mode, b.deleted)
   await loadFrom(store)
+  return result
 }
 
 /** The current data as clipboard JSON, with its size in bytes. */
 function exportText(): { text: string; bytes: number } {
-  const text = buildTransferJSON(projections.value, template.value, records.value)
+  const text = buildTransferJSON(projections.value, template.value, records.value, getStore().syncState())
   return { text, bytes: new TextEncoder().encode(text).byteLength }
 }
 

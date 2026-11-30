@@ -57,7 +57,8 @@ Three tabs, **Past · Present · Future** (default Present):
   recurring projection **linked to Past** ("Project this" on Averages / Rates → `ProjectFromPast`),
   whose amount is locked to a live measure (`measurePast` / `resolveLinks` in `lib/analysis.ts`).
 - **☰ menu** (`SideMenu`) → Records → **Export / Import** (`BackupModal`: zip or clipboard JSON,
-  Merge or Replace).
+  Merge or Replace). Merge is item by item: the newest change wins, and deletes carry over (delete
+  markers in the store index, `lib/sync.ts`); this is the foundation for same-Wi-Fi device sync.
 
 How the calculations, storage and update flow work is written up in `docs/system-design.md`
 (§3 storage, §3b screens, §4 / §4a calculations, §8 updates). Read it before changing behaviour.
@@ -161,6 +162,7 @@ src/
     useUnit.ts             the money unit ($ / € / custom), kept in localStorage; presets for ☰ → Settings
     finance.ts             records (sheet, upsert), schedules (every N unit), windows, project()
     analysis.ts            Past charts: lineSeries, windowMix, dailyCandles
+    sync.ts                planMerge: item-by-item merge (newest change wins, delete markers); import now, device sync next
     install.ts             tab or app (inApp), browser + whether its app keeps separate data, install adapter (runInstall)
     formula.ts             record amount formulas ("=(1000+500)/2"): safe arithmetic parser, no eval
     legacy.ts              pre-v0.15 computed projections, only to freeze old files to amounts
