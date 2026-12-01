@@ -1,25 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { defaultProjection, defaultTemplate, makeRecord } from '../../lib/finance'
+import { storedForecast } from '../../lib/library'
 import { CLIPBOARD_LIMIT_BYTES, buildTransferJSON, describeBundle, parseImportText, recordId } from './useTracker'
 
 const records = [
   makeRecord('2026-10-01', [{ id: 'c', name: 'Checking', amount: 5000 }, { id: 'a', name: 'Amex', amount: -300 }]),
   makeRecord('2026-11-26', [{ id: 'c', name: 'Checking', amount: 7718.6 }, { id: 'a', name: 'Amex', amount: -730.48 }]),
 ]
-const projection = {
-  ...defaultProjection(),
-  items: [
-    {
-      kind: 'recurring' as const,
-      id: 'p',
-      name: 'Paycheck',
-      amount: 3000,
-      every: { n: 1, unit: 'month' as const },
-      start: '2026-01-15',
-    },
-  ],
+const paycheck = {
+  kind: 'recurring' as const,
+  id: 'p',
+  name: 'Paycheck',
+  amount: 3000,
+  every: { n: 1, unit: 'month' as const },
+  start: '2026-01-15',
 }
-const checking = { ...defaultProjection('checking'), name: 'Checking', start: { mode: 'lines' as const, names: ['Checking'] }, items: [] }
+const library = [paycheck]
+const projection = { ...defaultProjection(), itemIds: ['p'], items: [paycheck] }
+const checking = { ...defaultProjection('checking'), name: 'Checking', start: { mode: 'lines' as const, names: ['Checking'] } }
 
 describe('clipboard export / paste import', () => {
   it('format 3 carries when each item changed and what was deleted, for Merge', () => {
@@ -28,9 +26,9 @@ describe('clipboard export / paste import', () => {
       files: { [recId]: { updatedAt: '2026-11-27T10:00:00.000Z' } },
       deleted: { 'records/2026-09-01T12-00-00': '2026-11-28T09:00:00.000Z' },
     }
-    const text = buildTransferJSON([projection], defaultTemplate(), records, sync)
+    const text = buildTransferJSON([projection], defaultTemplate(), records, sync, library)
     const doc = JSON.parse(text)
-    expect(doc.format).toBe(3)
+    expect(doc.format).toBe(4)
     expect(doc.updated[recId]).toBe('2026-11-27T10:00:00.000Z')
 
     const b = parseImportText(text)
@@ -40,7 +38,7 @@ describe('clipboard export / paste import', () => {
   })
 
   it('round-trips every projection, the template and every record', () => {
-    const text = buildTransferJSON([projection, checking], defaultTemplate(), records)
+    const text = buildTransferJSON([projection, checking], defaultTemplate(), records, undefined, library)
     const doc = JSON.parse(text)
     expect(doc.app).toBe('ledgerful')
     expect(doc.records.map((r: { date: string }) => r.date)).toEqual(['2026-11-26', '2026-10-01']) // newest first
@@ -53,16 +51,28 @@ describe('clipboard export / paste import', () => {
     expect(describeBundle(b)).toBe('2 records, 2 forecasts with 1 projection and a template')
     const byId = Object.fromEntries(b.files.map((f) => [f.id, JSON.parse(f.text)]))
     expect(Object.keys(byId).sort()).toEqual([
+      'items/p',
       'projections/checking',
       'projections/everything',
       'records/2026-10-01T12-00-00',
       'records/2026-11-26T12-00-00',
       'template',
     ])
-    expect(byId['projections/everything']).toEqual(projection)
-    expect(byId['projections/checking']).toEqual(checking)
+    // forecasts list the projections they pick; the projections are library files
+    expect(byId['projections/everything']).toEqual(storedForecast(projection))
+    expect(byId['projections/checking']).toEqual(storedForecast(checking))
+    expect(byId['items/p']).toEqual({ ...paycheck, schema: 1, order: 0 })
     expect(byId.template).toEqual(defaultTemplate())
     expect(byId['records/2026-11-26T12-00-00'].left).toBe(6988.12)
+  })
+
+  it('still imports format 3: a forecast holding its projections goes in as schema 4, to be split on load', () => {
+    const doc = { app: 'ledgerful', format: 3, projections: [{ schema: 4, id: 'everything', name: 'Everything', start: { mode: 'all' }, horizonDays: 90, items: [paycheck] }], records: [] }
+    const b = parseImportText(JSON.stringify(doc))
+    expect(b.projectionCount).toBe(1)
+    const f = JSON.parse(b.files.find((x) => x.id === 'projections/everything')!.text)
+    expect(f.schema).toBe(4)
+    expect(f.items).toEqual([paycheck])
   })
 
   it('tolerates whitespace around a paste and recomputes totals', () => {

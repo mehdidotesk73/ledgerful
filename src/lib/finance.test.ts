@@ -32,11 +32,12 @@ const rec = (date: string, left: number, lines: RecordLine[] = []): BalanceRecor
 })
 const line = (name: string, amount: number): RecordLine => ({ id: name, name, amount })
 const proj = (p: Partial<ProjectionFile> = {}): ProjectionFile => ({
-  schema: 4,
+  schema: 5,
   id: 'p',
   name: 'P',
   start: { mode: 'all' },
   horizonDays: 60,
+  itemIds: [],
   items: [],
   ...p,
 })
@@ -211,6 +212,7 @@ describe('forecast (plain amounts)', () => {
 
   it('a new forecast is empty: nothing until you add amounts', () => {
     expect(defaultProjection().items).toEqual([])
-    expect(defaultProjection().schema).toBe(4)
+    expect(defaultProjection().schema).toBe(5)
+    expect(defaultProjection().itemIds).toEqual([])
   })
 })

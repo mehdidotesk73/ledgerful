@@ -26,7 +26,7 @@ const recs = [
 describe('projections (every old shape becomes plain amounts)', () => {
   it('converts the v0.2 settings: in/out → signed monthly amounts, the fixed everyday figure → a monthly amount', () => {
     const p = normalizeProjection(oldSettings, { id: 'everything' }, [])
-    expect(p.schema).toBe(4)
+    expect(p.schema).toBe(5)
     expect(p.id).toBe('everything')
     expect(p.horizonDays).toBe(180)
     expect(p.items).toEqual([
@@ -74,7 +74,13 @@ describe('projections (every old shape becomes plain amounts)', () => {
         { kind: 'oneTime', id: 'o', name: 'Refund', amount: 150, date: '2026-12-05' },
       ],
     }
-    expect(normalizeProjection(cur, {}, [])).toEqual(cur)
+    // Schema 4 held its projections inside: they come back in `items` (loading moves them to the library).
+    expect(normalizeProjection(cur, {}, [])).toEqual({ ...cur, schema: 5, itemIds: [] })
+  })
+
+  it('reads a schema 5 forecast: the projections it picks, by id', () => {
+    const cur = { schema: 5, id: 'f', name: 'F', start: { mode: 'all' }, horizonDays: 90, itemIds: ['a', 'b', 'a', 7] }
+    expect(normalizeProjection(cur, {}, [])).toEqual({ schema: 5, id: 'f', name: 'F', start: { mode: 'all' }, horizonDays: 90, itemIds: ['a', 'b'], items: [] })
   })
 
   it('keeps a projection linked to Past (and drops a link it can’t read)', () => {

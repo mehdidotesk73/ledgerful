@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // Edit a forecast's setup: its name, which lines of the latest record it starts
-// from, and how many days ahead it runs. Changes show on the chart above as you
+// from, which projections of the library it adds up (ticked one by one), and
+// how many days ahead it runs. Changes show on the chart above as you
 // make them (v-model); nothing is stored until Save. Also delete (Duplicate is next to Edit / New).
 import { computed, ref } from 'vue'
 import { HORIZON_PRESETS, MAX_HORIZON_DAYS, type ProjectionFile, startValueCents } from '../../lib/finance'
 import { fmtCents, fmtDateTime } from '../../lib/money'
+import { summarize } from './projectionText'
 import DockPanel from './DockPanel.vue'
 import { useTracker } from './useTracker'
 
@@ -12,7 +14,7 @@ const draft = defineModel<ProjectionFile>({ required: true })
 defineProps<{ isNew: boolean; canDelete: boolean }>()
 const emit = defineEmits<{ (e: 'save'): void; (e: 'cancel'): void; (e: 'remove'): void }>()
 
-const { latest, knownLines } = useTracker()
+const { latest, knownLines, library } = useTracker()
 
 function patch(p: Partial<ProjectionFile>) {
   draft.value = { ...draft.value, ...p }
@@ -43,6 +45,13 @@ function toggle(name: string) {
   if (s.mode !== 'lines') return
   patch({ start: { mode: 'lines', names: isPicked(name) ? s.names.filter((n) => n.toLowerCase() !== name.toLowerCase()) : [...s.names, name] } })
 }
+// Projections: the library, ticked one by one.
+const picked = (id: string) => draft.value.itemIds.includes(id)
+function togglePick(id: string) {
+  patch({ itemIds: picked(id) ? draft.value.itemIds.filter((x) => x !== id) : [...draft.value.itemIds, id] })
+}
+const choices = computed(() => library.value.map((item) => ({ item, s: summarize(item) })))
+
 const startTotal = computed(() => (latest.value ? fmtCents(startValueCents(latest.value, draft.value.start)) : null))
 
 function setDays(v: string | number) {
@@ -94,6 +103,20 @@ function remove() {
       <li v-if="!lineOptions.length" class="muted small">No records yet. Lines appear here once you save one.</li>
     </ul>
     <p v-if="startTotal != null" class="muted small total">Starting total: <b class="money">{{ startTotal }}</b></p>
+
+    <div class="field">
+      <span>Projections it adds up ({{ draft.itemIds.filter((id) => library.some((i) => i.id === id)).length }} of {{ library.length }})</span>
+    </div>
+    <ul v-if="choices.length" class="lines picks">
+      <li v-for="c in choices" :key="c.item.id">
+        <label class="line">
+          <input class="checkbox" type="checkbox" :checked="picked(c.item.id)" @change="togglePick(c.item.id)" />
+          <span class="name">{{ c.item.name || 'Unnamed' }} <span class="muted small">{{ c.s.detail }}</span></span>
+          <span class="money small" :class="c.s.tone">{{ c.s.amount }}</span>
+        </label>
+      </li>
+    </ul>
+    <p v-else class="muted small total">No projections yet. Add some under <b>Projections</b>, then tick them here.</p>
 
     <div class="field">
       <span>Days ahead</span>
@@ -183,6 +206,10 @@ function remove() {
 
 .total {
   margin: 0.3rem 0 0.65rem;
+}
+
+.picks {
+  margin-bottom: 0.65rem;
 }
 
 .days {

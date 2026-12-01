@@ -139,12 +139,15 @@ export type StartLines = { mode: 'all' } | { mode: 'lines'; names: string[] }
  * record). Stored as projections/<id>.json. Schema 4: plain amounts only.
  */
 export interface ProjectionFile {
-  schema: 4
+  schema: 5
   id: string
   name: string
   start: StartLines
   /** How many days ahead to forecast. */
   horizonDays: number
+  /** The projections it adds up, picked one by one from the library (lib/library.ts). */
+  itemIds: string[]
+  /** Those projections, filled in from the library in memory (not stored with the forecast). */
   items: ProjectionItem[]
 }
 
@@ -343,7 +346,7 @@ export function newId(): string {
 export const monthlyStart = (day: number, year = 2026) => ymd(year, 1, Math.min(31, Math.max(1, Math.round(day))))
 
 export function defaultProjection(id = 'everything'): ProjectionFile {
-  return { schema: 4, id, name: 'Everything', start: { mode: 'all' }, horizonDays: 90, items: [] }
+  return { schema: 5, id, name: 'Everything', start: { mode: 'all' }, horizonDays: 90, itemIds: [], items: [] }
 }
 
 export const PREVIOUS_DEFAULT_TEMPLATE_IDS = ['checking', 'rent', 'phone-ins', 'discover', 'capone', 'amex', 'macys', 'paying', 'receiving']
