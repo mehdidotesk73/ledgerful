@@ -31,7 +31,7 @@ onBeforeUnmount(() => {
   <section class="dock" role="dialog" :aria-label="title">
     <header class="head">
       <h2>{{ title }}</h2>
-      <button class="x" aria-label="Close" @click="emit('close')">✕</button>
+      <button class="btn btn-plain btn-icon x" aria-label="Close" @click="emit('close')">✕</button>
     </header>
     <div class="body"><slot /></div>
     <div v-if="$slots.summary" class="summary"><slot name="summary" /></div>
@@ -111,12 +111,8 @@ onBeforeUnmount(() => {
 }
 
 .x {
-  width: 40px;
-  height: 40px;
-  border: none;
-  background: none;
   color: var(--mute);
-  font-size: 1.2rem;
+  font-size: 1.3rem;
 }
 
 .body {
@@ -143,12 +139,6 @@ onBeforeUnmount(() => {
   background: var(--panel-2);
 }
 
-/* compact action buttons (Save, Cancel, Remove, …) */
-.foot :slotted(.btn) {
-  min-height: 36px;
-  padding: 0 0.85rem;
-  font-size: 0.9rem;
-}
 </style>
 
 <style>

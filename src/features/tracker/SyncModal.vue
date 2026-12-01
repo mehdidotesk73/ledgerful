@@ -108,7 +108,7 @@ onBeforeUnmount(() => {
     <div class="panel" role="dialog" aria-modal="true" aria-label="Sync">
       <header class="head">
         <h2>Sync</h2>
-        <button class="x" aria-label="Close" @click="close">✕</button>
+        <button class="btn btn-plain btn-icon x" aria-label="Close" @click="close">✕</button>
       </header>
 
       <div class="body">
@@ -131,8 +131,8 @@ onBeforeUnmount(() => {
             <dd>{{ info.deviceName }}</dd>
           </dl>
           <div class="actions">
-            <button class="btn primary" @click="syncNow(); refresh()">Sync now</button>
-            <button class="btn danger" @click="doUnpair">{{ confirmUnpair ? 'Tap again to unpair' : 'Unpair' }}</button>
+            <button class="btn btn-prominent" @click="syncNow(); refresh()">Sync now</button>
+            <button class="btn btn-tag danger" @click="doUnpair">{{ confirmUnpair ? 'Tap again to unpair' : 'Unpair' }}</button>
           </div>
         </template>
 
@@ -148,8 +148,8 @@ onBeforeUnmount(() => {
             <input v-model="name" class="input" maxlength="40" @change="saveName" />
           </label>
           <div class="actions">
-            <button class="btn primary" @click="show">Show a code</button>
-            <button class="btn" @click="mode = 'enter'">Enter a code</button>
+            <button class="btn btn-prominent" @click="show">Show a code</button>
+            <button class="btn btn-tag" @click="mode = 'enter'">Enter a code</button>
           </div>
           <p class="small muted">Show the code on one device and enter it on the other.</p>
         </template>
@@ -158,7 +158,7 @@ onBeforeUnmount(() => {
           <p>On your other device: ☰ → Sync → <b>Enter a code</b>, and type:</p>
           <p class="code" aria-live="polite">{{ showCode(code) }}</p>
           <p class="small muted">Waiting for it… (the code works for 3 minutes)</p>
-          <div class="actions"><button class="btn ghost" @click="back">Cancel</button></div>
+          <div class="actions"><button class="btn btn-ghost" @click="back">Cancel</button></div>
         </template>
 
         <template v-else>
@@ -177,8 +177,8 @@ onBeforeUnmount(() => {
             />
           </label>
           <div class="actions">
-            <button class="btn primary" :disabled="!typedCode || busy" @click="join">{{ busy ? 'Pairing…' : 'Pair' }}</button>
-            <button class="btn ghost" @click="back">Cancel</button>
+            <button class="btn btn-prominent" :disabled="!typedCode || busy" @click="join">{{ busy ? 'Pairing…' : 'Pair' }}</button>
+            <button class="btn btn-ghost" @click="back">Cancel</button>
           </div>
         </template>
 
@@ -234,10 +234,6 @@ onBeforeUnmount(() => {
 }
 
 .x {
-  width: var(--tap);
-  height: var(--tap);
-  border: none;
-  background: none;
   color: var(--mute);
   font-size: 1.3rem;
 }

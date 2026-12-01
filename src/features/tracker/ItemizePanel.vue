@@ -88,7 +88,7 @@ function clearAll() {
         <button class="rm" :aria-label="`Remove ${r.category || 'item'}`" @click="removeRow(r.id)">✕</button>
       </li>
     </ul>
-    <button class="btn add" @click="add">+ Add item</button>
+    <button class="btn btn-sm btn-tag add" @click="add">+ Add item</button>
     <p v-if="error" class="err small" role="alert">{{ error }}</p>
 
     <template #summary>
@@ -103,9 +103,9 @@ function clearAll() {
     </template>
 
     <template #footer>
-      <button v-if="items?.length" class="btn danger clear" @click="clearAll">{{ confirmClear ? 'Tap again' : 'Clear' }}</button>
-      <button class="btn ghost" @click="emit('close')">Cancel</button>
-      <button class="btn primary" @click="save">Save</button>
+      <button v-if="items?.length" class="btn btn-tag danger clear" @click="clearAll">{{ confirmClear ? 'Tap again' : 'Clear' }}</button>
+      <button class="btn btn-ghost" @click="emit('close')">Cancel</button>
+      <button class="btn btn-prominent" @click="save">Save</button>
     </template>
   </DockPanel>
 </template>

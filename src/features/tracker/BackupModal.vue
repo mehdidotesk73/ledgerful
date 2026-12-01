@@ -174,7 +174,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     <div class="panel" role="dialog" aria-modal="true" :aria-label="props.section === 'export' ? 'Export' : 'Import'">
       <header class="head">
         <h2>{{ props.section === 'export' ? 'Export records' : 'Import records' }}</h2>
-        <button class="x" aria-label="Close" @click="emit('close')">✕</button>
+        <button class="btn btn-plain btn-icon x" aria-label="Close" @click="emit('close')">✕</button>
       </header>
 
       <div class="body">
@@ -185,8 +185,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         </p>
 
         <div class="data-actions">
-          <button class="btn primary" :disabled="busy" @click="doExport">Zip file</button>
-          <button class="btn" :disabled="busy || clipTooBig" @click="doCopy">Copy to clipboard</button>
+          <button class="btn btn-prominent" :disabled="busy" @click="doExport">Zip file</button>
+          <button class="btn btn-tag" :disabled="busy || clipTooBig" @click="doCopy">Copy to clipboard</button>
         </div>
         <p class="muted small hint">
           <template v-if="clipTooBig">
@@ -206,8 +206,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
           or replace before anything changes.
         </p>
         <div class="data-actions">
-          <button class="btn" :disabled="busy" @click="fileInput?.click()">Zip or JSON file…</button>
-          <button class="btn" :disabled="busy" @click="doPaste">Paste from clipboard</button>
+          <button class="btn btn-tag" :disabled="busy" @click="fileInput?.click()">Zip or JSON file…</button>
+          <button class="btn btn-tag" :disabled="busy" @click="doPaste">Paste from clipboard</button>
           <input
             ref="fileInput"
             type="file"
@@ -231,8 +231,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
             placeholder='{ "app": "ledgerful", … }'
           ></textarea>
           <div class="data-actions">
-            <button class="btn primary" :disabled="!pasteText.trim()" @click="parsePasted(pasteText)">Read it</button>
-            <button class="btn ghost" @click="pasteOpen = false">Cancel</button>
+            <button class="btn btn-prominent" :disabled="!pasteText.trim()" @click="parsePasted(pasteText)">Read it</button>
+            <button class="btn btn-ghost" @click="pasteOpen = false">Cancel</button>
           </div>
         </div>
 
@@ -244,9 +244,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
           <MergeReview v-if="review" :review="review" />
           <p v-else-if="reviewing" class="muted small">Comparing with what’s here…</p>
           <div class="data-actions">
-            <button class="btn primary" :disabled="busy || !review" @click="confirmImport('merge')">Merge</button>
-            <button class="btn danger" :disabled="busy" @click="confirmImport('replace')">Replace everything</button>
-            <button class="btn ghost" :disabled="busy" @click="pending = null">Cancel</button>
+            <button class="btn btn-prominent" :disabled="busy || !review" @click="confirmImport('merge')">Merge</button>
+            <button class="btn btn-tag danger" :disabled="busy" @click="confirmImport('replace')">Replace everything</button>
+            <button class="btn btn-ghost" :disabled="busy" @click="pending = null">Cancel</button>
           </div>
           <p class="muted small">
             Merge goes item by item and keeps whichever version changed last: newer records, forecasts and the
@@ -330,10 +330,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 }
 
 .x {
-  width: var(--tap);
-  height: var(--tap);
-  border: none;
-  background: none;
   color: var(--mute);
   font-size: 1.3rem;
 }

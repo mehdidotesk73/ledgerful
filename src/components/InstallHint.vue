@@ -77,10 +77,10 @@ function notNow() {
       </span>
     </div>
     <div class="btns">
-      <button v-if="installMethod !== 'ios-share' && installMethod !== 'none' && !stepsOpen" class="btn primary" @click="install">
+      <button v-if="installMethod !== 'ios-share' && installMethod !== 'none' && !stepsOpen" class="btn btn-prominent" @click="install">
         Install
       </button>
-      <button v-if="!strong" class="btn ghost" @click="notNow">Not now</button>
+      <button v-if="!strong" class="btn btn-ghost" @click="notNow">Not now</button>
     </div>
   </aside>
 </template>

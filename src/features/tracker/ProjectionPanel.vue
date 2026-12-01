@@ -160,9 +160,9 @@ function save() {
     </template>
 
     <template #footer>
-      <button v-if="!isNew" class="btn danger remove" @click="remove">{{ confirmRemove ? 'Tap again' : 'Remove' }}</button>
-      <button class="btn ghost" @click="emit('cancel')">Cancel</button>
-      <button class="btn primary" @click="save">{{ isNew ? 'Add' : 'Save' }}</button>
+      <button v-if="!isNew" class="btn btn-tag danger remove" @click="remove">{{ confirmRemove ? 'Tap again' : 'Remove' }}</button>
+      <button class="btn btn-ghost" @click="emit('cancel')">Cancel</button>
+      <button class="btn btn-prominent" @click="save">{{ isNew ? 'Add' : 'Save' }}</button>
     </template>
   </DockPanel>
 </template>
