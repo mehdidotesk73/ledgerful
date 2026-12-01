@@ -430,7 +430,10 @@ on focus, and reject more than two decimals instead of rounding them away.
 - **Changed:** tapping a record in Past opens it read only (`RecordView`); **Edit** on its balance
   sheet opens the editor. Present: **Edit latest** is gone (the balance sheet's **Edit** does it),
   **+ New record** is a full-width bar, and Net equity is one card with its "as of / change" in a
-  right-hand column; tapping it shows Total owned + Total owed on one row (hidden by default). Donut legends sit in a scrolling panel beside the donut, as tall as it, and can be tucked
+  right-hand column; tapping it shows Total owned + Total owed on one row (hidden by default).
+- **Changed:** the footer is one row: build · Reload latest on the left, View logs · App/Tab on the
+  right, with thin dividers. Donuts: title and collapse button share a header row; the divider runs
+  the widget's full height, collapsed too. Donut legends sit in a scrolling panel beside the donut, as tall as it, and can be tucked
   away (`pocket-master:donut-legend` remembers it as the default for new donuts).
 - **Fixed:** with a record open (view or editor), the page behind scrolled instead of the record:
   `<html>` is the page's scroller (it has `overflow-x: hidden`), so locking only `<body>` didn't stop

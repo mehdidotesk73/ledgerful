@@ -71,11 +71,11 @@ The entire app is wrapped in a compact top bar and a footer docked to the bottom
 header has the name, an **Update** pill when a newer PWA build is live, and the look controls —
 dark/light and ▾ the looks; Records import/export, always open; Settings with the money unit; an App section with Install app in any browser tab; About), the Past · Present · Future
 tabs, and Help (the conceptual-docs modal). A newer build shows as an accent dot on ☰. The app name is a visually hidden `h1` (it shows in the menu, the welcome
-screen and under the Home Screen icon). The **footer** is one row, the build commit on the left and
-**App** or **Tab** on the right (with "Saving…" / "Save failed" only while true), each a `TapTip`
-whose pop-up holds the details (build date and up-to-date status; app or which browser's tab,
-persistent or not, data size); below it two small
-pills, "View logs" (the debug log opens upward inside the footer, with copy) and "Reload latest". See `docs/system-design.md` §2.
+screen and under the Home Screen icon). The **footer** is one row of two groups with thin dividers:
+left, the build commit · "Reload latest"; right, "View logs" (the debug log opens upward inside the
+footer, with copy) · **App** or **Tab** (with "Saving…" / "Save failed" only while true). The build
+and App / Tab labels are `TapTip`s whose pop-ups hold the details (build date and up-to-date status;
+app or which browser's tab, persistent or not, data size). See `docs/system-design.md` §2.
 
 The user previews on a **phone** (mobile Safari), so favour mobile-friendly layouts and remember there's no dev console on device — see Debugging below.
 

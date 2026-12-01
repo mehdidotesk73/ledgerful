@@ -148,6 +148,11 @@ svg {
   margin: 0 auto;
 }
 
+/* collapsed: the legend column is just its header, but its divider still runs the widget's height */
+.donut.closed .side {
+  align-self: stretch;
+}
+
 .track {
   stroke: var(--line);
 }

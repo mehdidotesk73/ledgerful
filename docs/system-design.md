@@ -52,7 +52,7 @@ This is the shell that wraps every page/tab. It provides version checking, updat
 ### Key Features
 
 1. **Top bar** (one sticky row, since v0.17.3) — ☰ menu (left; an accent dot on it when a new version is detected, and an **Update** pill in the side menu's header between the name and the look controls), the Past · Present · Future tabs, Help (right). The side menu has no ✕: a tap outside it or Esc closes it. The app title is a visually hidden `h1`; the look controls (dark/light + ▾ list of looks) sit in the side menu's header, next to ✕. The side menu's sections are always open (no collapsing).
-2. **Footer** — docked to the bottom of the screen (`position: fixed`; `.app` keeps bottom padding for it; the footer itself never clips, so the `TapTip` pop-ups can open above it; the log opens upward and scrolls in its own box, max 55dvh). One row: build commit (left) and **App** or **Tab** (right), preceded by "Saving…" or "Save failed" only while that's true, each a `TapTip` with the details (build date + version status; app or which browser's tab, persistent or not in plain words, data size); then "View logs" and "Reload latest" as small pills (`.foot-pill`; not `.pill`, which is the tab bar's slider)
+2. **Footer** — docked to the bottom of the screen (`position: fixed`; `.app` keeps bottom padding for it; the footer itself never clips, so the `TapTip` pop-ups can open above it; the log opens upward and scrolls in its own box, max 55dvh). One row of two groups, thin dividers (`.foot-sep`) between their items. Left, about this build: the build commit (a `TapTip`: build date + version status) · **Reload latest**. Right, about this device: **View logs** · **App** or **Tab** (preceded by "Saving…" or "Save failed" only while that's true; a `TapTip`: app or which browser's tab, persistent or not in plain words, data size, sync). The buttons are small pills (`.foot-pill`; not `.pill`, which is the tab bar's slider)
 3. **Debug panel** — collapsible log of on-screen messages (no console on mobile)
 4. **Help modal** — renders markdown docs from `docs/concepts/*.md`
 5. **Update detection** — background check against live origin, prompts user when new build is available
@@ -70,7 +70,7 @@ This is the shell that wraps every page/tab. It provides version checking, updat
 - **Footer:** `build <id> · <time>`, then `· up to date` or `· <commit> is live`.
 - **Header:** "Update available" shows when the status is `update-ready`; its popover lists the
   running build and the live one.
-- **"Reload latest"** checks again first. If `current`, it says "Already on the latest build ✓" and
+- **"Reload latest"** checks again first. If `current`, it says "Up to date ✓" and
   stops. Otherwise it calls `reloadLatest()` from `src/pwa.ts`, which unregisters the service
   worker, deletes every Cache Storage entry, and `location.replace`s with `?fresh=<ts>` (stripped
   again in `main.ts`). A polite `updateServiceWorker(true)` + reload often replays the old bundle on
