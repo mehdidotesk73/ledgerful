@@ -423,6 +423,19 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.22.0 — 2026-12-01
+- **Added:** itemize a record line by category (`RecordLine.items`, `lib/itemize.ts`,
+  `ItemizePanel.vue`), in the record sheet: **Itemize** under each name, or a preview of the
+  breakdown to tap. Present's balance sheet only shows breakdowns (tap an itemized line).
+- **Changed before merge (user):** the first cut also had Itemize on Present and a ≡ that appeared
+  only while a name was focused. Editing moved to the record sheet alone, with the button always
+  visible under each name.
+  The line amount stays the truth; what the items don't cover shows as Not itemized.
+- **Defaults:** a new record starts without breakdowns; editing a record keeps them. Categories you've
+  used are suggested, most used first.
+- **Data:** optional field, no schema bump; older builds ignore it. Items merge and sync with their
+  record, and show one per line in the merge review.
+
 ### v0.21.0 — 2026-12-01
 - **Fixed (before merge, from on-device logs):** reconnecting. After a drop the other device now
   looks again by itself; a computer stays connected behind other windows; a device never answers an

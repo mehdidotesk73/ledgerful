@@ -47,7 +47,17 @@ Track feature development, improvements, and known issues here. Move completed w
 - **v0.18.0 — record formulas** — an amount can be `=(1000+500)/2`; the line keeps the formula and
   stores the result (`lib/formula.ts`, ƒ button in `RecordModal`; v0.18.2 shows only the result outside editing).
 
+- **v0.22.0 — itemize a line by hand** — `RecordLine.items` (`lib/itemize.ts`: `normalizeItems`,
+  `itemsTotal`, `itemsGap`, `categoryTotals`, `knownCategories`), `ItemizePanel`; Itemize / preview under each name in the
+  record sheet; Present's balance sheet shows breakdowns read only. Phase 1 of
+  `docs/plans/ai-tools-and-itemization.md`, by hand.
+
 ## Next (Current Sprint)
+
+**Itemizations** (`docs/plans/ai-tools-and-itemization.md`, phase 1):
+- [x] By hand (v0.22.0)
+- [ ] From a bank export: paste/upload a statement CSV, merchant phrases → category mapping (kept on
+      the device, no AI), totals per category become one line's breakdown
 
 **Device sync over the same Wi-Fi** (no cloud copy; decided 2026-11-30):
 - [x] Step 1: merge foundation (v0.20.0)

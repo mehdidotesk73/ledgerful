@@ -44,3 +44,13 @@ describe('buildReview: what Merge would do', () => {
     expect(text(r.lines, 'note')).toEqual(['// kept yours: "record 2026-03-31 23:59" (yours changed more recently)'])
   })
 })
+
+describe('itemized lines in the review', () => {
+  it('shows each item on its own line under its line', () => {
+    const before = makeRecord('2026-11-30T23:59:00', [{ id: 'a', name: 'Amex', amount: -100, items: [{ id: '1', category: 'Groceries', amount: -60 }] }])
+    const after = makeRecord('2026-11-30T23:59:00', [{ id: 'a', name: 'Amex', amount: -100, items: [{ id: '1', category: 'Groceries', amount: -70 }] }])
+    const lines = diffItem('records/x', before, after)
+    expect(lines).toContainEqual({ op: 'del', text: '    "· Groceries": -60.00,' })
+    expect(lines).toContainEqual({ op: 'add', text: '    "· Groceries": -70.00,' })
+  })
+})

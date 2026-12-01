@@ -12,25 +12,33 @@
 // comes back here, ready to edit) and saves its result as the amount. The
 // decimal keypad has no "=", so while an amount is focused, its row's ✕ turns
 // into ƒ, which switches the field to a formula (full keyboard) and back.
+//
+// A line can be itemized (broken down by category, lib/itemize.ts): under each
+// name, a small Itemize button, or once itemized a preview of the breakdown;
+// either opens ItemizePanel. This sheet is the only place breakdowns are edited.
+// Editing a record keeps its breakdowns; a new record starts without them.
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { GripVertical } from '@lucide/vue'
+import { GripVertical, ListTree } from '@lucide/vue'
 import { type BalanceRecord, type RecordLine, type TemplateLine, newId, sheet } from '../../lib/finance'
 import { evalFormula, isFormula } from '../../lib/formula'
 import { fmtDateTime, fmtMoney, isLocalDateTime, nowLocal, parseMoney } from '../../lib/money'
+import { type LineItem, categoryTotals, itemsGap } from '../../lib/itemize'
 import { markUnsaved } from '../../lib/storage/store'
+import ItemizePanel from './ItemizePanel.vue'
 import { useTracker } from './useTracker'
 
 /** Open on an existing record to change it; otherwise it's a new record taken now. */
 const props = defineProps<{ editing?: BalanceRecord }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'saved', at: string): void }>()
 
-const { template, latest, recordTimes, saveRecord, saveTemplate, deleteRecord } = useTracker()
+const { template, latest, recordTimes, categories, saveRecord, saveTemplate, deleteRecord } = useTracker()
 
 interface Row {
   id: string
   name: string
   negative: boolean
   text: string // magnitude as typed, or a formula ("=…") whose result the sign applies to
+  items?: LineItem[] // its breakdown by category, if itemized
 }
 
 // The record's moment: a date and a time (HH:MM). Seconds are kept from when
@@ -67,15 +75,17 @@ function fill(from: BalanceRecord | null, useRecordRows = false) {
     rows.length,
     ...source.map((t) => {
       const prev = byId.get(t.id)
+      // Breakdowns belong to one record: kept when editing it, not carried into a new one.
+      const items = useRecordRows ? prev?.items : undefined
       const amount = prev?.amount ?? t.amount
       const negative = amount != null && amount !== 0 ? amount < 0 : t.negative
       // A formula comes back as typed. Its result can itself be negative, so the
       // toggle is whatever turns that result into the saved amount.
       const result = prev?.formula ? evalFormula(prev.formula) : null
       if (prev?.formula && result != null) {
-        return { id: t.id, name: t.name, negative: result !== 0 && amount !== 0 ? (amount! < 0) !== (result < 0) : negative, text: prev.formula }
+        return { id: t.id, name: t.name, negative: result !== 0 && amount !== 0 ? (amount! < 0) !== (result < 0) : negative, text: prev.formula, items }
       }
-      return { id: t.id, name: t.name, negative, text: toText(amount) }
+      return { id: t.id, name: t.name, negative, text: toText(amount), items }
     }),
   )
 }
@@ -183,6 +193,30 @@ function toggleFormula(r: Row) {
   if (formula) el.setSelectionRange(el.value.length, el.value.length)
 }
 
+// ---- itemize: the button / preview under each row's name
+const itemizing = ref<Row | null>(null)
+function openItemize(r: Row) {
+  ;(document.activeElement as HTMLElement | null)?.blur?.()
+  itemizing.value = r
+}
+function setItems(items: LineItem[] | undefined) {
+  const r = itemizing.value
+  itemizing.value = null
+  if (!r) return
+  r.items = items
+  touched.value = true
+}
+/** The breakdown in a line: the biggest categories, "+N more", then what isn't itemized. */
+const PREVIEW_CATEGORIES = 3
+function itemPreview(r: Row): string {
+  const cats = categoryTotals(r.items)
+  const parts = cats.slice(0, PREVIEW_CATEGORIES).map((c) => `${c.category} ${fmtMoney(c.amount)}`)
+  if (cats.length > PREVIEW_CATEGORIES) parts.push(`+${cats.length - PREVIEW_CATEGORIES} more`)
+  const gap = itemsGap({ amount: signed(r), items: r.items })
+  if (gap !== 0) parts.push(`${fmtMoney(gap)} not itemized`)
+  return parts.join(' · ')
+}
+
 // ---- drag to reorder (pointer events: works for touch, pen and mouse)
 // The dragged row follows the pointer: on one side it leaves a gap, on the
 // other it covers part of its neighbour. They swap once the gap is larger than
@@ -267,6 +301,7 @@ const draftLines = computed<RecordLine[]>(() =>
   rows.map((r): RecordLine => {
     const line: RecordLine = { id: r.id, name: r.name.trim() || 'Unnamed', amount: signed(r) }
     if (isFormula(r.text)) line.formula = r.text.trim()
+    if (r.items?.length) line.items = r.items
     return line
   }),
 )
@@ -364,7 +399,8 @@ onBeforeUnmount(() => {
         <p class="hint small muted">
           Tap <b class="pos">+</b>/<b class="neg">−</b> to switch a row between something you have and something you
           owe. Drag <GripVertical class="inline-ic" aria-hidden="true" /> to reorder. For a formula like
-          <code>=(1000+500)/2</code>, tap an amount, then <b>ƒ</b>.
+          <code>=(1000+500)/2</code>, tap an amount, then <b>ƒ</b>. To break a line down by category, tap
+          <ListTree class="inline-ic" aria-hidden="true" /> <b>Itemize</b> under its name.
         </p>
 
         <ul ref="list" class="rows">
@@ -427,6 +463,17 @@ onBeforeUnmount(() => {
               ƒ
             </button>
             <button v-else class="rm" :aria-label="`Remove ${r.name || 'row'}`" @click="removeRow(r.id)">✕</button>
+            <button
+              v-if="r.items?.length"
+              class="items-line small"
+              :aria-label="`Edit the breakdown of ${r.name || 'this row'}`"
+              @click="openItemize(r)"
+            >
+              <ListTree class="items-ic" aria-hidden="true" /><span>{{ itemPreview(r) }}</span>
+            </button>
+            <button v-else class="items-line add small" :aria-label="`Itemize ${r.name || 'this row'}`" @click="openItemize(r)">
+              <ListTree class="items-ic" aria-hidden="true" /><span>Itemize</span>
+            </button>
           </li>
         </ul>
         <p v-if="!rows.length" class="muted small">No rows. Add one below.</p>
@@ -459,6 +506,16 @@ onBeforeUnmount(() => {
         </div>
       </footer>
     </div>
+    <ItemizePanel
+      v-if="itemizing"
+      :key="itemizing.id"
+      :line-name="itemizing.name.trim() || 'this line'"
+      :line-amount="signed(itemizing)"
+      :items="itemizing.items"
+      :suggestions="categories"
+      @save="setItems"
+      @close="itemizing = null"
+    />
   </div>
 </template>
 
@@ -731,6 +788,42 @@ onBeforeUnmount(() => {
 .fx-btn.on {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* Under each name: Itemize, or the breakdown's preview (tap to edit). */
+.items-line {
+  grid-column: 2 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+  margin: -0.45rem 0 0.25rem;
+  padding: 0.2rem 0.35rem;
+  min-height: 28px;
+  border: none;
+  border-radius: 0.35rem;
+  background: none;
+  color: var(--mute);
+  text-align: left;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.items-line.add {
+  opacity: 0.6;
+}
+
+.items-line:hover,
+.items-line:focus-visible {
+  opacity: 1;
+  background: var(--panel-2);
+}
+
+.items-ic {
+  width: 0.85rem;
+  height: 0.85rem;
+  flex-shrink: 0;
+  margin-top: 0.12rem;
 }
 
 .row-actions {

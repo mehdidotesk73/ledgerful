@@ -54,6 +54,10 @@ export function itemLines(id: string, value: unknown): string[] {
       if (!isObj(l)) continue
       const formula = typeof l.formula === 'string' ? `, "formula": ${q(l.formula)}` : ''
       out.push(`  ${q(l.name)}: ${num(l.amount)}${formula},`)
+      // Its breakdown, one item per line, so a changed item shows as its own line.
+      for (const i of Array.isArray(l.items) ? l.items : []) {
+        if (isObj(i)) out.push(`    ${q(`· ${i.category}`)}: ${num(i.amount)},`)
+      }
     }
     out.push(`  "net equity": ${num(v.left)}`, '}')
     return out
