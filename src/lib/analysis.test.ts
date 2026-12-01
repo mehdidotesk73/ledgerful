@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LEFT_SOURCE, type PastLink, type ProjectionFile, defaultProjection, makeRecord } from './finance'
-import { dailyCandles, lineSeries, linkedAmount, measurePast, resolveLinks, windowMix } from './analysis'
+import { categoryMix, categorySeries, dailyCandles, lineSeries, linkedAmount, measurePast, recordCategories, resolveLinks, windowMix } from './analysis'
 
 const rec = (at: string, lines: [string, number][]) =>
   makeRecord(at, lines.map(([name, amount]) => ({ id: name, name, amount })))
@@ -99,5 +99,52 @@ describe('history analysis', () => {
       expect(resolveLinks(f, records).items.map((i) => i.amount)).toEqual([-164.5, 100])
       expect(resolveLinks(f, []).items[0].amount).toBe(0)
     })
+  })
+})
+
+describe('itemization categories', () => {
+  // Amex and Capital One both have Groceries; Entertainment is missing on Nov 15.
+  const rec = (at: string, amex: [string, number][], cap: [string, number][] = []) =>
+    makeRecord(at, [
+      { id: 'a', name: 'Amex', amount: amex.reduce((s, [, v]) => s + v, 0), items: amex.map(([category, amount], i) => ({ id: `a${i}`, category, amount })) },
+      { id: 'c', name: 'Capital One', amount: cap.reduce((s, [, v]) => s + v, 0) || -10, ...(cap.length ? { items: cap.map(([category, amount], i) => ({ id: `c${i}`, category, amount })) } : {}) },
+    ])
+  const records = [
+    rec('2026-11-01T09:00:00', [['Groceries', -100], ['Entertainment', -20]], [['groceries', -50]]),
+    rec('2026-11-15T09:00:00', [['Groceries', -200]], [['Groceries', -60]]),
+    rec('2026-11-30T09:00:00', [['Groceries', -300], ['Entertainment', -80]], [['Groceries', -70]]),
+  ]
+
+  it('one category across lines, at the records that have it', () => {
+    const s = categorySeries(records)
+    expect(s.map((c) => c.name)).toEqual(['Groceries', 'Entertainment'])
+    expect(s[0].points.map((p) => p.y)).toEqual([-150, -260, -370])
+    // missing on Nov 15: no point there (the line runs straight from Nov 1 to Nov 30), not 0
+    expect(s[1].points.map((p) => p.y)).toEqual([-20, -80])
+  })
+
+  it('averages count a missing record at its straight-line value', () => {
+    const m = categoryMix(records, { mode: 'all' })
+    expect(m.find((x) => x.name === 'Groceries')?.average).toBe(-260)
+    // Nov 15 is 14 of 29 days from Nov 1 to Nov 30: -20 + 14/29 × -60 = -48.97
+    expect(m.find((x) => x.name === 'Entertainment')?.average).toBeCloseTo((-20 - 48.97 - 80) / 3, 2)
+  })
+
+  it('an entered 0 is 0; outside its first and last record a category does not count', () => {
+    const withZero = [...records, rec('2026-12-01T09:00:00', [['Groceries', 0]])]
+    const g = categorySeries(withZero)[0]
+    expect(g.points.at(-1)?.y).toBe(0)
+    // Entertainment's last value is Nov 30: Dec 1 doesn't count for it
+    const lastTwo = categoryMix(withZero, { mode: 'lastRecords', count: 2 })
+    expect(lastTwo.find((x) => x.name === 'Entertainment')?.average).toBe(-80)
+  })
+
+  it('a record\'s categories merge lines and report what is not itemized', () => {
+    const r = makeRecord('2026-11-30T09:00:00', [
+      { id: 'a', name: 'Amex', amount: -500, items: [{ id: '1', category: 'Groceries', amount: -300 }] },
+      { id: 'c', name: 'Capital One', amount: -100, items: [{ id: '2', category: 'groceries', amount: -60 }, { id: '3', category: 'Gas', amount: -40 }] },
+      { id: 'k', name: 'Checking', amount: 2000 },
+    ])
+    expect(recordCategories(r)).toEqual({ slices: [{ name: 'Groceries', average: -360 }, { name: 'Gas', average: -40 }], notItemized: -200 })
   })
 })

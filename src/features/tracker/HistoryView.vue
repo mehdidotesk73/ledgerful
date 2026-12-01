@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { type LocalDateTime, atNum, fmtDate, fmtDateTime, fmtMoney, fmtTime } from '../../lib/money'
-import { type BalanceRecord, LEFT_SOURCE, type RecordWindow, lineNames } from '../../lib/finance'
-import { dailyCandles, lineSeries, windowMix } from '../../lib/analysis'
+import { type BalanceRecord, LEFT_SOURCE, type RecordWindow } from '../../lib/finance'
+import { categoryMix, categorySeries, dailyCandles, lineSeries, windowMix } from '../../lib/analysis'
 import DonutChart, { type DonutSlice } from './DonutChart.vue'
 import CandleChart from './CandleChart.vue'
 import WindowPicker from './WindowPicker.vue'
 import ProjectFromPast from './ProjectFromPast.vue'
 import { Link2 } from '@lucide/vue'
 import InfoTip from '../../components/InfoTip.vue'
-import { colorFor } from './projectionText'
+import { useChartColors } from './chartColors'
 import RecordModal from './RecordModal.vue'
+import RecordView from './RecordView.vue'
 import FigureRow, { type Figure } from './FigureRow.vue'
 import LineChart, { type ChartSeries } from './LineChart.vue'
 import { useTracker } from './useTracker'
@@ -58,17 +59,22 @@ const VIEWS: { id: View; label: string }[] = [
 ]
 const view = ref<View>('totals')
 
-/** One colour per line, the same in every chart. */
-const names = computed(() => lineNames(records.value))
-const colorOf = computed(() => Object.fromEntries(names.value.map((n, i) => [n, colorFor(i)])))
+/** One colour per line and per category, the same in every chart. */
+const { lines: names, categories: catNames, lineColor, categoryColor } = useChartColors()
+const colorOf = computed(() => Object.fromEntries(names.value.map((n) => [n, lineColor(n)])))
+// Hidden series, keyed "line:Amex" / "cat:Groceries" (a line and a category can share a name).
 const hidden = ref<string[]>([])
-const toggle = (n: string) => (hidden.value = hidden.value.includes(n) ? hidden.value.filter((x) => x !== n) : [...hidden.value, n])
+const toggle = (k: string) => (hidden.value = hidden.value.includes(k) ? hidden.value.filter((x) => x !== k) : [...hidden.value, k])
 
-const lineChart = computed<ChartSeries[]>(() =>
-  lineSeries(records.value)
-    .filter((s) => !hidden.value.includes(s.name))
-    .map((s) => ({ label: s.name, color: colorOf.value[s.name], dots: true, width: 1.75, points: s.points })),
-)
+const lineChart = computed<ChartSeries[]>(() => [
+  ...lineSeries(records.value)
+    .filter((s) => !hidden.value.includes(`line:${s.name}`))
+    .map((s) => ({ label: s.name, color: lineColor(s.name), dots: true, width: 1.75, points: s.points })),
+  // Categories: a point where a record has it; between those the line runs straight (it isn't 0 there).
+  ...categorySeries(records.value)
+    .filter((s) => !hidden.value.includes(`cat:${s.name}`))
+    .map((s) => ({ label: s.name, color: categoryColor(s.name), dots: true, dashed: true, width: 1.5, points: s.points })),
+])
 
 const mixWindow = ref<RecordWindow>({ mode: 'all' })
 const mix = computed(() => windowMix(records.value, mixWindow.value))
@@ -81,6 +87,13 @@ const mixSlices = computed<DonutSlice[]>(() =>
 )
 /** The included lines added up, signed: all lines = average net equity; just the cards = average owed. */
 const mixTotal = computed(() => mixSlices.value.filter((s) => !s.off).reduce((t, s) => t + s.amount, 0))
+/** Categories: a second donut over the same window, only when something is itemized. */
+const catOff = ref<string[]>([])
+const toggleCat = (n: string) => (catOff.value = catOff.value.includes(n) ? catOff.value.filter((x) => x !== n) : [...catOff.value, n])
+const catSlices = computed<DonutSlice[]>(() =>
+  categoryMix(records.value, mixWindow.value).map((s) => ({ name: s.name, amount: s.average, color: categoryColor(s.name), off: catOff.value.includes(s.name) })),
+)
+const catTotal = computed(() => catSlices.value.filter((s) => !s.off).reduce((t, s) => t + s.amount, 0))
 
 const rateLine = ref<string>(LEFT_SOURCE)
 const rateShow = ref<'both' | 'up' | 'down'>('both')
@@ -99,7 +112,13 @@ async function onDelete(at: LocalDateTime) {
   await deleteRecord(at)
 }
 
+// Tapping a record shows it (read only); Edit record in there opens the editor.
+const viewing = ref<BalanceRecord | null>(null)
 const editing = ref<BalanceRecord | null>(null)
+function editViewed() {
+  editing.value = viewing.value
+  viewing.value = null
+}
 
 // ---- "Project this": a recurring projection locked to what this chart shows
 const emit = defineEmits<{ (e: 'open-future'): void }>()
@@ -147,14 +166,32 @@ function onAdded(forecast: string) {
 
         <!-- each line over time -->
         <template v-else-if="view === 'lines'">
-          <div class="toggles" role="group" aria-label="Lines to show">
-            <button v-for="n in names" :key="n" class="tog" :class="{ off: hidden.includes(n) }" :aria-pressed="!hidden.includes(n)" @click="toggle(n)">
-              <span class="sw" :style="{ background: colorOf[n] }"></span>{{ n }}
-            </button>
+          <div class="legend-sections">
+            <div class="legend-sec">
+              <h3 class="sec-title">Lines</h3>
+              <div class="toggles" role="group" aria-label="Lines to show">
+                <button v-for="n in names" :key="n" class="tog" :class="{ off: hidden.includes(`line:${n}`) }" :aria-pressed="!hidden.includes(`line:${n}`)" @click="toggle(`line:${n}`)">
+                  <span class="sw" :style="{ background: lineColor(n) }"></span>{{ n }}
+                </button>
+              </div>
+            </div>
+            <div v-if="catNames.length" class="legend-sec">
+              <h3 class="sec-title">Categories</h3>
+              <div class="toggles" role="group" aria-label="Categories to show">
+                <button v-for="n in catNames" :key="n" class="tog" :class="{ off: hidden.includes(`cat:${n}`) }" :aria-pressed="!hidden.includes(`cat:${n}`)" @click="toggle(`cat:${n}`)">
+                  <span class="sw dash" :style="{ background: categoryColor(n) }"></span>{{ n }}
+                </button>
+              </div>
+            </div>
           </div>
           <LineChart :series="lineChart" include-zero :legend="false" />
           <div class="foot end">
-            <InfoTip label="About Timeseries">Each line's value at every record. Tap a name to hide or show it.</InfoTip>
+            <InfoTip label="About Timeseries">
+              Each line's value at every record. Tap a name to hide or show it.<template v-if="catNames.length">
+                Categories (dashed) come from itemized lines, added up across lines. A category shows where a record has it;
+                between those it runs in a straight line, since a record without it doesn't mean $0.</template
+              >
+            </InfoTip>
           </div>
         </template>
 
@@ -163,13 +200,20 @@ function onAdded(forecast: string) {
           <WindowPicker v-model="mixWindow" />
           <DonutChart v-if="mixSlices.length" :slices="mixSlices" centre-label="Total" :centre-value="fmtMoney(mixTotal, { whole: true })" @toggle="toggleMix" />
           <p v-else class="muted small">No lines with a value in these records.</p>
+          <template v-if="catSlices.length">
+            <h3 class="sec-title">Categories</h3>
+            <DonutChart :slices="catSlices" centre-label="Itemized" :centre-value="fmtMoney(catTotal, { whole: true })" @toggle="toggleCat" />
+          </template>
           <div class="foot">
             <button class="btn small-btn" :disabled="!mixSlices.some((s) => !s.off)" @click="projectAverage"><Link2 class="ic" aria-hidden="true" />Project this</button>
             <InfoTip label="About Averages">
               Each line's average across {{ mix.count }} record{{ mix.count === 1 ? '' : 's' }}<template v-if="mix.from">
                 ({{ fmtDate(mix.from, { short: true }) }} – {{ fmtDate(mix.to!, { short: true }) }})</template
               >. Tap a line to leave it out. The middle adds up the lines left in, and each slice is that line's share of their size.
-              <b>Project this</b> makes a forecast projection from the Total.
+              <b>Project this</b> makes a forecast projection from the Total.<template v-if="catSlices.length">
+                The second donut does the same for categories from itemized lines; a record without a category counts at
+                its straight-line value between the records around it.</template
+              >
             </InfoTip>
           </div>
         </template>
@@ -216,9 +260,9 @@ function onAdded(forecast: string) {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="r in newestFirst" :key="r.at" class="rec" @click="editing = r">
+              <tr v-for="r in newestFirst" :key="r.at" class="rec" @click="viewing = r">
                 <td class="date">
-                  <button class="open" :aria-label="`Open the record of ${fmtDateTime(r.at)}`" @click.stop="editing = r">
+                  <button class="open" :aria-label="`Open the record of ${fmtDateTime(r.at)}`" @click.stop="viewing = r">
                     <span>{{ fmtDate(r.date, { short: true }) }} <span class="yr">’{{ r.date.slice(2, 4) }}</span></span>
                     <span class="tm">{{ fmtTime(r.at) }}</span>
                   </button>
@@ -240,11 +284,12 @@ function onAdded(forecast: string) {
             </tbody>
           </table>
         </div>
-        <p class="muted small">Tap a record to open it, change it, or delete it. You can save several on the same day.</p>
+        <p class="muted small">Tap a record to see its balance sheet; change it from there with <b>Edit record</b>. You can save several on the same day.</p>
       </section>
     </template>
 
     <ProjectFromPast v-if="projecting" v-bind="projecting" @added="onAdded" @cancel="projecting = null" />
+    <RecordView v-if="viewing" :record="viewing" @edit="editViewed" @close="viewing = null" />
     <RecordModal v-if="editing" :editing="editing" @close="editing = null" />
   </div>
 </template>
@@ -333,6 +378,28 @@ function onAdded(forecast: string) {
   width: 9px;
   height: 9px;
   border-radius: 2px;
+}
+
+.legend-sections {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.sec-title {
+  margin: 0 0 0.25rem !important;
+  font-size: 0.72rem !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mute);
+  font-family: var(--font-text) !important;
+  font-weight: 700 !important;
+}
+
+/* a category's swatch: dashed like its line */
+.tog .sw.dash {
+  height: 3px;
+  width: 12px;
+  border-radius: 0;
 }
 
 .rate-controls {

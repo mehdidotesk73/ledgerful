@@ -238,6 +238,10 @@ stay true: the app's only network request is its own `version.json` / service-wo
 Explanations (each Past chart's note, the linked-amount note) sit behind `components/InfoTip.vue`, an ⓘ
 button whose text takes its own line in a wrapping flex row. A linked item's type shows as a fixed
 "Recurring" tag; its amount label reads "Amount each time · linked to Past".
+**Record view** (v0.23.0): tapping a record in Past's table opens `RecordView` (read only:
+`BalanceSheet` in a full-screen sheet; **Edit record** → `RecordModal`). `BalanceSheet` (Present and
+`RecordView`) ends with a **Lines** donut (each non-zero line, signed, sized by |amount|) and, if
+itemized, a **Categories** donut (`recordCategories`) with the not-itemized amount under it.
 **Itemizing** (v0.22.0): edited **only in the record sheet** (`RecordModal`); Present's
 `BalanceSheet` is read only: an itemized line ("N items") is a button that opens to `categoryTotals`
 and the gap, other lines aren't tappable. `ItemizePanel` is a
@@ -290,6 +294,19 @@ the field again, all in the same tick (a `nextTick` refocus left the number keyp
 swallowed taps on ƒ's left half.
 
 ## §4a — History analysis (`src/lib/analysis.ts`)
+
+**Categories** (v0.23.0, from itemized lines): one category spans all lines (items matched
+case-insensitively and added up across lines). A category **missing from a record is unknown there,
+not $0**: its value runs in a straight line between the records around it; only an entered 0 is 0.
+- `categorySeries(records)`: a point at each record that has the category → Timeseries (dashed, after
+  the lines; `LineChart` joins the points, which draws the straight-line gaps).
+- `categoryMix(records, window)`: average over the window's records, a missing one counted at its
+  interpolated value (`categoryAtRecords`, by `atNum`); records before the first or after the last
+  known value don't count → Averages' second donut. Rates: lines only.
+- `recordCategories(record)`: one record's categories merged across lines (`categoryTotals`) and the
+  not-itemized gap of its itemized lines → the balance sheet's categories donut.
+- Colours: `features/tracker/chartColors.ts` (`useChartColors`): lines take `colorFor(i)`, categories
+  the colours after them, the same in every chart.
 
 Pure functions over records for the Past tab's chart card (tabs: Totals, Timeseries, Averages, Rates) (tests in `analysis.test.ts`). A line missing
 from a record counts as $0 there.

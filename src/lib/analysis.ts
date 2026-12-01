@@ -6,9 +6,15 @@
 //   dailyCandles   a line's value as one candle per day, by date (record days + the even rate between them)
 //   measurePast    an average or daily rate over a window, for projections linked to Past
 //   resolveLinks   a forecast with its linked projections' amounts worked out
+//   categorySeries / categoryMix / recordCategories   the same for itemization categories
 //
 // A line missing from a record counts as $0 there: records keep their own rows,
 // and a row you removed is a balance you no longer hold.
+//
+// Categories (from itemized lines, lib/itemize.ts) are different: one category
+// is shared by all lines (Groceries on Amex + Groceries on Capital One), and a
+// category missing from a record is *unknown* there, not $0 — its value runs
+// in a straight line between the records around it. Only an entered 0 is 0.
 
 import {
   type BalanceRecord,
@@ -22,6 +28,7 @@ import {
   periodDays,
   recordsInWindow,
 } from './finance'
+import { categoryTotals, itemsGap, knownCategories } from './itemize'
 import { type ISODate, atNum, dayNum, fromCents, fromDayNum, toCents } from './money'
 
 const norm = (s: string) => s.trim().toLowerCase()
@@ -195,4 +202,82 @@ export function linkedAmount(item: Pick<Recurring, 'every' | 'link'>, records: B
 export function resolveLinks(f: ProjectionFile, records: BalanceRecord[]): ProjectionFile {
   if (!f.items.some((i) => i.kind === 'recurring' && i.link)) return f
   return { ...f, items: f.items.map((i) => (i.kind === 'recurring' && i.link ? { ...i, amount: linkedAmount(i, records) } : i)) }
+}
+
+// ---------------------------------------------------------------- itemization categories
+
+/** A category's value in a record (cents): its items on every line added up; null when no line has it. */
+function categoryCents(r: BalanceRecord, key: string): number | null {
+  let found = false
+  let cents = 0
+  for (const l of r.lines) {
+    for (const i of l.items ?? []) {
+      if (norm(i.category) !== key) continue
+      found = true
+      cents += toCents(i.amount)
+    }
+  }
+  return found ? cents : null
+}
+
+/** Every category used in any record, spelled as most recently used, most used first. */
+export function categoryNames(records: BalanceRecord[]): string[] {
+  return knownCategories(records)
+}
+
+/** Records (oldest first) with the category's value at each: as entered, or in a straight line between known ones (cents); null outside its first and last known record. */
+function categoryAtRecords(sorted: BalanceRecord[], name: string): (number | null)[] {
+  const key = norm(name)
+  const known = sorted.map((r) => categoryCents(r, key))
+  return known.map((v, i) => {
+    if (v != null) return v
+    let a = i - 1
+    while (a >= 0 && known[a] == null) a--
+    let b = i + 1
+    while (b < known.length && known[b] == null) b++
+    if (a < 0 || b >= known.length) return null
+    const xa = atNum(sorted[a].at)
+    const xb = atNum(sorted[b].at)
+    const t = xb === xa ? 0 : (atNum(sorted[i].at) - xa) / (xb - xa)
+    return Math.round(known[a]! + t * (known[b]! - known[a]!))
+  })
+}
+
+/** Each category at the records that have it (oldest first). Drawn as a line, the gaps between them are the straight-line values. */
+export function categorySeries(records: BalanceRecord[]): LineSeries[] {
+  const sorted = [...records].sort(byAt)
+  return categoryNames(sorted).map((name) => {
+    const key = norm(name)
+    return {
+      name,
+      points: sorted.flatMap((r) => {
+        const c = categoryCents(r, key)
+        return c == null ? [] : [{ x: atNum(r.at), y: fromCents(c) }]
+      }),
+    }
+  })
+}
+
+/**
+ * Each category's average across the window's records, counting a record where
+ * it's missing at its straight-line value. Records before its first known value
+ * or after its last don't count for it. $0 averages are left out.
+ */
+export function categoryMix(records: BalanceRecord[], w: RecordWindow): MixSlice[] {
+  const sorted = [...records].sort(byAt)
+  const inWin = new Set(recordsInWindow(sorted, w).map((r) => r.at))
+  return categoryNames(sorted)
+    .map((name) => {
+      const vals = categoryAtRecords(sorted, name).filter((v, i): v is number => v != null && inWin.has(sorted[i].at))
+      return { name, average: vals.length ? fromCents(vals.reduce((s, v) => s + v, 0) / vals.length) : 0 }
+    })
+    .filter((s) => s.average !== 0)
+}
+
+/** One record's categories, all its lines' items merged (biggest first), and what its itemized lines leave unexplained. */
+export function recordCategories(r: BalanceRecord): { slices: MixSlice[]; notItemized: number } {
+  const items = r.lines.flatMap((l) => l.items ?? [])
+  const slices = categoryTotals(items).map((c) => ({ name: c.category, average: c.amount }))
+  const notItemized = r.lines.filter((l) => l.items?.length).reduce((s, l) => s + toCents(itemsGap(l)), 0)
+  return { slices, notItemized: fromCents(notItemized) }
 }

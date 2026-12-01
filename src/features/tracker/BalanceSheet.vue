@@ -2,11 +2,16 @@
 // The latest record as a balance sheet: owned, owed, net equity. Read only: an
 // itemized line taps open to show its breakdown by category and what's not
 // itemized. Breakdowns are added and changed in the record sheet (Edit record).
+// Below: a donut of the lines (their sizes now) and, if any line is itemized,
+// a donut of the categories (all lines' items merged).
 import { computed, ref } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import type { BalanceRecord } from '../../lib/finance'
+import { recordCategories } from '../../lib/analysis'
 import { categoryTotals, itemsGap } from '../../lib/itemize'
 import { fmtDateTime, fmtMoney } from '../../lib/money'
+import { useChartColors } from './chartColors'
+import DonutChart, { type DonutSlice } from './DonutChart.vue'
 
 const props = defineProps<{ record: BalanceRecord }>()
 
@@ -21,6 +26,21 @@ const groups = computed(() => [
 
 const open = ref<string | null>(null)
 const toggle = (id: string) => (open.value = open.value === id ? null : id)
+
+// ---- donuts: tap a slice's row to leave it out (just here, nothing is saved)
+const { lineColor, categoryColor } = useChartColors()
+const flip = (list: string[], n: string) => (list.includes(n) ? list.filter((x) => x !== n) : [...list, n])
+const linesOff = ref<string[]>([])
+const lineSlices = computed<DonutSlice[]>(() =>
+  props.record.lines.filter((l) => l.amount !== 0).map((l) => ({ name: l.name, amount: l.amount, color: lineColor(l.name), off: linesOff.value.includes(l.name) })),
+)
+const linesTotal = computed(() => lineSlices.value.filter((s) => !s.off).reduce((t, s) => t + s.amount, 0))
+const cats = computed(() => recordCategories(props.record))
+const catsOff = ref<string[]>([])
+const catSlices = computed<DonutSlice[]>(() =>
+  cats.value.slices.map((c) => ({ name: c.name, amount: c.average, color: categoryColor(c.name), off: catsOff.value.includes(c.name) })),
+)
+const catsTotal = computed(() => catSlices.value.filter((s) => !s.off).reduce((t, s) => t + s.amount, 0))
 </script>
 
 <template>
@@ -63,6 +83,16 @@ const toggle = (id: string) => (open.value = open.value === id ? null : id)
       <span>Net equity</span>
       <span class="big money" :class="{ neg: record.left < 0 }">{{ fmtMoney(record.left) }}</span>
     </div>
+
+    <template v-if="lineSlices.length">
+      <h3 class="group">Lines</h3>
+      <DonutChart :slices="lineSlices" centre-label="Total" :centre-value="fmtMoney(linesTotal, { whole: true })" @toggle="(n) => (linesOff = flip(linesOff, n))" />
+    </template>
+    <template v-if="catSlices.length">
+      <h3 class="group">Categories</h3>
+      <DonutChart :slices="catSlices" centre-label="Itemized" :centre-value="fmtMoney(catsTotal, { whole: true })" @toggle="(n) => (catsOff = flip(catsOff, n))" />
+      <p v-if="cats.notItemized" class="muted small not-itemized">Not itemized on those lines: {{ fmtMoney(cats.notItemized) }}</p>
+    </template>
   </section>
 </template>
 
@@ -154,6 +184,10 @@ const toggle = (id: string) => (open.value = open.value === id ? null : id)
 .row.total {
   font-weight: 700;
   border-bottom: none;
+}
+
+.not-itemized {
+  margin: 0.4rem 0 0;
 }
 
 .zeros {

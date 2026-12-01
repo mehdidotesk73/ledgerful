@@ -51,11 +51,17 @@ Track feature development, improvements, and known issues here. Move completed w
   `itemsTotal`, `itemsGap`, `categoryTotals`, `knownCategories`), `ItemizePanel`; Itemize / preview under each name in the
   record sheet; Present's balance sheet shows breakdowns read only. Phase 1 of
   `docs/plans/ai-tools-and-itemization.md`, by hand.
+- **v0.23.0 — category statistics + record view** — `categorySeries`, `categoryMix`,
+  `recordCategories` in `lib/analysis.ts`; Timeseries legend in Lines / Categories; a categories donut
+  in Averages; tapping a past record opens `RecordView` (read only, Edit record); balance sheets
+  end with Lines and Categories donuts (`chartColors.ts`).
 
 ## Next (Current Sprint)
 
 **Itemizations** (`docs/plans/ai-tools-and-itemization.md`, phase 1):
 - [x] By hand (v0.22.0)
+- [x] Category statistics (v0.23.0): categories in Timeseries and Averages, record view with donuts
+- [ ] Later: categories in Rates; **Project this** from a category average (phase 5 forecasts)
 - [ ] From a bank export: paste/upload a statement CSV, merchant phrases → category mapping (kept on
       the device, no AI), totals per category become one line's breakdown
 

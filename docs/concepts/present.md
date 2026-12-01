@@ -31,6 +31,7 @@ A line can be **itemized**: split into categories that explain it, like a card b
 
 - **Add or change one in the record:** **Edit latest** (or open a record from Past), then tap **Itemize** under a line's name. Add a category and an amount per item. Amounts take the line's sign; tap **−** / **+** for one that goes the other way, like a refund. Once a line has a breakdown, a preview shows under its name (Travel (300.00) · Groceries (210.00) · … · (224.00) not itemized); tap it to edit.
 - **See it on Present:** an itemized line shows "4 items" on the balance sheet; tap it to open the breakdown.
+- **Donuts:** under net equity, a donut of your lines (how big each one is now) and, if any line is itemized, a donut of your categories, with all lines' items added up. Tap a row to leave it out of that donut.
 - **It doesn't have to add up.** The line keeps its own amount, and whatever the items don't cover shows as **Not itemized**. Totals, charts and forecasts use the line amount, as before.
 - Categories you've used before are suggested as you type.
 - **Each record has its own breakdown.** Editing a record keeps it; a new record starts without one. **Clear** removes a line's breakdown.

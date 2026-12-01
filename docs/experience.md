@@ -423,6 +423,18 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.23.0 — 2026-12-01
+- **Added:** itemization categories in Past: Timeseries shows them (dashed) under a **Categories**
+  legend section; Averages adds a categories donut. Balance sheets (Present and a past record) end
+  with a Lines donut and, if itemized, a Categories donut.
+- **Changed:** tapping a record in Past opens it read only (`RecordView`); **Edit record** opens the
+  editor.
+- **Rules (user, 2026-12-01):** a category is one series across all lines; a record without it is
+  interpolated (straight line), not $0; only an entered 0 is 0. A "last itemized record per month"
+  rule was proposed first and rejected: a mid-month breakdown is the spending up to that date, just
+  like the balance. A payoff record with no items doesn't reset categories to 0 either (chosen:
+  always interpolate). Rates stays lines only for now.
+
 ### v0.22.0 — 2026-12-01
 - **Added:** itemize a record line by category (`RecordLine.items`, `lib/itemize.ts`,
   `ItemizePanel.vue`), in the record sheet: **Itemize** under each name, or a preview of the
