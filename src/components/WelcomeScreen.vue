@@ -3,9 +3,11 @@
 // safe with it. Shown on first open (App.vue remembers that it was seen) and
 // from the side menu any time. It explains, it doesn't advise: trust first.
 //
-// Every claim here must stay true. The app's only network request is to its
-// own site, to check for a newer version (useVersionCheck / the service
-// worker); no analytics, no third-party scripts or fonts, no accounts.
+// Every claim here must stay true. The app's network requests are to its own
+// site only: checking for a newer version (useVersionCheck / the service
+// worker) and, once two devices are paired, the sync mailbox's sealed hellos
+// (lib/peer). Records travel device to device over the local network; no
+// analytics, no third-party scripts or fonts, no accounts.
 import { onBeforeUnmount, onMounted } from 'vue'
 import { CloudOff, History, TrendingUp, UserX, Wallet, WifiOff } from '@lucide/vue'
 
@@ -42,7 +44,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
             <UserX class="pi" aria-hidden="true" />
             <div>
               <b>No account, no tracking.</b>
-              <span>No sign-up, no email, no ads, no analytics. The only thing the app asks the internet for is a newer version of itself.</span>
+              <span>No sign-up, no email, no ads, no analytics. The app asks the internet for a newer version of itself and, only if you pair two devices to sync, for an encrypted hello through Ledgerful’s own site so they can find each other. Your records then go straight between them over your Wi-Fi.</span>
             </div>
           </li>
           <li>

@@ -208,6 +208,23 @@ export class Store {
   index: IndexFile = { schemaVersion: STORE_SCHEMA, seq: 0, files: {} }
   private queue: Promise<unknown> = Promise.resolve()
   private readOnly = false
+  private listeners = new Set<(id: string) => void>()
+
+  /** Called after each saved write or delete (device sync pushes changes from here). Returns an unsubscribe. */
+  onChange(fn: (id: string) => void): () => void {
+    this.listeners.add(fn)
+    return () => this.listeners.delete(fn)
+  }
+
+  private changed(id: string) {
+    for (const fn of this.listeners) {
+      try {
+        fn(id)
+      } catch (e) {
+        logDebug(`Change listener failed: ${(e as Error).message}`, 'warn')
+      }
+    }
+  }
 
   constructor(readonly backend: Backend) {}
 
@@ -349,6 +366,7 @@ export class Store {
         throw e
       }
       if (prev) await this.backend.remove(filePath(prev)) // 3. old revision goes
+      this.changed(id)
       return meta
     })
   }
@@ -372,6 +390,7 @@ export class Store {
       if (opts.marker !== false) (this.index.deleted ??= {})[id] = opts.deletedAt ?? new Date().toISOString()
       await this.writeIndex()
       if (prev) await this.backend.remove(filePath(prev))
+      this.changed(id)
     })
   }
 

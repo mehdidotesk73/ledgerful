@@ -51,10 +51,11 @@ Track feature development, improvements, and known issues here. Move completed w
 
 **Device sync over the same Wi-Fi** (no cloud copy; decided 2026-11-30):
 - [x] Step 1: merge foundation (v0.20.0)
-- [ ] Step 2: one-time QR pairing (device ids + a shared secret, kept on each device)
-- [ ] Step 3: handshake mailbox on the Netlify site (Functions + Blobs; encrypted, expires in ~1 min)
-- [ ] Step 4: WebRTC data channel, local candidates only (no STUN): exchange `syncState`, send what
-      `planMerge` says the other side needs, live while both are open
+- [x] Steps 2–4 (v0.21.0): pairing with a typed 6-character code, the sealed handshake mailbox
+      (`/api/mailbox`, Netlify Blobs, 2-minute notes), WebRTC with local candidates only, catch-up and
+      live push. See system-design §3c.
+- [x] Checked on real devices (2026-12-01): iPhone + Mac on the same Wi-Fi, from the deploy preview; mailbox live on Netlify
+- [ ] Later, if wanted: QR pairing; more than one paired device; per-projection merge inside a forecast
 
 One-time setup — tick these off as they're done:
 
