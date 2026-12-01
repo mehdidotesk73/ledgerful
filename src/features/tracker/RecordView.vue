@@ -28,7 +28,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="backdrop" @click.self="emit('close')">
-    <div class="sheet" role="dialog" aria-modal="true" :aria-label="`Record of ${fmtDateTime(record.at)}`">
+    <div class="panel" role="dialog" aria-modal="true" :aria-label="`Record of ${fmtDateTime(record.at)}`">
       <header class="head">
         <h2>Record</h2>
         <button class="x" aria-label="Close" @click="emit('close')">✕</button>
@@ -45,6 +45,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* Not ".sheet": scoped styles reach a child component's root, and BalanceSheet's root is .sheet. */
 .backdrop {
   position: fixed;
   inset: 0;
@@ -55,7 +56,7 @@ onBeforeUnmount(() => {
   justify-content: center;
 }
 
-.sheet {
+.panel {
   background: var(--bg);
   display: flex;
   flex-direction: column;
@@ -65,7 +66,7 @@ onBeforeUnmount(() => {
 }
 
 @media (min-width: 40rem) {
-  .sheet {
+  .panel {
     width: min(34rem, calc(100vw - 2rem));
     height: auto;
     max-height: calc(100dvh - 3rem);

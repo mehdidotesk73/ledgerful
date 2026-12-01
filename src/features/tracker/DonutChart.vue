@@ -212,9 +212,9 @@ svg {
   text-align: left;
 }
 
-/* leave room for the hide button beside the first name */
-.legend li:first-child .name {
-  padding-right: 30px;
+/* leave room for the hide button beside the first row (name and amount) */
+.legend li:first-child button {
+  padding-right: 34px;
 }
 
 .legend button:hover {

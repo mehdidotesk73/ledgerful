@@ -433,6 +433,12 @@ on focus, and reject more than two decimals instead of rounding them away.
 - **Fixed:** with a record open (view or editor), the page behind scrolled instead of the record:
   `<html>` is the page's scroller (it has `overflow-x: hidden`), so locking only `<body>` didn't stop
   it, and the sheet's body needed `min-height: 0` to shrink and scroll inside the flex column.
+- **Fixed (from the user's iPhone and Mac screenshots):** the record view still cut off the donuts
+  and showed a sideways scrollbar. Its panel was class `.sheet`, and Vue's scoped styles also reach a
+  child component's root, which for `BalanceSheet` is `.card.sheet`, so the card itself became a
+  full-height, clipped flex box. Renamed the panel `.panel`. The test now checks that the last donut
+  can be scrolled into view, the card isn't clipped and nothing scrolls sideways, at iPhone and
+  desktop sizes. **Lesson:** don't reuse a class name a child component uses on its root.
 - **Rules (user, 2026-12-01):** a category is one series across all lines; a record without it is
   interpolated (straight line), not $0; only an entered 0 is 0. A "last itemized record per month"
   rule was proposed first and rejected: a mid-month breakdown is the spending up to that date, just
