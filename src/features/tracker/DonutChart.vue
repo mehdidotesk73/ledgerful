@@ -80,7 +80,7 @@ const share = (s: DonutSlice) => (s.off || !size.value ? '' : `${((Math.abs(s.am
       </svg>
     </div>
     <div class="side">
-      <div class="head end">
+      <div class="head">
         <button
           type="button"
           class="hide"
@@ -127,10 +127,6 @@ const share = (s: DonutSlice) => (s.off || !size.value ? '' : `${((Math.abs(s.am
   margin-bottom: 0.3rem;
 }
 
-.head.end {
-  justify-content: flex-end;
-}
-
 .title {
   margin: 0 !important;
   font-size: 0.8rem !important;
@@ -168,10 +164,14 @@ svg {
   font-variant-numeric: tabular-nums;
 }
 
+/* The legend column: the divider runs its full height, header included; the
+   collapse button sits at the left of the header. */
 .side {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--line);
 }
 
 .hide {
@@ -200,13 +200,12 @@ svg {
 .legend {
   list-style: none;
   margin: 0;
-  padding: 0 0 0 0.5rem;
+  padding: 0;
   height: var(--size);
   min-width: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  border-left: 1px solid var(--line);
 }
 
 /* two lines per row: swatch · name, then the amount · share */

@@ -306,7 +306,8 @@ not $0**: its value runs in a straight line between the records around it; only 
 - `recordCategories(record)`: one record's categories merged across lines (`categoryTotals`) and the
   not-itemized gap of its itemized lines → the balance sheet's categories donut.
 - `DonutChart`: two columns, each a header row then its body: `title` ("Lines", "Categories") over
-  the donut, the collapse button over the legend (as tall as the donut, scrolls; two lines per row:
+  the donut, the collapse button at the left of the legend's header (a divider runs the legend column's full height;
+  the legend is as tall as the donut, scrolls; two lines per row:
   name, then amount · share). Collapsed, only the button stays (localStorage `pocket-master:donut-legend`).
 - Colours: `features/tracker/chartColors.ts` (`useChartColors`): lines take `colorFor(i)`, categories
   the colours after them, the same in every chart.
