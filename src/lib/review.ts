@@ -46,7 +46,7 @@ function every(v: unknown): string {
 
 /** One projection on one line: "Rent": "-2000.00 every 1 month from 2026-12-01". */
 function projectionLine(p: Obj): string {
-  const when = p.kind === 'recurring' ? `${every(p.every)} from ${p.start}` : `on ${p.date ?? p.start ?? ''}`
+  const when = p.kind === 'recurring' ? `${every(p.every)} from ${p.start}${p.end ? ` until ${p.end}` : ''}` : `on ${p.date ?? p.start ?? ''}`
   const link = p.link ? ', linked to Past' : ''
   return `${q(p.name)}: "${num(p.amount)} ${when}${link}"`
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Present's glance at the future: the forecast selected on Future, as a small
+// Present's glance at the future: the forecast marked "Show on Present", as a small
 // chart with no axes, legend or text (records leading in, then the forecast).
 // The expand button opens it in place into the full card (ForecastCard), and
 // collapses it again. Open or closed is remembered on this device.
@@ -11,7 +11,7 @@ import ForecastCard from './ForecastCard.vue'
 import ForecastChart from './ForecastChart.vue'
 import { useTracker } from './useTracker'
 
-const { selected, records, latest, projectFor, resolve, saveProjection } = useTracker()
+const { presentForecast, records, latest, projectFor, resolve } = useTracker()
 
 const KEY = 'pocket-master:present-forecast'
 const open = ref(read() === 'open')
@@ -30,8 +30,8 @@ watch(open, (v) => {
   }
 })
 
-/** The selected forecast, with linked amounts worked out from the records now. */
-const shown = computed(() => (selected.value ? resolve(selected.value) : null))
+/** The forecast on Present, with linked amounts worked out from the records now. It runs its own days ahead. */
+const shown = computed(() => (presentForecast.value ? resolve(presentForecast.value) : null))
 
 /** The small chart's lines only. */
 const glance = computed(() => {
@@ -50,15 +50,11 @@ const glance = computed(() => {
   }
 })
 
-async function setHorizon(h: number) {
-  const f = selected.value
-  if (f && f.horizonDays !== h) await saveProjection({ ...f, horizonDays: h })
-}
 </script>
 
 <template>
   <template v-if="shown && glance">
-    <ForecastCard v-if="open" :forecast="shown" @horizon="setHorizon">
+    <ForecastCard v-if="open" :forecast="shown" :presets="false">
       <template #corner>
         <button class="btn btn-sm btn-plain btn-icon corner" aria-label="Collapse the forecast" :aria-expanded="true" @click="open = false">
           <Minimize2 aria-hidden="true" />
@@ -89,10 +85,5 @@ async function setHorizon(h: number) {
   top: 0.45rem;
   right: 0.45rem;
   color: var(--mute);
-}
-
-/* the full card's headline keeps clear of the collapse button */
-:deep(.forecast-card .finding) {
-  padding-right: 2rem;
 }
 </style>

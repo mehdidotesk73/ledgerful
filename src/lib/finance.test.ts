@@ -216,3 +216,13 @@ describe('forecast (plain amounts)', () => {
     expect(defaultProjection().itemIds).toEqual([])
   })
 })
+
+describe('recurring end date', () => {
+  it('stops after the end date (inclusive)', () => {
+    const r = { every: { n: 1, unit: 'month' as const }, start: '2026-12-01', end: '2027-02-01' }
+    expect(occursOn(r, '2027-01-01')).toBe(true)
+    expect(occursOn(r, '2027-02-01')).toBe(true)
+    expect(occursOn(r, '2027-03-01')).toBe(false)
+    expect(occurrences(r, '2026-11-30', '2027-12-31')).toEqual(['2026-12-01', '2027-01-01', '2027-02-01'])
+  })
+})

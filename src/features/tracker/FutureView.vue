@@ -22,6 +22,7 @@ const {
   projections,
   library,
   selected,
+  presentForecast,
   selectedId,
   projectFor,
   resolve,
@@ -245,7 +246,7 @@ const rows = computed(() =>
           :disabled="!!forecastEdit"
           @change="selectProjection(($event.target as HTMLSelectElement).value)"
         >
-          <option v-for="x in projections" :key="x.id" :value="x.id">{{ x.name }}</option>
+          <option v-for="x in projections" :key="x.id" :value="x.id">{{ x.name }}{{ x.id === presentForecast?.id ? ' · on Present' : '' }}</option>
           <option v-if="forecastEdit?.isNew" :value="forecastEdit.draft.id">{{ forecastEdit.draft.name || 'New forecast' }}</option>
         </select>
       </label>

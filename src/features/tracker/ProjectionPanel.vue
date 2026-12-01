@@ -60,6 +60,13 @@ function setEvery(p: Partial<{ n: number; unit: EveryUnit }>) {
   const r = rec.value
   if (r) patch({ every: { ...r.every, ...p } })
 }
+/** The optional end date; empty clears it. */
+function setEnd(v: string) {
+  const r = rec.value
+  if (!r) return
+  const { end: _old, ...rest } = r
+  item.value = isISODate(v) ? { ...rest, end: v } : rest
+}
 const unitOptions = computed(() => UNITS.map((u) => ({ id: u.id, label: rec.value?.every.n === 1 ? u.one : u.many })))
 
 // ---- linked to Past: the amount is worked out from the records, not typed
@@ -90,6 +97,7 @@ function save() {
   error.value = ''
   if (it.kind === 'oneTime' && !isISODate(it.date)) return void (error.value = 'Pick a date.')
   if (it.kind === 'recurring' && !isISODate(it.start)) return void (error.value = 'Pick a start date.')
+  if (it.kind === 'recurring' && it.end && it.end < it.start) return void (error.value = 'The end date is before the start.')
   if (!it.amount && !link.value) return void (error.value = 'Enter an amount.')
   if (!it.name.trim()) patch({ name: UI_INFO[type.value].label })
   emit('save')
@@ -132,6 +140,20 @@ function save() {
           <span>Starting</span>
           <input class="input" type="date" :value="rec.start" @change="isISODate(($event.target as HTMLInputElement).value) && patch({ start: ($event.target as HTMLInputElement).value })" />
         </label>
+      </div>
+      <div class="field">
+        <span>Ends (optional)</span>
+        <div class="end-row">
+          <input
+            class="input"
+            type="date"
+            :value="rec.end ?? ''"
+            :min="rec.start"
+            aria-label="Last day it happens (optional)"
+            @change="setEnd(($event.target as HTMLInputElement).value)"
+          />
+          <button v-if="rec.end" type="button" class="btn btn-sm btn-ghost" @click="setEnd('')">No end</button>
+        </div>
       </div>
       <div v-if="rec.link" class="field">
         <span class="label-row">
@@ -204,6 +226,13 @@ function save() {
 :deep(.input),
 :deep(.select) {
   min-height: 38px;
+}
+
+.end-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  align-items: center;
 }
 
 .forecast-chips {

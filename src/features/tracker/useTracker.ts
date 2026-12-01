@@ -193,7 +193,10 @@ function normalizeCurrentItem(x: Record<string, unknown>): ProjectionItem[] {
   const amount = roundMoney(num(x.amount))
   if (x.kind === 'oneTime') return isISODate(x.date) ? [{ kind: 'oneTime', id, name, amount, date: x.date }] : []
   if (x.kind !== 'recurring') return []
-  return [{ kind: 'recurring', id, name, amount, every: normalizeEvery(x.every), start: isISODate(x.start) ? x.start : monthlyStart(1), ...normalizeLink(x.link) }]
+  const start = isISODate(x.start) ? x.start : monthlyStart(1)
+  // An end date only counts if it's on or after the start.
+  const end = isISODate(x.end) && x.end >= start ? { end: x.end } : {}
+  return [{ kind: 'recurring', id, name, amount, every: normalizeEvery(x.every), start, ...end, ...normalizeLink(x.link) }]
 }
 
 /**
@@ -321,6 +324,7 @@ function readLegacyProjection(r: Record<string, unknown>, fallback: { id?: strin
     name: str(r.name) || fallback.name || 'Everything',
     start: normalizeStart(r.start),
     horizonDays,
+    ...(r.onPresent === true ? { onPresent: true } : {}),
   }
   if (Array.isArray(r.items)) return { ...base, items: arr(r.items).flatMap((x) => normalizeItem(x)) }
 
@@ -572,6 +576,13 @@ async function saveProjection(next: ProjectionFile) {
   const p = normalizeProjection(storedForecast(next), { id: next.id })
   forecastFiles.value = [...forecastFiles.value.filter((x) => x.id !== p.id), p]
   await getStore().writeJSON(projectionId(p.id), forecastFile(p))
+  // Only one forecast is on Present: picking this one takes it off the others.
+  if (p.onPresent) {
+    for (const other of forecastFiles.value.filter((x) => x.id !== p.id && x.onPresent)) {
+      const { onPresent: _off, ...rest } = other
+      await saveProjection(rest as ProjectionFile)
+    }
+  }
 }
 
 /** A new forecast, empty or picking the same projections as another; selected straight away. */
@@ -856,6 +867,10 @@ const recordTimes = computed(() => new Set(records.value.map((r) => r.at)))
 const categories = computed(() => knownCategories(records.value))
 const knownLines = computed(() => lineNames(records.value))
 const selected = computed(() => projections.value.find((p) => p.id === selectedId.value) ?? projections.value[0])
+/** The forecast Present shows: the one marked Show on Present, else "Everything", else the first A–Z. */
+const presentForecast = computed(
+  () => projections.value.find((p) => p.onPresent) ?? projections.value.find((p) => p.id === 'everything') ?? projections.value[0],
+)
 
 function projectFor(p: ProjectionFile) {
   return project(resolveLinks(p, records.value), records.value)
@@ -869,6 +884,7 @@ export function useTracker() {
     projections,
     library,
     selected,
+    presentForecast,
     selectedId,
     template,
     records,

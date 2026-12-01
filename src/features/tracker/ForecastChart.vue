@@ -31,8 +31,10 @@ const props = withDefaults(
     height?: number
     /** Just the lines (records, then the forecast): no axes, bars, legend or readout. For a glance (Present). */
     bare?: boolean
+    /** false when the page shows the legend itself (ForecastCard folds it away). */
+    legend?: boolean
   }>(),
-  { height: 240, bare: false },
+  { height: 240, bare: false, legend: true },
 )
 
 const wrap = ref<HTMLElement>()
@@ -230,7 +232,7 @@ const readout = computed(() => {
       </div>
     </div>
 
-    <div v-if="!bare" class="legend small">
+    <div v-if="!bare && legend" class="legend small">
       <span><span class="key line"></span>Forecast</span>
       <span v-if="past.length"><span class="key past-key"></span>Records</span>
       <span v-for="s in segments" :key="s.id"><span class="key box" :style="{ background: s.color }"></span>{{ s.label }}</span>

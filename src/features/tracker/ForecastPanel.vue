@@ -11,10 +11,17 @@ import DockPanel from './DockPanel.vue'
 import { useTracker } from './useTracker'
 
 const draft = defineModel<ProjectionFile>({ required: true })
-defineProps<{ isNew: boolean; canDelete: boolean }>()
 const emit = defineEmits<{ (e: 'save'): void; (e: 'cancel'): void; (e: 'remove'): void }>()
 
-const { latest, knownLines, library } = useTracker()
+const { latest, knownLines, library, presentForecast } = useTracker()
+const props = defineProps<{ isNew: boolean; canDelete: boolean }>()
+
+/** Present shows one forecast. The one there now can't be switched off (pick another forecast instead). */
+const isOnPresent = computed(() => !props.isNew && presentForecast.value?.id === draft.value.id)
+const showOnPresent = computed({
+  get: () => isOnPresent.value || !!draft.value.onPresent,
+  set: (on: boolean) => patch({ onPresent: on || undefined }),
+})
 
 function patch(p: Partial<ProjectionFile>) {
   draft.value = { ...draft.value, ...p }
@@ -118,6 +125,16 @@ function remove() {
     </ul>
     <p v-else class="muted small total">No projections yet. Add some under <b>Projections</b>, then tick them here.</p>
 
+    <label class="present">
+      <input v-model="showOnPresent" class="checkbox" type="checkbox" :disabled="isOnPresent" />
+      <span>
+        <b>Show on Present</b>
+        <span class="muted small">{{
+          isOnPresent ? 'This is the forecast on Present. To change it, open another forecast and tick this there.' : 'Present shows this forecast, at its days ahead, instead of the one there now.'
+        }}</span>
+      </span>
+    </label>
+
     <div class="field">
       <span>Days ahead</span>
       <div class="days">
@@ -206,6 +223,19 @@ function remove() {
 
 .total {
   margin: 0.3rem 0 0.65rem;
+}
+
+.present {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: start;
+  margin: 0 0 0.75rem;
+}
+
+.present > span {
+  display: grid;
+  gap: 0.1rem;
 }
 
 .picks {

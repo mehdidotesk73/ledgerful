@@ -13,7 +13,12 @@ Projections live on their own, in one list (the **library**), and each forecast 
 
 With no records yet, a forecast starts from $0 today, so you can set up projections before your first record.
 
-The heading tells you the main finding. If the forecast goes below zero, it says when.
+The card's title is the forecast's name. Under the chart, two folds start closed:
+
+- **Legend**: what each colour is, in two rows; swipe sideways for more.
+- **Notes**: the main finding (where it ends up, or when it goes below zero, in red), where it starts from, and that it's a guide. A red dot on **Notes** means the forecast goes below zero.
+
+Both stay open or closed the way you leave them.
 
 ## Forecasts
 
@@ -22,7 +27,9 @@ Pick one from **Forecast** at the top. You can keep several, for example:
 - **Everything**: all lines of your latest record (net equity), with pay, rent and spending.
 - **Checking**: just checking (and maybe your cards), to see how checking swings during the month.
 
-**Edit** changes the forecast's name, which lines of your latest record it starts from, **which projections it adds up** (tick them one by one), and how many days ahead it runs. **Delete** is there too. **New** makes a new forecast and opens it for editing. **Duplicate** does the same with a copy of the forecast you're looking at, picking the same projections, named "… copy": change what you like, then **Create**. Both editors sit at the bottom of the screen, so you can watch the chart change as you go. Nothing is kept until you tap **Save** or **Create**.
+**Edit** changes the forecast's name, which lines of your latest record it starts from, **which projections it adds up** (tick them one by one), whether it's the one **shown on Present**, and how many days ahead it runs. **Delete** is there too. **New** makes a new forecast and opens it for editing. **Duplicate** does the same with a copy of the forecast you're looking at, picking the same projections, named "… copy": change what you like, then **Create**. Both editors sit at the bottom of the screen, so you can watch the chart change as you go. Nothing is kept until you tap **Save** or **Create**.
+
+**Show on Present**: one forecast is shown on the Present tab, at its own days ahead. Tick it in another forecast's editor to show that one instead; the picker marks the current one "· on Present".
 
 ## Projections
 
@@ -32,7 +39,7 @@ The **Projections** list shows all of them. Ones the forecast on screen doesn't 
 
 Tap **Add** to make one (it starts in the forecast on screen), or tap a projection to change it. In the editor, **Add to forecasts** picks which forecasts add it up, several at once. **Delete** removes it from the list and from every forecast that picks it, and says which first. To change the order, drag a projection by its grip (⋮⋮) on the left, or focus the grip and use the arrow keys. The order is saved, and the chart's colours follow it, the same in every forecast. Next to the name, pick the type:
 
-- **Recurring**: an amount that repeats **every N days, weeks, months or years**, starting on a date you pick. For months and years, the start date's day is used each time; days past a month's end land on its last day. For example: pay +$3,200 every month on the 2nd, rent ($2,030) every month on the 1st, card spending ($50) every day.
+- **Recurring**: an amount that repeats **every N days, weeks, months or years**, starting on a date you pick. For months and years, the start date's day is used each time; days past a month's end land on its last day. For example: pay +$3,200 every month on the 2nd, rent ($2,030) every month on the 1st, card spending ($50) every day. **Ends** is optional: set a last day (a gym membership until June) and it stops after that; **No end** clears it.
 - **One-time**: an amount on one date, e.g. a trip ($800) on Mar 3.
 
 Type and Unit are wheels: they look like a field until you touch one, then it opens into a small drum. Swipe it, or tap the option you want.

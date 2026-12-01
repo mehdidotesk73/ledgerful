@@ -256,8 +256,12 @@ Future's list marks linked items
 "Recurring · linked to Past" with a `describeLink` line; `ProjectionPanel` shows their amount locked.
 Future = forecast picker + **Edit** / **New** / **Duplicate** → `ForecastPanel` (name, start lines, **projections ticked one by one
 from the library**, days ahead; Duplicate opens a new draft picking the same projections, "… copy"; stored on Create);
-the forecast itself is `ForecastCard` (headline, from-line, `ForecastChart`, legend, day presets), shared with Present's
-`ForecastPeek` (under Net equity: the selected forecast as `ForecastChart` `bare` — lines only, range from the lines,
+the forecast itself is `ForecastCard` (the name as title, `ForecastChart` with `legend` off, day presets unless `presets: false`, then
+two folds closed by default and remembered in localStorage: **Legend**, a two-row grid flowing in columns that scrolls sideways
+(`grid-auto-flow: column`, `min-width: 0` on the card so it can't widen the page), and **Notes**: the finding — reaches / dips
+below zero, a red dot on the fold when it does —, the from-line and "A guide, not a promise"), shared with Present's
+`ForecastPeek` (under Net equity: `presentForecast` — the forecast with `onPresent`, else "Everything", else the first A–Z —
+at its own `horizonDays`, no presets, as `ForecastChart` `bare` — lines only, range from the lines,
 no axes / bars / legend / readout — expanding in place into `ForecastCard`; open state in localStorage
 `pocket-master:present-forecast`); `ForecastChart` (a one-day-wide stacked bar on
 each day any projection changes the total — day-over-day differences of `project().contributions` — with
@@ -377,7 +381,8 @@ All sums in integer cents.
   with an empty `items` plus `itemIds` (`forecastFile`), so an older build reads an empty forecast and doesn't
   rewrite it; this build recognises the shape by `itemIds`. In memory `useTracker` keeps the
   forecast files and the library apart and exposes each forecast with `items` filled in
-  (`resolveForecast`, library order), so `project()` and the charts are unchanged. Writes: `saveItem(item,
+  (`resolveForecast`, library order), so `project()` and the charts are unchanged. `onPresent?: true` marks the forecast Present shows; `saveProjection`
+  takes it off the others, so there's one ("Show on Present" in `ForecastPanel`, locked on for the current one) Writes: `saveItem(item,
   forecastIds?)` (+ `setMembership`), `deleteItem` (out of every forecast too), `reorderItems`.
   **Migration:** a forecast of schema ≤ 4 holds its items; loading splits them into the library once
   (`splitForecasts`: identical projections across forecasts become one, `itemKey` = everything but the id;
@@ -388,8 +393,9 @@ All sums in integer cents.
 - **Forecasts** (`ProjectionFile`, schema 4): `{ id, name, start, horizonDays, items[] }`. `start` is
   `{ mode: 'all' }` (net equity) or `{ mode: 'lines', names }`: the starting total is the sum of
   those lines in the latest record (`startValueCents`). Items (*projections*) are **plain amounts**:
-  - `recurring`: `{ name, amount, every { n, unit: day|week|month|year }, start }`
-    (`occursOn`: months/years use start's day, clamped to month end);
+  - `recurring`: `{ name, amount, every { n, unit: day|week|month|year }, start, end? }`
+    (`occursOn`: months/years use start's day, clamped to month end; nothing after `end`, which
+    `normalizeCurrentItem` keeps only if it's on or after `start`);
   - `oneTime`: `{ name, amount, date }`.
   A recurring item may carry `link?: PastLink` (`{ measure: 'average', lines, window }` or
   `{ measure: 'rate', lines, window, direction: both|rising|falling }`; `lines` are added up, '' = net

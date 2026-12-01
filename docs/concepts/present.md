@@ -4,7 +4,7 @@
 
 The card at the top shows your latest **Net equity**, with when it's from and the change since the record before on its right. Tap it to show **Total owned** and **Total owed** underneath (hidden at first, since the balance sheet below has them too).
 
-Under it, a small chart shows where your money is heading: your recent records, then the forecast picked on the **Future** tab. Tap its corner button to open it right there into the full forecast (headline, bars, legend and 30 / 90 / 180 / 365 days); tap again to make it small. It stays the way you left it.
+Under it, a small chart shows where your money is heading: your recent records, then the forecast marked **Show on Present** on the Future tab, at its own days ahead. Tap its corner button to open it right there into the full forecast (its name, the bars, and the **Legend** and **Notes** folds); tap again to make it small. It stays the way you left it.
 
 A record is a list of line items, each a name and an amount:
 

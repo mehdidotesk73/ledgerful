@@ -107,6 +107,17 @@ describe('projections (every old shape becomes plain amounts)', () => {
   })
 })
 
+describe('recurring end date', () => {
+  it('keeps an end date on or after the start, drops one before it', () => {
+    const base = { schema: 4, id: 'e', name: 'E', start: { mode: 'all' }, horizonDays: 30 }
+    const rec = (end: unknown) => ({ kind: 'recurring', id: 'r', name: 'Gym', amount: -60, every: { n: 1, unit: 'month' }, start: '2026-12-01', end })
+    const out = normalizeProjection({ ...base, items: [rec('2027-06-01'), { ...rec('2026-11-01'), id: 's' }, { ...rec(7), id: 't' }] }, {}, [])
+    expect(out.items[0]).toMatchObject({ end: '2027-06-01' })
+    expect(out.items[1]).not.toHaveProperty('end')
+    expect(out.items[2]).not.toHaveProperty('end')
+  })
+})
+
 describe('template.json', () => {
   it('takes rows from the old combined settings, signs from saved amounts', () => {
     expect(normalizeTemplate(oldSettings).rows).toEqual([

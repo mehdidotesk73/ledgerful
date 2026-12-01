@@ -1,7 +1,7 @@
 // Plain-language text for projections (the amounts in a forecast): type labels,
 // one-line summaries for the list, the editor's readback, and a colour per
 // projection for the chart.
-import { type Every, LEFT_SOURCE, type PastLink, type Projection, type ProjectionItem, type RecordWindow, periodDays } from '../../lib/finance'
+import { type Every, LEFT_SOURCE, type PastLink, type Projection, type ProjectionItem, type Recurring, type RecordWindow, periodDays } from '../../lib/finance'
 import type { PastMeasure } from '../../lib/analysis'
 import { fmtDate, fmtMoney, parseDate } from '../../lib/money'
 
@@ -35,6 +35,11 @@ export function describeEvery(e: Every, start: string): string {
     case 'year':
       return `every ${unit} on ${MONTHS[m - 1]} ${day}`
   }
+}
+
+/** describeEvery plus " until Mar 1, 2027" when it has an end date. */
+export function describeRecurring(r: Pick<Recurring, 'every' | 'start' | 'end'>): string {
+  return describeEvery(r.every, r.start) + (r.end ? ` until ${fmtDate(r.end, { short: true })}` : '')
 }
 
 /** "the past 90 days", "the last 6 records", "all records", "Oct 1 – Nov 30". */
@@ -109,9 +114,10 @@ export function readBack(item: ProjectionItem, f: Projection): ReadBack {
     sentence = `${amount} on ${fmtDate(item.date)}.`
     if (item.date <= f.start.date || item.date > f.end.date) warnings.push(`That date is outside this forecast (${fmtDate(f.start.date, { short: true })} – ${end}).`)
   } else if (item.link) {
-    sentence = `${capital(describeEvery(item.every, item.start))}: ${describeLink(item.link)}, now ${amount}.`
+    sentence = `${capital(describeRecurring(item))}: ${describeLink(item.link)}, now ${amount}.`
   } else {
-    sentence = `${capital(describeEvery(item.every, item.start))}: ${amount}.`
+    sentence = `${capital(describeRecurring(item))}: ${amount}.`
+    if (item.end && item.end <= f.start.date) warnings.push(`It ends before this forecast starts (${fmtDate(f.start.date, { short: true })}).`)
   }
   const totalText =
     times === 0 ? `Nothing by ${end}.` : times === 1 ? `${fmtMoney(total, { sign: true })} by ${end}.` : `${times} times, ${fmtMoney(total, { sign: true })} in all by ${end}.`
@@ -122,7 +128,7 @@ export function readBack(item: ProjectionItem, f: Projection): ReadBack {
 export function summarize(item: ProjectionItem): { amount: string; detail: string; linked: string; tone: Tone } {
   return {
     amount: fmtMoney(item.amount, { sign: true }),
-    detail: item.kind === 'oneTime' ? `on ${fmtDate(item.date)}` : describeEvery(item.every, item.start),
+    detail: item.kind === 'oneTime' ? `on ${fmtDate(item.date)}` : describeRecurring(item),
     linked: item.kind === 'recurring' && item.link ? describeLink(item.link) : '',
     tone: toneOf(item.amount),
   }
