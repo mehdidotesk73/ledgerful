@@ -216,9 +216,21 @@ let looking: { stop: boolean } | null = null
 let pc: RTCPeerConnection | null = null
 let channel: RTCDataChannel | null = null
 
+/** One line per step in View logs, so a failed search shows where it stopped. */
+const trace = (msg: string) => logDebug(`Sync: ${msg}`)
+/** How many network addresses an SDP offers, by kind ("2 host"): 0 means nothing to connect to. */
+function candidates(sdp: string | undefined): string {
+  const kinds: Record<string, number> = {}
+  for (const m of (sdp ?? '').matchAll(/a=candidate:\S+ \d+ (\w+) .*? typ (\w+)/g)) kinds[`${m[2]}/${m[1].toLowerCase()}`] = (kinds[`${m[2]}/${m[1].toLowerCase()}`] ?? 0) + 1
+  const parts = Object.entries(kinds).map(([k, n]) => `${n} ${k}`)
+  return parts.length ? parts.join(', ') : 'none'
+}
+
 function newPeerConnection(): RTCPeerConnection {
   // No ICE servers: local network addresses only (same Wi-Fi), nothing relayed.
-  return new RTCPeerConnection({ iceServers: [] })
+  const c = new RTCPeerConnection({ iceServers: [] })
+  c.addEventListener('iceconnectionstatechange', () => trace(`connection ${c.iceConnectionState}`))
+  return c
 }
 
 function iceGathered(c: RTCPeerConnection): Promise<void> {
@@ -258,6 +270,7 @@ export function startLooking() {
   if (!peer || looking || channel || typeof RTCPeerConnection === 'undefined') return
   const me = { stop: false }
   looking = me
+  trace(`looking for ${peer.name} (${saved.deviceId < peer.id ? 'offering' : 'answering'})`)
   syncState.status = 'looking'
   syncState.note = `Looking for ${peer.name} on this Wi-Fi…`
   void (async () => {
@@ -273,6 +286,7 @@ export function startLooking() {
         if (!channel && !me.stop) await sleep(POLL_MS)
       }
       if (!channel && !me.stop) {
+        trace('gave up after 3 minutes')
         syncState.status = 'idle'
         syncState.note = `${peer.name} wasn’t found. Open Ledgerful on it, on the same Wi-Fi, then tap Sync now.`
       }
@@ -293,20 +307,24 @@ async function offerOnce(key: CryptoKey, box: string, me: { stop: boolean }) {
   await c.setLocalDescription(await c.createOffer())
   await iceGathered(c)
   await post(box, await seal(key, { t: 'offer', attempt, sdp: c.localDescription!.sdp }))
+  trace(`offer sent (${candidates(c.localDescription?.sdp)})`)
   const until = Date.now() + ATTEMPT_MS
   while (!me.stop && Date.now() < until) {
     const answer = (await notesFrom<SignalNote>(box, key)).find((n) => n.t === 'answer' && n.attempt === attempt)
     if (answer) {
+      trace(`answer received (${candidates(answer.sdp)})`)
       await c.setRemoteDescription({ type: 'answer', sdp: answer.sdp })
       if (await opened(dc)) {
         pc = c
         attach(dc)
         return
       }
+      trace('the connection didn’t open')
       break
     }
     await sleep(POLL_MS)
   }
+  if (!me.stop) trace('no answer within 20 s; trying again')
   c.close()
 }
 
@@ -315,17 +333,22 @@ async function answerPending(key: CryptoKey, box: string, answered: Set<string>)
   const offer = offers[offers.length - 1]
   if (!offer) return
   answered.add(offer.attempt)
+  trace(`offer received (${candidates(offer.sdp)})`)
   const c = newPeerConnection()
   const gotChannel = new Promise<RTCDataChannel>((resolve) => c.addEventListener('datachannel', (e) => resolve(e.channel)))
   await c.setRemoteDescription({ type: 'offer', sdp: offer.sdp })
   await c.setLocalDescription(await c.createAnswer())
   await iceGathered(c)
   await post(box, await seal(key, { t: 'answer', attempt: offer.attempt, sdp: c.localDescription!.sdp }))
+  trace(`answer sent (${candidates(c.localDescription?.sdp)})`)
   const dc = await Promise.race([gotChannel, sleep(ATTEMPT_MS).then(() => null)])
   if (dc && (await opened(dc))) {
     pc = c
     attach(dc)
-  } else c.close()
+  } else {
+    trace('the connection didn’t open')
+    c.close()
+  }
 }
 
 function opened(dc: RTCDataChannel): Promise<boolean> {
@@ -354,6 +377,7 @@ function send(m: PeerMessage) {
 }
 
 function attach(dc: RTCDataChannel) {
+  trace('connected')
   channel = dc
   stopLooking()
   syncState.status = 'connected'
@@ -435,6 +459,7 @@ export function startSync() {
   const onVisible = () => {
     if (document.visibilityState === 'visible') startLooking()
     else {
+      if (looking || channel) trace('app hidden: stopped')
       stopLooking()
       closeChannel()
     }
