@@ -427,8 +427,10 @@ on focus, and reject more than two decimals instead of rounding them away.
 - **Added:** itemization categories in Past: Timeseries shows them (dashed) under a **Categories**
   legend section; Averages adds a categories donut. Balance sheets (Present and a past record) end
   with a Lines donut and, if itemized, a Categories donut.
-- **Changed:** tapping a record in Past opens it read only (`RecordView`); **Edit record** opens the
-  editor. Donut legends sit in a scrolling panel beside the donut, as tall as it, and can be tucked
+- **Changed:** tapping a record in Past opens it read only (`RecordView`); **Edit** on its balance
+  sheet opens the editor. Present: **Edit latest** is gone (the balance sheet's **Edit** does it),
+  **+ New record** is a full-width bar, and Net equity is one card with its "as of / change" in a
+  right-hand column; tapping it shows Total owned + Total owed on one row (hidden by default). Donut legends sit in a scrolling panel beside the donut, as tall as it, and can be tucked
   away (`pocket-master:donut-legend` remembers it as the default for new donuts).
 - **Fixed:** with a record open (view or editor), the page behind scrolled instead of the record:
   `<html>` is the page's scroller (it has `overflow-x: hidden`), so locking only `<body>` didn't stop

@@ -5,7 +5,7 @@
 // Below: a donut of the lines (their sizes now) and, if any line is itemized,
 // a donut of the categories (all lines' items merged).
 import { computed, ref } from 'vue'
-import { ChevronDown } from '@lucide/vue'
+import { ChevronDown, Pencil } from '@lucide/vue'
 import type { BalanceRecord } from '../../lib/finance'
 import { recordCategories } from '../../lib/analysis'
 import { categoryTotals, itemsGap } from '../../lib/itemize'
@@ -13,7 +13,9 @@ import { fmtDateTime, fmtMoney } from '../../lib/money'
 import { useChartColors } from './chartColors'
 import DonutChart, { type DonutSlice } from './DonutChart.vue'
 
-const props = defineProps<{ record: BalanceRecord }>()
+/** `editable` shows Edit in the top-right corner (emits `edit`; the parent opens the editor). */
+const props = defineProps<{ record: BalanceRecord; editable?: boolean }>()
+const emit = defineEmits<{ (e: 'edit'): void }>()
 
 // Sorted by sign; $0 rows are left out (they don't move anything).
 const assets = computed(() => props.record.lines.filter((l) => l.amount > 0))
@@ -45,7 +47,10 @@ const catsTotal = computed(() => catSlices.value.filter((s) => !s.off).reduce((t
 
 <template>
   <section class="card sheet">
-    <h2>Balance sheet <span class="muted small">· {{ fmtDateTime(record.at) }}</span></h2>
+    <div class="head">
+      <h2>Balance sheet <span class="muted small">· {{ fmtDateTime(record.at) }}</span></h2>
+      <button v-if="editable" class="btn edit" @click="emit('edit')"><Pencil class="edit-ic" aria-hidden="true" />Edit</button>
+    </div>
 
     <template v-for="g in groups" :key="g.title">
       <h3 class="group">{{ g.title }}</h3>
@@ -97,6 +102,31 @@ const catsTotal = computed(() => catSlices.value.filter((s) => !s.off).reduce((t
 </template>
 
 <style scoped>
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.head h2 {
+  margin: 0;
+  min-width: 0;
+}
+
+.edit {
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 0 0.7rem;
+  gap: 0.3rem;
+  font-size: 0.88rem;
+}
+
+.edit-ic {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
 .group {
   margin: 1rem 0 0.3rem !important;
   font-size: 0.8rem !important;

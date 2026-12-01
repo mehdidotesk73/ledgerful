@@ -40,9 +40,9 @@ the user types. Single user, device-local (OPFS files), no accounts, no network 
 
 Three tabs, **Past · Present · Future** (default Present):
 
-- **Present** (`TodayView`) — three stacked `StatCard`s (Net equity with an "as of / change"
-  description, Total owned, Total owed; no forecast here), the latest balance sheet, **+ New record** / **Edit
-  latest** (`RecordModal`: rows prefilled from the latest record, ± toggle, drag to reorder, date +
+- **Present** (`TodayView`) — a Net equity `StatCard` ("as of / change" in a right-hand column; tap it
+  to show Total owned + Total owed on one row, hidden by default; no forecast here), a full-width
+  **+ New record**, and the latest balance sheet with **Edit** in its corner (`RecordModal`: rows prefilled from the latest record, ± toggle, drag to reorder, date +
   time, "Save as template"; an amount can be a formula like `=(1000+500)/2`, typed via the ƒ button: the
   line keeps `formula`, `amount` is its result), and a backup nudge after two weeks without an export.
 - **Past** (`HistoryView`) — one chart card with four views: **Totals** (net equity line, owned /
@@ -192,7 +192,7 @@ src/
     SideMenu.vue           ☰ drawer (header: Update pill + look controls; Records → Import / Export; Settings → Unit; App → Install app; About)
     InfoTip.vue            ⓘ button that shows / hides an explanation (chart notes, linked amounts)
     TapTip.vue             a tappable label with a small pop-up of details (footer build / save state)
-    StatCard.vue           minimal figure card: optional title, the label (the figure, large), optional description
+    StatCard.vue           minimal figure card: optional title, the label (the figure, large), description in a right column; toggleable
     WelcomeScreen.vue      landing / welcome: what the app is + data privacy; first open, and ☰ → About
     ProjectFromPast        (in features/tracker) the Past → linked projection panel
 .claude/skills/

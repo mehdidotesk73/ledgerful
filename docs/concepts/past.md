@@ -13,7 +13,7 @@ Every record you've saved, oldest to newest.
 
   Then choose how often it repeats, when it starts, its name and which forecast to add it to. **See it in Future** takes you there. See the Future help page for how it behaves.
 - The **table** lists records newest first, with the time each was taken. Several on the same day each get their own row.
-- **Tap a record** to see it: its balance sheet, like Present, with its donuts. **Edit record** opens it to change its amounts, date or time, itemize its lines, or **Delete** it. ✕ in the table deletes too (tap again to confirm).
+- **Tap a record** to see it: its balance sheet, like Present, with its donuts. **Edit** (top right of its balance sheet) opens it to change its amounts, date or time, itemize its lines, or **Delete** it. ✕ in the table deletes too (tap again to confirm).
 
 ## Categories in the charts
 

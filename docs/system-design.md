@@ -239,7 +239,7 @@ Explanations (each Past chart's note, the linked-amount note) sit behind `compon
 button whose text takes its own line in a wrapping flex row. A linked item's type shows as a fixed
 "Recurring" tag; its amount label reads "Amount each time · linked to Past".
 **Record view** (v0.23.0): tapping a record in Past's table opens `RecordView` (read only:
-`BalanceSheet` in a full-screen sheet; **Edit record** → `RecordModal`). `BalanceSheet` (Present and
+`BalanceSheet` in a full-screen sheet, no footer; the sheet's **Edit** → `RecordModal`). `BalanceSheet` takes `editable` (shows **Edit** in its top-right corner, emits `edit`); Present uses it in place of the old Edit latest button. `BalanceSheet` (Present and
 `RecordView`) ends with a **Lines** donut (each non-zero line, signed, sized by |amount|) and, if
 itemized, a **Categories** donut (`recordCategories`) with the not-itemized amount under it.
 **Itemizing** (v0.22.0): edited **only in the record sheet** (`RecordModal`); Present's

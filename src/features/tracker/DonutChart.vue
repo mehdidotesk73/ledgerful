@@ -155,8 +155,8 @@ svg {
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: none;
   border-radius: 0.4rem;
@@ -214,7 +214,7 @@ svg {
 
 /* leave room for the hide button beside the first row (name and amount) */
 .legend li:first-child button {
-  padding-right: 34px;
+  padding-right: 28px;
 }
 
 .legend button:hover {

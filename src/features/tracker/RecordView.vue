@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A past record, read only: its balance sheet (with the donuts), the way
-// Present shows the latest one. Edit record opens the editor (RecordModal),
+// Present shows the latest one. The sheet's Edit opens the editor (RecordModal),
 // where it can be changed, itemized or deleted.
 import { onBeforeUnmount, onMounted } from 'vue'
 import type { BalanceRecord } from '../../lib/finance'
@@ -34,12 +34,8 @@ onBeforeUnmount(() => {
         <button class="x" aria-label="Close" @click="emit('close')">✕</button>
       </header>
       <div class="body">
-        <BalanceSheet :record="record" />
+        <BalanceSheet :record="record" editable @edit="emit('edit')" />
       </div>
-      <footer class="foot">
-        <button class="btn ghost" @click="emit('close')">Close</button>
-        <button class="btn primary" @click="emit('edit')">Edit record</button>
-      </footer>
     </div>
   </div>
 </template>
@@ -111,20 +107,6 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 0.75rem;
-}
-
-.foot {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: flex-end;
-  border-top: 1px solid var(--line);
-  background: var(--panel-2);
-  padding: 0.6rem 1rem max(0.75rem, env(safe-area-inset-bottom));
-}
-
-.foot .btn {
-  flex: 1;
-  max-width: 12rem;
+  padding: 0.75rem 0.75rem max(0.75rem, env(safe-area-inset-bottom));
 }
 </style>
