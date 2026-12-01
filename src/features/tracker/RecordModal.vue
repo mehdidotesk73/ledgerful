@@ -367,12 +367,15 @@ function onKey(e: KeyboardEvent) {
 onMounted(() => {
   markUnsaved('record-modal', true)
   document.addEventListener('keydown', onKey)
+  // The page scrolls on <html> (it has overflow-x: hidden), so lock both, or the page behind scrolls.
+  document.documentElement.style.overflow = 'hidden'
   document.body.style.overflow = 'hidden'
 })
 onBeforeUnmount(() => {
   clearTimeout(fxTimer)
   markUnsaved('record-modal', false)
   document.removeEventListener('keydown', onKey)
+  document.documentElement.style.overflow = ''
   document.body.style.overflow = ''
 })
 </script>
@@ -580,7 +583,9 @@ onBeforeUnmount(() => {
 
 .body {
   flex: 1;
+  min-height: 0; /* lets it shrink to the sheet and scroll, instead of growing past it */
   overflow-y: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 0.6rem 1rem 1rem;
 }

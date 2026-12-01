@@ -428,7 +428,11 @@ on focus, and reject more than two decimals instead of rounding them away.
   legend section; Averages adds a categories donut. Balance sheets (Present and a past record) end
   with a Lines donut and, if itemized, a Categories donut.
 - **Changed:** tapping a record in Past opens it read only (`RecordView`); **Edit record** opens the
-  editor.
+  editor. Donut legends sit in a scrolling panel beside the donut, as tall as it, and can be tucked
+  away (`pocket-master:donut-legend` remembers it as the default for new donuts).
+- **Fixed:** with a record open (view or editor), the page behind scrolled instead of the record:
+  `<html>` is the page's scroller (it has `overflow-x: hidden`), so locking only `<body>` didn't stop
+  it, and the sheet's body needed `min-height: 0` to shrink and scroll inside the flex column.
 - **Rules (user, 2026-12-01):** a category is one series across all lines; a record without it is
   interpolated (straight line), not $0; only an entered 0 is 0. A "last itemized record per month"
   rule was proposed first and rejected: a mid-month breakdown is the spending up to that date, just
