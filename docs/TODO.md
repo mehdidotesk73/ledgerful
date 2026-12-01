@@ -37,7 +37,7 @@ Track feature development, improvements, and known issues here. Move completed w
 - **v0.20.0 — merge foundation (device sync step 1)** — change times per item, delete markers in
   the index (`Store.remove` / `syncState`), `lib/sync.ts` `planMerge` (newest wins), Merge import
   uses it, clipboard format 3; a review before Merge shows every change as a coloured diff
-  (`lib/review.ts` + jsondiffpatch, `MergeReview.vue`).
+  (`lib/review.ts` + jsdiff line diff, `MergeReview.vue`).
 - **v0.19.2 — Duplicate forecast** next to Edit / New, as a new draft (`duplicateForecast` in `FutureView`).
 - **v0.19.1 — tab or app, install adapter** — `lib/install.ts` (`inApp`, `browserInfo`,
   `installMethod`, `runInstall`); Install app in every tab; footer App / Tab; footer pop-ups fixed.

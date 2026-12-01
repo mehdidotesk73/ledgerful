@@ -1,78 +1,29 @@
-// A readable review of what a merge would change, before anything is written:
-// the diff document. Each item the merge touches (a record, a forecast, the
-// template) is compared as JSON with jsondiffpatch, which matches list entries
-// by id (record lines, projections, template rows), so a reordered or renamed
-// entry reads as an edit, not a delete and an add. The raw delta is then walked
-// into plain changes: "Amex: (750.33) → (812.10)", "+ Paycheck", "− Rent".
+// The diff document: what a merge would change, before anything is written.
 //
-// Pure: it takes the parsed items and the merge plan (lib/sync.ts), returns
-// data; MergeReview.vue draws it. The same document will show AI changesets.
-import { create } from 'jsondiffpatch'
+// Each item the merge touches (a record, a forecast, the template) is written
+// out as plain JSON-like text, one entry per line (a record line, a projection,
+// a template row), and the old and new texts are compared line by line with
+// jsdiff (`diff`). Lines only in the old text are deletions, lines only in the
+// new are additions; a changed value is its old line deleted and its new line
+// added. Unchanged lines stay as context. MergeReview.vue draws the result in a
+// short scrolling panel.
+//
+// Pure: it takes the parsed items and the merge plan (lib/sync.ts) and returns
+// lines. The same document will show AI changesets.
+import { diffArrays } from 'diff'
 import type { MergePlan } from './sync'
-import { fmtDateTime, fmtMoney } from './money'
 
 export type ItemKind = 'record' | 'forecast' | 'template' | 'other'
-export type ChangeKind = 'add' | 'edit' | 'delete' | 'kept'
 
-/** One change inside an item: what, and old → new (already formatted for reading). */
-export interface Detail {
-  op: 'add' | 'remove' | 'edit'
-  /** Where, in words: "Amex", "Paycheck · amount", "Name". */
-  path: string
-  from?: string
-  to?: string
-}
-
-export interface ReviewEntry {
-  id: string
-  kind: ItemKind
-  /** "Record · Mar 31, 2026, 11:59 PM", "Forecast · Everything", "Record template". */
-  label: string
-  change: ChangeKind
-  details: Detail[]
-  /** For kept entries: why this copy's version stays. */
-  reason?: string
+/** One line of the document: added, deleted, unchanged context, or a note. */
+export interface DiffLine {
+  op: 'add' | 'del' | 'same' | 'note'
+  text: string
 }
 
 export interface Review {
-  entries: ReviewEntry[]
+  lines: DiffLine[]
   counts: { add: number; edit: number; delete: number; kept: number; same: number }
-}
-
-const differ = create({
-  // Match list entries by id (lines, projections, rows), else by name.
-  objectHash: (o: object, i?: number) => {
-    const x = o as { id?: unknown; name?: unknown }
-    return String(x.id ?? x.name ?? `#${i}`)
-  },
-  arrays: { detectMove: true, includeValueOnMove: false },
-  // No text-diff engine is plugged in, so strings change as whole values, never character patches.
-})
-
-// Stored fields that aren't the user's content: totals are recomputed, these are bookkeeping.
-const IGNORE: Record<ItemKind, string[]> = {
-  record: ['schema', 'savedAt', 'date', 'assets', 'liabilities', 'left', 'at'],
-  forecast: ['schema', 'id'],
-  template: ['schema'],
-  other: [],
-}
-
-const FIELD: Record<string, string> = {
-  amount: 'amount',
-  name: 'name',
-  formula: 'formula',
-  horizonDays: 'days ahead',
-  start: 'starts from',
-  every: 'every',
-  date: 'date',
-  negative: 'owed',
-  rows: 'rows',
-  items: 'projections',
-  lines: 'lines',
-  link: 'linked to Past',
-  kind: 'type',
-  category: 'category',
-  note: 'note',
 }
 
 export function kindOf(id: string): ItemKind {
@@ -84,160 +35,112 @@ export function kindOf(id: string): ItemKind {
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
+const q = (s: unknown) => JSON.stringify(String(s ?? ''))
+/** Plain numbers, two decimals for money: -804.15, 2913.16. */
+const num = (v: unknown) => (typeof v === 'number' ? (Math.round(v * 100) / 100).toFixed(2) : JSON.stringify(v ?? null))
 
-function labelOf(id: string, kind: ItemKind, value: unknown): string {
+function every(v: unknown): string {
+  return isObj(v) && typeof v.n === 'number' ? `every ${v.n} ${v.unit}${v.n === 1 ? '' : 's'}` : ''
+}
+
+/** How an item reads in the document: a header, one line per entry, a closing brace. */
+export function itemLines(id: string, value: unknown): string[] {
+  const kind = kindOf(id)
   const v = isObj(value) ? value : {}
-  if (kind === 'record' && typeof v.at === 'string') return `Record · ${fmtDateTime(v.at)}`
-  if (kind === 'forecast') return `Forecast · ${typeof v.name === 'string' && v.name ? v.name : id.slice('projections/'.length)}`
-  if (kind === 'template') return 'Record template'
-  return id
-}
-
-/** A value as it reads in the app: money for amounts, short text for the rest. */
-function show(v: unknown, key?: string): string {
-  if (typeof v === 'number' && (key === 'amount' || key === 'left')) return fmtMoney(v)
-  if (v == null) return '—'
-  if (typeof v === 'string') return v
-  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
-  if (isObj(v) && typeof v.name === 'string') {
-    const amount = typeof v.amount === 'number' ? ` ${fmtMoney(v.amount)}` : ''
-    return `${v.name}${amount}`
-  }
-  if (isObj(v) && 'n' in v && 'unit' in v) return `${v.n} ${v.unit}${v.n === 1 ? '' : 's'}`
-  if (isObj(v) && v.mode === 'all') return 'all lines'
-  if (isObj(v) && Array.isArray(v.names)) return (v.names as unknown[]).join(', ')
-  return JSON.stringify(v)
-}
-
-/** "Amex" for a line, "Paycheck" for a projection: the name a person knows an entry by. */
-const entryName = (v: unknown, fallback: string): string =>
-  isObj(v) ? String(v.name ?? v.category ?? v.id ?? fallback) : fallback
-
-const strip = (kind: ItemKind, value: unknown): unknown => {
-  if (!isObj(value)) return value
-  const out: Obj = { ...value }
-  for (const k of IGNORE[kind]) delete out[k]
-  return out
-}
-
-/** Walk a jsondiffpatch delta into readable details. */
-function walk(delta: unknown, left: unknown, right: unknown, path: string[], out: Detail[]) {
-  if (Array.isArray(delta)) {
-    const key = path[path.length - 1]
-    const where = path.map((p) => FIELD[p] ?? p).join(' · ') || 'value'
-    if (delta.length === 1) out.push({ op: 'add', path: where, to: show(delta[0], key) })
-    else if (delta.length === 2) out.push({ op: 'edit', path: where, from: show(delta[0], key), to: show(delta[1], key) })
-    else if (delta.length === 3 && delta[2] === 0) out.push({ op: 'remove', path: where, from: show(delta[0], key) })
-    return
-  }
-  if (!isObj(delta)) return
-  if (delta._t === 'a') {
-    // An array: "n" keys are new indexes, "_n" keys old indexes.
-    const l = Array.isArray(left) ? left : []
-    const r = Array.isArray(right) ? right : []
-    const listName = FIELD[path[path.length - 1]] ?? path[path.length - 1] ?? ''
-    for (const [k, d] of Object.entries(delta)) {
-      if (k === '_t') continue
-      if (k.startsWith('_')) {
-        if (Array.isArray(d) && d[2] === 3) continue // a move: order only, not shown
-        if (Array.isArray(d) && d[2] === 0) out.push({ op: 'remove', path: listName, from: show(d[0] ?? l[Number(k.slice(1))]) })
-        continue
-      }
-      const now = r[Number(k)]
-      if (Array.isArray(d) && d.length === 1) out.push({ op: 'add', path: listName, to: show(d[0]) })
-      else {
-        const before = l.find((x) => isObj(x) && isObj(now) && (x.id ?? x.name) === (now.id ?? now.name))
-        walk(d, before, now, [...path.slice(0, -1), entryName(now, k)], out)
-      }
+  if (kind === 'record') {
+    const at = typeof v.at === 'string' ? v.at.slice(0, 16).replace('T', ' ') : id
+    const out = [`"record ${at}": {`]
+    for (const l of Array.isArray(v.lines) ? v.lines : []) {
+      if (!isObj(l)) continue
+      const formula = typeof l.formula === 'string' ? `, "formula": ${q(l.formula)}` : ''
+      out.push(`  ${q(l.name)}: ${num(l.amount)}${formula},`)
     }
-    return
+    out.push(`  "net equity": ${num(v.left)}`, '}')
+    return out
   }
-  for (const [k, d] of Object.entries(delta)) {
-    walk(d, isObj(left) ? left[k] : undefined, isObj(right) ? right[k] : undefined, [...path, k], out)
+  if (kind === 'forecast') {
+    const start = isObj(v.start) ? (v.start.mode === 'all' ? 'all lines' : Array.isArray(v.start.names) ? v.start.names.join(', ') : '') : ''
+    const out = [`"forecast ${v.name ?? id.slice('projections/'.length)}": {`, `  "starts from": ${q(start)},`, `  "days ahead": ${num(v.horizonDays).replace('.00', '')},`]
+    for (const p of Array.isArray(v.items) ? v.items : []) {
+      if (!isObj(p)) continue
+      const when = p.kind === 'recurring' ? `${every(p.every)} from ${p.start}` : `on ${p.date ?? p.start ?? ''}`
+      const link = p.link ? ', linked to Past' : ''
+      out.push(`  ${q(p.name)}: "${num(p.amount)} ${when}${link}",`)
+    }
+    out.push('}')
+    return out
   }
+  if (kind === 'template') {
+    const out = ['"record template": {']
+    for (const r of Array.isArray(v.rows) ? v.rows : []) if (isObj(r)) out.push(`  ${q(r.name)}: ${r.negative ? '"owed"' : '"owned"'},`)
+    out.push('}')
+    return out
+  }
+  return [`${q(id)}: ${JSON.stringify(value)}`]
 }
 
-/** The changes inside one item, old → new. */
-export function diffItem(kind: ItemKind, before: unknown, after: unknown): Detail[] {
-  const out: Detail[] = []
-  const a = strip(kind, before)
-  const b = strip(kind, after)
-  const delta = differ.diff(a, b)
-  if (delta) walk(delta, a, b, [], out)
-  // A record's net equity, as the balance sheet shows it.
-  if (kind === 'record' && isObj(before) && isObj(after) && before.left !== after.left) {
-    out.push({ op: 'edit', path: 'Net equity', from: show(before.left, 'left'), to: show(after.left, 'left') })
+/** Old and new texts of one item, compared line by line. */
+export function diffItem(id: string, before: unknown, after: unknown): DiffLine[] {
+  const a = before === undefined ? [] : itemLines(id, before)
+  const b = after === undefined ? [] : itemLines(id, after)
+  const out: DiffLine[] = []
+  for (const part of diffArrays(a, b)) {
+    const op = part.added ? 'add' : part.removed ? 'del' : 'same'
+    for (const text of part.value) out.push({ op, text })
   }
   return out
 }
 
-/** Summary lines for a whole new or deleted item. */
-function wholeItem(kind: ItemKind, value: unknown, op: 'add' | 'remove'): Detail[] {
-  if (!isObj(value)) return []
-  const side = op === 'add' ? 'to' : 'from'
-  if (kind === 'record' && Array.isArray(value.lines)) {
-    return [
-      { op, path: 'lines', [side]: (value.lines as unknown[]).map((l) => show(l)).join(', ') },
-      { op, path: 'Net equity', [side]: show(value.left, 'left') },
-    ]
-  }
-  if (kind === 'forecast' && Array.isArray(value.items)) {
-    return [{ op, path: 'projections', [side]: (value.items as unknown[]).map((p) => entryName(p, '?')).join(', ') || 'none' }]
-  }
-  return []
-}
+const changed = (lines: DiffLine[]) => lines.some((l) => l.op !== 'same')
+
+const SORT: Record<ItemKind, number> = { record: 0, forecast: 1, template: 2, other: 3 }
+const byKind = (a: string, b: string) => SORT[kindOf(a)] - SORT[kindOf(b)] || a.localeCompare(b)
 
 /**
- * The review of a merge: for each item the plan writes or removes, what changes;
- * for each item kept, whether it differs at all (identical ones only count as same).
+ * The document for a merge: every item it adds, changes or deletes, as one
+ * text with additions and deletions marked; then a note for each item kept
+ * because this copy is newer. Identical items are only counted.
  * `local` and `incoming` are parsed items by id (missing = not there).
  */
 export function buildReview(plan: MergePlan, local: Record<string, unknown>, incoming: Record<string, unknown>): Review {
-  const entries: ReviewEntry[] = []
   const counts = { add: 0, edit: 0, delete: 0, kept: 0, same: 0 }
+  const blocks: { id: string; lines: DiffLine[] }[] = []
 
   for (const f of plan.write) {
-    const kind = kindOf(f.id)
-    const mine = local[f.id]
-    const theirs = incoming[f.id]
-    if (mine === undefined) {
-      counts.add++
-      entries.push({ id: f.id, kind, label: labelOf(f.id, kind, theirs), change: 'add', details: wholeItem(kind, theirs, 'add') })
-    } else {
-      const details = diffItem(kind, mine, theirs)
-      if (!details.length) {
-        counts.same++
-        continue
-      }
-      counts.edit++
-      entries.push({ id: f.id, kind, label: labelOf(f.id, kind, theirs), change: 'edit', details })
+    const lines = diffItem(f.id, local[f.id], incoming[f.id])
+    if (local[f.id] === undefined) counts.add++
+    else if (changed(lines)) counts.edit++
+    else {
+      counts.same++
+      continue
     }
+    blocks.push({ id: f.id, lines })
   }
   for (const r of plan.remove) {
-    const kind = kindOf(r.id)
     counts.delete++
-    entries.push({ id: r.id, kind, label: labelOf(r.id, kind, local[r.id]), change: 'delete', details: wholeItem(kind, local[r.id], 'remove') })
+    blocks.push({ id: r.id, lines: diffItem(r.id, local[r.id], undefined) })
   }
-  for (const id of plan.kept) {
-    const kind = kindOf(id)
-    const mine = local[id]
-    const theirs = incoming[id]
-    if (mine !== undefined && theirs !== undefined && !diffItem(kind, theirs, mine).length) {
+  blocks.sort((x, y) => byKind(x.id, y.id))
+
+  const notes: DiffLine[] = []
+  for (const id of [...plan.kept].sort(byKind)) {
+    if (local[id] !== undefined && incoming[id] !== undefined && !changed(diffItem(id, local[id], incoming[id]))) {
       counts.same++
       continue
     }
     counts.kept++
-    entries.push({
-      id,
-      kind,
-      label: labelOf(id, kind, mine ?? theirs),
-      change: 'kept',
-      details: mine !== undefined && theirs !== undefined ? diffItem(kind, theirs, mine) : [],
-      reason: mine === undefined ? 'You deleted it here more recently' : 'Yours changed more recently',
-    })
+    const head = itemLines(id, local[id] ?? incoming[id])[0].replace(/: \{$/, '')
+    notes.push({ op: 'note', text: `// kept yours: ${head} (${local[id] === undefined ? 'you deleted it more recently' : 'yours changed more recently'})` })
   }
-  // Records by date, then forecasts, then the template.
-  const order: Record<ItemKind, number> = { record: 0, forecast: 1, template: 2, other: 3 }
-  entries.sort((a, b) => order[a.kind] - order[b.kind] || a.id.localeCompare(b.id))
-  return { entries, counts }
+
+  const lines: DiffLine[] = []
+  for (const b of blocks) {
+    if (lines.length) lines.push({ op: 'same', text: '' })
+    lines.push(...b.lines)
+  }
+  if (notes.length) {
+    if (lines.length) lines.push({ op: 'same', text: '' })
+    lines.push(...notes)
+  }
+  return { lines, counts }
 }

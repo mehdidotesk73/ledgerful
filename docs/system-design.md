@@ -161,14 +161,15 @@ OPFS root
     ("Merged: 3 added or updated, 1 deleted, 30 already up to date here"); **Replace** makes this copy
     the bundle (files not in it are deleted, with markers).
   - *Review before Merge* (the diff document): as soon as an import is read, `reviewImport` runs the
-    same `planMerge`, parses the affected items on both sides and `lib/review.ts` `buildReview`
-    diffs each with **jsondiffpatch** (list entries matched by `id`, else `name`; moves ignored;
-    bookkeeping fields such as `savedAt` and the recomputed totals left out, with a record's net
-    equity added as its own line). The raw delta is walked into readable details ("Amex · amount:
-    ($804.15) → ($812.10)", "projections: − Rent"). `MergeReview.vue` draws it: additions green,
-    deletions red and struck through, edits amber with old → new; items kept because this copy is
-    newer are listed last, collapsed, with why; identical items only count. Merge stays disabled
-    until the review is ready. The same document is meant for AI changesets (docs/plans). Paste uses `navigator.clipboard.readText()`
+    same `planMerge`, parses the affected items on both sides, and `lib/review.ts` writes each as
+    plain JSON-like text, one entry per line (`itemLines`: a record's lines and net equity, a
+    forecast's settings and one line per projection, the template's rows; bookkeeping such as
+    `savedAt` left out). Old and new texts are compared line by line with **jsdiff** (`diff`,
+    `diffArrays`): a changed value is its old line deleted and its new line added. `MergeReview.vue`
+    shows the whole document in a monospace panel about 12 lines tall that scrolls: "+" lines green,
+    "−" lines red, unchanged lines as context, and a `// kept yours: …` note for each item kept
+    because this copy is newer. Identical items only count. Merge stays disabled until the review is
+    ready. The same document is meant for AI changesets (docs/plans). Paste uses `navigator.clipboard.readText()`
     (iOS shows its Paste bubble) and falls back to a textarea when refused.
 - `localStorage` holds only UI prefs: selected tab, last export time, install-banner dismissal.
 

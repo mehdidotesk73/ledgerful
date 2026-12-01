@@ -418,9 +418,13 @@ on focus, and reject more than two decimals instead of rounding them away.
   there later are applied here, and an older backup no longer brings back deleted records. It
   reports what changed ("Merged: 3 added or updated, 1 deleted, 30 already up to date here").
   Imports keep each item's own change time instead of stamping "now".
-- **Added:** a review before Merge, the diff document: each item Merge would add, change, delete or
-  keep, compared with **jsondiffpatch** (`lib/review.ts`, `MergeReview.vue`) and shown in colour with
-  old → new values, down to a line's amount or a forecast's projections. Merge waits for it.
+- **Added:** a review before Merge, the diff document: every item Merge would add, change or delete,
+  written as JSON-like text (one record line, projection or template row per line) and compared line
+  by line with **jsdiff** (`lib/review.ts`); `MergeReview.vue` shows it in a short scrolling panel,
+  added lines green, deleted red, kept items as notes. Merge waits for it.
+- **Didn't work:** a structured diff (jsondiffpatch) rendered as cards of "path: old → new" read as
+  noise on a phone (comma-joined lines, nested labels). A plain line diff of a one-entry-per-line
+  text is clearer, and a changed value as delete + add is enough.
 - **Changed:** exports carry change times and delete markers: the zip's `index.json`, and clipboard
   JSON **format 3** (`updated`, `deleted`). Formats 1–2 still import; their items count as changed now.
 

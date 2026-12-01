@@ -14,7 +14,7 @@ Your records live only on this device, inside this app. Open the menu (**☰**, 
 
 Either way, you then choose **Merge** or **Replace everything**. Nothing changes until you choose.
 
-- **Before you choose**, Ledgerful shows what Merge would change: new records in green, deleted ones in red and struck through, edits in amber with the old and new values (for example "Amex · amount: ($804.15) → ($812.10)", or a projection added to or removed from a forecast). Items where your copy is newer are listed at the end. Nothing is written until you tap **Merge**.
+- **Before you choose**, Ledgerful shows what Merge would change in a short scrolling panel: each record, forecast or template it touches, one line per entry. Lines it would add are green with **+**, lines it would remove are red with **−**; a changed amount shows as its old line removed and the new one added. Items where your copy is newer are noted at the end. Nothing is written until you tap **Merge**.
 - **Merge** goes item by item (each record, each forecast, the template) and keeps whichever version was changed last. Newer ones come in, anything newer here stays, and something deleted on the other copy after its last change here is deleted here too. Backups remember what you deleted, so merging an older backup won't bring deleted records back. Afterwards it tells you what changed, like "3 added or updated, 1 deleted, 30 already up to date here".
 - **Replace everything** makes this copy exactly the backup: anything not in it is deleted.
 
