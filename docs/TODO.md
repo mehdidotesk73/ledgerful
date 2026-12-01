@@ -130,8 +130,11 @@ Forecasts (direction agreed 2026-11-27): analysis lives in Past; Future holds on
 
 ## Ideas / Backlog (Low Priority)
 
+- **Planned: itemizations, AI tool catalog, changesets with diffs, assistant** — see
+  `docs/plans/ai-tools-and-itemization.md` (phases 1–5, decisions recorded there).
+
 - Per-row share % for split cards (dropped in v0.2.0; for now enter your part as the amount)
 - Edit the template outside the New record sheet (e.g. reorder rows)
 - Cross-device sync (optional linked-folder backup: remoteStorage.js / Drive `drive.file` / Dropbox PKCE)
-- Category-level expense logging; CSV export of records; editing a past record in place
+- CSV export of records; editing a past record in place (category-level logging is now the itemization plan)
 - Single-file export/import

@@ -205,6 +205,7 @@ docs/
   experience.md            what didn't work + per-merge version history
   system-design.md         developer/system docs (§2 has wrapper template)
   concepts/*.md            per-page user docs (rendered into the Help modal)
+  plans/*.md               agreed plans not yet built (ai-tools-and-itemization.md)
 public/
   favicon.svg, logo-192.png, logo-512.png   app icons
 .github/workflows/ci.yml       build check on every PR (required by the branch ruleset)
