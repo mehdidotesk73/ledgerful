@@ -198,11 +198,10 @@ function onAdded(forecast: string) {
         <!-- average mix over a window -->
         <template v-else-if="view === 'mix'">
           <WindowPicker v-model="mixWindow" />
-          <DonutChart v-if="mixSlices.length" :slices="mixSlices" centre-label="Total" :centre-value="fmtMoney(mixTotal, { whole: true })" @toggle="toggleMix" />
+          <DonutChart v-if="mixSlices.length" title="Lines" :slices="mixSlices" centre-label="Total" :centre-value="fmtMoney(mixTotal, { whole: true })" @toggle="toggleMix" />
           <p v-else class="muted small">No lines with a value in these records.</p>
           <template v-if="catSlices.length">
-            <h3 class="sec-title">Categories</h3>
-            <DonutChart :slices="catSlices" centre-label="Itemized" :centre-value="fmtMoney(catTotal, { whole: true })" @toggle="toggleCat" />
+            <DonutChart title="Categories" :slices="catSlices" centre-label="Itemized" :centre-value="fmtMoney(catTotal, { whole: true })" @toggle="toggleCat" />
           </template>
           <div class="foot">
             <button class="btn small-btn" :disabled="!mixSlices.some((s) => !s.off)" @click="projectAverage"><Link2 class="ic" aria-hidden="true" />Project this</button>

@@ -90,12 +90,10 @@ const catsTotal = computed(() => catSlices.value.filter((s) => !s.off).reduce((t
     </div>
 
     <template v-if="lineSlices.length">
-      <h3 class="group">Lines</h3>
-      <DonutChart :slices="lineSlices" centre-label="Total" :centre-value="fmtMoney(linesTotal, { whole: true })" @toggle="(n) => (linesOff = flip(linesOff, n))" />
+      <DonutChart class="sheet-donut" title="Lines" :slices="lineSlices" centre-label="Total" :centre-value="fmtMoney(linesTotal, { whole: true })" @toggle="(n) => (linesOff = flip(linesOff, n))" />
     </template>
     <template v-if="catSlices.length">
-      <h3 class="group">Categories</h3>
-      <DonutChart :slices="catSlices" centre-label="Itemized" :centre-value="fmtMoney(catsTotal, { whole: true })" @toggle="(n) => (catsOff = flip(catsOff, n))" />
+      <DonutChart class="sheet-donut" title="Categories" :slices="catSlices" centre-label="Itemized" :centre-value="fmtMoney(catsTotal, { whole: true })" @toggle="(n) => (catsOff = flip(catsOff, n))" />
       <p v-if="cats.notItemized" class="muted small not-itemized">Not itemized on those lines: {{ fmtMoney(cats.notItemized) }}</p>
     </template>
   </section>
@@ -214,6 +212,10 @@ const catsTotal = computed(() => catSlices.value.filter((s) => !s.off).reduce((t
 .row.total {
   font-weight: 700;
   border-bottom: none;
+}
+
+.sheet-donut {
+  margin-top: 1rem;
 }
 
 .not-itemized {

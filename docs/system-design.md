@@ -305,8 +305,9 @@ not $0**: its value runs in a straight line between the records around it; only 
   known value don't count → Averages' second donut. Rates: lines only.
 - `recordCategories(record)`: one record's categories merged across lines (`categoryTotals`) and the
   not-itemized gap of its itemized lines → the balance sheet's categories donut.
-- `DonutChart` legend: a panel beside the donut (`--size`, scrolls), two lines per row (name;
-  amount · share), tucked away with the panel button (localStorage `pocket-master:donut-legend`).
+- `DonutChart`: two columns, each a header row then its body: `title` ("Lines", "Categories") over
+  the donut, the collapse button over the legend (as tall as the donut, scrolls; two lines per row:
+  name, then amount · share). Collapsed, only the button stays (localStorage `pocket-master:donut-legend`).
 - Colours: `features/tracker/chartColors.ts` (`useChartColors`): lines take `colorFor(i)`, categories
   the colours after them, the same in every chart.
 
