@@ -51,7 +51,8 @@ export async function readNotes(store: NoteStore, box: unknown, exclude: unknown
     if (n && n.from !== exclude) notes.push(n)
   }
   notes.sort((a, b) => a.at - b.at)
-  return { status: 200, body: { notes } }
+  // `now` is the mailbox's clock, so a device can tell a note's age without trusting its own clock.
+  return { status: 200, body: { notes, now } }
 }
 
 /** Drop expired notes; return the keys still there. */

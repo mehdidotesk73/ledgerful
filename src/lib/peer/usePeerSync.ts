@@ -28,6 +28,12 @@ const POLL_MS = 2000
 const PAIR_WINDOW_MS = 3 * 60_000
 const LOOK_WINDOW_MS = 3 * 60_000
 const ATTEMPT_MS = 20_000
+/** An offer older than this is from a connection that's gone (e.g. before a drop): ignore it. */
+const OFFER_FRESH_MS = 15_000
+/** After answering, how long to wait for the connection to open (it takes ~1–3 s on Wi-Fi). */
+const ANSWER_WAIT_MS = 10_000
+/** "disconnected" this long (Wi-Fi off, out of range) counts as dropped. */
+const DISCONNECTED_MS = 6_000
 const PUSH_DELAY_MS = 800
 
 export interface Peer {
@@ -108,19 +114,26 @@ async function post(box: string, data: string) {
   if (!r.ok) throw new Error(`mailbox ${r.status}`)
 }
 
-async function read(box: string): Promise<Note[]> {
+async function read(box: string): Promise<{ notes: Note[]; now: number }> {
   const r = await fetch(`${MAILBOX_URL}?box=${box}&not=${saved.deviceId}`, { cache: 'no-store' })
   if (!r.ok) throw new Error(`mailbox ${r.status}`)
-  return ((await r.json()) as { notes: Note[] }).notes
+  const body = (await r.json()) as { notes: Note[]; now?: number }
+  return { notes: body.notes, now: body.now ?? Date.now() }
+}
+
+/** The notes sealed with this key, each with its age by the mailbox's clock. */
+async function notesWithAge<T>(box: string, key: CryptoKey): Promise<{ v: T; age: number }[]> {
+  const { notes, now } = await read(box)
+  const out: { v: T; age: number }[] = []
+  for (const n of notes) {
+    const v = await open<T>(key, n.data)
+    if (v) out.push({ v, age: now - n.at })
+  }
+  return out
 }
 
 async function notesFrom<T>(box: string, key: CryptoKey): Promise<T[]> {
-  const out: T[] = []
-  for (const n of await read(box)) {
-    const v = await open<T>(key, n.data)
-    if (v) out.push(v)
-  }
-  return out
+  return (await notesWithAge<T>(box, key)).map((n) => n.v)
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -229,7 +242,16 @@ function candidates(sdp: string | undefined): string {
 function newPeerConnection(): RTCPeerConnection {
   // No ICE servers: local network addresses only (same Wi-Fi), nothing relayed.
   const c = new RTCPeerConnection({ iceServers: [] })
-  c.addEventListener('iceconnectionstatechange', () => trace(`connection ${c.iceConnectionState}`))
+  let lost: ReturnType<typeof setTimeout> | undefined
+  c.addEventListener('iceconnectionstatechange', () => {
+    const s = c.iceConnectionState
+    trace(`connection ${s}`)
+    clearTimeout(lost)
+    if (c !== pc) return // only the live connection counts
+    if (s === 'failed' || s === 'closed') dropped()
+    // Wi-Fi off or out of range shows as "disconnected" first; it can recover, so wait a moment.
+    else if (s === 'disconnected') lost = setTimeout(() => c === pc && c.iceConnectionState !== 'connected' && dropped(), DISCONNECTED_MS)
+  })
   return c
 }
 
@@ -329,7 +351,10 @@ async function offerOnce(key: CryptoKey, box: string, me: { stop: boolean }) {
 }
 
 async function answerPending(key: CryptoKey, box: string, answered: Set<string>) {
-  const offers = (await notesFrom<SignalNote>(box, key)).filter((n) => n.t === 'offer' && !answered.has(n.attempt))
+  // Only fresh offers: one left over from before a drop has no connection behind it any more.
+  const offers = (await notesWithAge<SignalNote>(box, key))
+    .filter((n) => n.v.t === 'offer' && !answered.has(n.v.attempt) && n.age < OFFER_FRESH_MS)
+    .map((n) => n.v)
   const offer = offers[offers.length - 1]
   if (!offer) return
   answered.add(offer.attempt)
@@ -341,8 +366,8 @@ async function answerPending(key: CryptoKey, box: string, answered: Set<string>)
   await iceGathered(c)
   await post(box, await seal(key, { t: 'answer', attempt: offer.attempt, sdp: c.localDescription!.sdp }))
   trace(`answer sent (${candidates(c.localDescription?.sdp)})`)
-  const dc = await Promise.race([gotChannel, sleep(ATTEMPT_MS).then(() => null)])
-  if (dc && (await opened(dc))) {
+  const dc = await Promise.race([gotChannel, sleep(ANSWER_WAIT_MS).then(() => null)])
+  if (dc && (await opened(dc, ANSWER_WAIT_MS))) {
     pc = c
     attach(dc)
   } else {
@@ -351,10 +376,10 @@ async function answerPending(key: CryptoKey, box: string, answered: Set<string>)
   }
 }
 
-function opened(dc: RTCDataChannel): Promise<boolean> {
+function opened(dc: RTCDataChannel, ms = ATTEMPT_MS): Promise<boolean> {
   if (dc.readyState === 'open') return Promise.resolve(true)
   return new Promise((resolve) => {
-    const t = setTimeout(() => resolve(false), ATTEMPT_MS)
+    const t = setTimeout(() => resolve(false), ms)
     dc.addEventListener('open', () => (clearTimeout(t), resolve(true)))
     dc.addEventListener('close', () => (clearTimeout(t), resolve(false)))
   })
@@ -384,13 +409,7 @@ function attach(dc: RTCDataChannel) {
   syncState.note = `Connected to ${saved.peer?.name ?? 'your other device'}.`
   dc.addEventListener('message', (e) => void onMessage(e.data))
   dc.addEventListener('close', () => {
-    channel = null
-    pc?.close()
-    pc = null
-    if (saved.peer) {
-      syncState.status = 'idle'
-      syncState.note = `${saved.peer.name} disconnected.`
-    }
+    if (channel === dc) dropped()
   })
   send({ t: 'state', state: getStore().syncState() })
 }
@@ -441,6 +460,25 @@ async function onMessage(raw: unknown) {
   }
 }
 
+/** The live connection went away: tidy up and, while on screen, look again in 2 s. */
+function dropped() {
+  trace('disconnected')
+  const c = pc
+  channel = null
+  pc = null
+  try {
+    c?.close()
+  } catch {
+    /* already closed */
+  }
+  if (!saved.peer) return
+  syncState.status = 'idle'
+  syncState.note = `${saved.peer.name} disconnected. Looking again…`
+  setTimeout(() => {
+    if (document.visibilityState === 'visible') startLooking()
+  }, 2000)
+}
+
 /** A local save: push it to the other device shortly (one round trip). */
 function onLocalChange() {
   if (applying || !channel) return
@@ -465,6 +503,11 @@ export function startSync() {
     }
   }
   document.addEventListener('visibilitychange', onVisible)
+  // Back online (Wi-Fi on again): look right away.
+  window.addEventListener('online', () => {
+    trace('back online')
+    if (document.visibilityState === 'visible') startLooking()
+  })
   if (saved.peer) startLooking()
 }
 
