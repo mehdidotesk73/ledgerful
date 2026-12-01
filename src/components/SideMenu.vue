@@ -6,15 +6,16 @@
 // open: Records (Import / Export), Settings (the money unit), App (Install,
 // whenever this is a browser tab); About sits at the bottom.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronDown, Download, MonitorDown, Moon, RefreshCw, ShieldCheck, Sun, Upload } from '@lucide/vue'
+import { ArrowLeftRight, ChevronDown, Download, MonitorDown, Moon, RefreshCw, ShieldCheck, Sun, Upload } from '@lucide/vue'
 import { inApp, runInstall, showSteps } from '../lib/install'
+import { syncInfo, syncState } from '../lib/peer/usePeerSync'
 import { useTheme } from '../lib/useTheme'
 import { UNIT_PRESETS, presetOf, setUnit, unit } from '../lib/useUnit'
 import { fmtMoney } from '../lib/money'
 import { THEMES } from '../lib/themes'
 
 const props = defineProps<{ open: boolean; updateAvailable?: boolean }>()
-const emit = defineEmits<{ (e: 'close'): void; (e: 'export'): void; (e: 'import'): void; (e: 'about'): void; (e: 'update'): void }>()
+const emit = defineEmits<{ (e: 'close'): void; (e: 'export'): void; (e: 'import'): void; (e: 'about'): void; (e: 'update'): void; (e: 'sync'): void }>()
 
 const panel = ref<HTMLElement>()
 
@@ -54,6 +55,15 @@ function applyCustom() {
   if (customText.value.trim()) setUnit({ symbol: customText.value, after: customAfter.value })
 }
 const example = computed(() => fmtMoney(1234.56))
+
+// ---- Sync: one line on where things stand.
+const syncLine = computed(() => {
+  if (syncState.status === 'unpaired') return 'Keep this device and another in sync on the same Wi-Fi.'
+  const peer = syncInfo().peer?.name ?? 'your other device'
+  if (syncState.status === 'connected') return `Connected to ${peer}.`
+  if (syncState.status === 'looking') return `Looking for ${peer}…`
+  return `Paired with ${peer}.`
+})
 
 // ---- App → Install app: the browser's dialog where there is one; otherwise
 // the install banner opens with this browser's steps.
@@ -185,6 +195,16 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <p class="setting-note">Shows as <b class="money">{{ example }}</b>. Only the label changes: amounts aren’t converted.</p>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-head">Sync</h2>
+        <div class="section-body sync-body">
+          <p class="sync-note">{{ syncLine }}</p>
+          <button class="tag-btn" @click="emit('sync')">
+            <ArrowLeftRight class="ic" aria-hidden="true" />{{ syncState.status === 'unpaired' ? 'Pair a device' : 'Sync' }}
+          </button>
         </div>
       </section>
 
@@ -388,6 +408,18 @@ onBeforeUnmount(() => {
 }
 
 
+
+.sync-body {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+
+.sync-note {
+  margin: 0;
+  color: var(--mute);
+  font-size: 0.8rem;
+}
 
 .setting {
   display: grid;

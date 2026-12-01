@@ -208,6 +208,13 @@ month. With plain amounts, the forecast total on any day is on the Future chart.
 
 ## Patterns Worth Reusing
 
+- **Things the app creates by itself get the oldest change time.** With newest-wins merging, a default
+  written "now" on a fresh device beats real data written earlier elsewhere. Stamp defaults with the
+  epoch so any real edit wins.
+- **Test WebRTC sync with two Playwright browser contexts** (separate storage), the signaling endpoint
+  routed to an in-test store (`context.route`), and Chromium's
+  `--disable-features=WebRtcHideLocalIpsWithMdns` so host candidates connect without STUN.
+
 - **Tab vs app: `display-mode: browser` means tab, and it wins** (plus iOS `navigator.standalone`
   first). Otherwise standalone, minimal-ui or window-controls-overlay means app. **Never
   `fullscreen`:** a full-screen browser window reports it for an ordinary tab (Edge on a Mac
@@ -409,6 +416,17 @@ text, so typing appends ("300.00650") and rounding hides it as 300.01. Select th
 on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
+
+### v0.21.0 — 2026-12-01
+- **Added:** device sync over the same Wi-Fi, no cloud copy (`src/lib/peer/`, `SyncModal.vue`,
+  ☰ → Sync). Pair once with a 6-character code; afterwards both devices find each other whenever the
+  app is open on both on the same network, catch up item by item (newest change wins, deletes carry
+  over) and push every save live. Records go device to device over WebRTC with local addresses only
+  (no STUN/TURN); the site's new mailbox function (`netlify/functions/mailbox.mts`, Netlify Blobs)
+  only passes sealed, expiring hellos. Footer shows "· ⇄" while connected.
+- **Fixed:** defaults created on first open (starting forecast, default template) now carry the
+  oldest change time, so a fresh device's defaults can't win a merge or sync against real data.
+- **Changed:** the welcome screen's privacy line mentions the sync hello.
 
 ### v0.20.0 — 2026-11-30
 - **Added:** the merge foundation for device sync. Each stored file (record, forecast, template) is

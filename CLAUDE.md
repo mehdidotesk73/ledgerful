@@ -34,7 +34,9 @@ Whenever the user likes, they save a **record**: a dated, timed list of signed l
 saving, credit cards at their share, bills due). Positive = owned, negative = owed; the sum is **net
 equity**. Several records a day are fine (e.g. before and after paying a card). The latest record
 is the live position, earlier ones are history, and **forecasts** project forward from plain amounts
-the user types. Single user, device-local (OPFS files), no accounts, no network calls for data.
+the user types. Single user, device-local (OPFS files), no accounts, no network calls for data. Optional
+**device sync** pairs two devices with a typed code and syncs them directly over the same Wi-Fi
+(`src/lib/peer/`, ☰ → Sync); the site only relays sealed, expiring hellos (`netlify/functions/mailbox.mts`).
 
 Three tabs, **Past · Present · Future** (default Present):
 
@@ -163,6 +165,7 @@ src/
     finance.ts             records (sheet, upsert), schedules (every N unit), windows, project()
     analysis.ts            Past charts: lineSeries, windowMix, dailyCandles
     review.ts              buildReview: what a merge changes, as a JSON-like line diff via jsdiff (MergeReview.vue draws it)
+    peer/                  device sync: crypto (codes, sealing), mailboxCore, protocol (whatTheyNeed), usePeerSync (pairing, WebRTC, live push)
     sync.ts                planMerge: item-by-item merge (newest change wins, delete markers); import now, device sync next
     install.ts             tab or app (inApp), browser + whether its app keeps separate data, install adapter (runInstall)
     formula.ts             record amount formulas ("=(1000+500)/2"): safe arithmetic parser, no eval
@@ -181,7 +184,7 @@ src/
     TodayView, RecordModal, BalanceSheet                               Present (FigureRow: Past's figures)
     HistoryView, LineChart, DonutChart, CandleChart, WindowPicker      Past (hand-rolled SVG)
     FutureView, ForecastChart, ForecastPanel, ProjectionPanel, DockPanel   Future
-    BackupModal, MoneyInput, SignedMoneyInput, WheelPicker
+    BackupModal, MergeReview, SyncModal, MoneyInput, SignedMoneyInput, WheelPicker
     *.test.ts              normalize/migration, projection text, export/import
   components/
     HelpModal.vue          renders docs/concepts/*.md into the Help modal (one tab per file)
@@ -208,6 +211,7 @@ docs/
   plans/*.md               agreed plans not yet built (ai-tools-and-itemization.md)
 public/
   favicon.svg, logo-192.png, logo-512.png   app icons
+netlify/functions/mailbox.mts  the sync handshake mailbox (Netlify Function + Blobs) at /api/mailbox
 .github/workflows/ci.yml       build check on every PR (required by the branch ruleset)
 netlify.toml                   preview-deploy config (Netlify)
 package-lock.json              committed — CI runs `npm ci` and needs it

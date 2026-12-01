@@ -171,7 +171,43 @@ OPFS root
     because this copy is newer. Identical items only count. Merge stays disabled until the review is
     ready. The same document is meant for AI changesets (docs/plans). Paste uses `navigator.clipboard.readText()`
     (iOS shows its Paste bubble) and falls back to a textarea when refused.
-- `localStorage` holds only UI prefs: selected tab, last export time, install-banner dismissal.
+- `localStorage` holds only UI prefs: selected tab, last export time, install-banner dismissal, and the
+  device-sync pairing (`pocket-master:sync`: this device's id and name, the paired device, the secret).
+
+## §3c — Device sync (same Wi-Fi, no cloud copy) (`src/lib/peer/`)
+
+- **Pairing, once** (`usePeerSync.ts` `hostPairing` / `joinPairing`, `SyncModal.vue`): one device
+  shows a 6-character code (`crypto.ts` `randomCode`: 31 unambiguous characters, shown `K7M-4QP`),
+  the other types it. Both derive an AES-GCM key from it (`keyFromCode`, PBKDF2 200k) and meet in the
+  mailbox `pairBox(code)` (a SHA-256 hash). The joiner posts a sealed `join` {id, name}; the shower
+  answers with a sealed `welcome` carrying a fresh 32-byte secret. Each keeps {id, name, secret} of
+  the other in localStorage (never in backups). The code only lives for the 3-minute handshake.
+- **Mailbox** (`mailboxCore.ts`, served by `netlify/functions/mailbox.mts` at `/api/mailbox`, storing
+  in Netlify Blobs store `ledgerful-mailbox`): POST `{box, from, data}` / GET `?box&not`. Box names
+  are hashes, notes are sealed (`seal`/`open`: AES-GCM), notes expire after 2 minutes, at most 24 per
+  box, 16 KB each. It never holds records or keys. The site's only server-side code.
+- **Finding each other, each session** (`startLooking`): while the app is visible and paired, both
+  poll the session mailbox (`sessionBox(secret)`) every 2 s for up to 3 minutes. The device with the
+  lower id offers (`RTCPeerConnection({ iceServers: [] })`, complete ICE gathering, then a sealed
+  offer); the other answers the newest offer. **No STUN/TURN**: host candidates only, so it connects on
+  the same network or not at all, and nothing is relayed. Hidden → the connection closes; visible
+  again → it looks again. "Sync now" restarts the search.
+- **Syncing over the data channel** (`protocol.ts`): on open each side sends `state` (`syncState()`);
+  the receiver sends what the sender is missing (`whatTheyNeed` = `planMerge` from the other side:
+  newer files, newer deletes), then `done`; the receiver applies the batch with
+  `importFiles(…, 'merge', deleted)` and reloads the screens (`reloadTracker`). Live: `Store.onChange`
+  → 800 ms later a `state` with `reply: true` → one round trip pushes the change. Writes made while
+  applying a batch aren't echoed back.
+- **Defaults never win**: the starting forecast and default template are written with
+  `DEFAULT_TIME` (1970), so a fresh device's defaults can't replace real data on the other device
+  (and a fresh device's export can't either). Found by the two-browser test.
+- **Status**: `syncState` {status: unpaired / idle / looking / connected, note, lastResult}; the
+  footer shows "· ⇄" while connected, and the details in its pop-up; ☰ → Sync shows a line and opens
+  `SyncModal`.
+- **Tests**: `src/lib/peer/peer.test.ts` (codes, sealing, mailbox expiry / limits / validation,
+  `whatTheyNeed`). End to end: two Playwright browser contexts with separate storage, the mailbox
+  routed to an in-test store, Chromium flag `--disable-features=WebRtcHideLocalIpsWithMdns`: pair,
+  connect, catch up, live push. Real devices on real Wi-Fi are the user's check.
 
 ## §3b — Screens
 

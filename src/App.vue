@@ -8,7 +8,7 @@ import { setupPWAUpdates } from './pwa'
 import { useVersionCheck } from './lib/useVersionCheck'
 import { refreshHealth } from './lib/storage/store'
 import { useStore } from './lib/storage/useStore'
-import { loadTracker, useTracker } from './features/tracker/useTracker'
+import { loadTracker, reloadTracker, useTracker } from './features/tracker/useTracker'
 import { CircleHelp, History, Menu, TrendingUp, Wallet } from '@lucide/vue'
 import SideMenu from './components/SideMenu.vue'
 import WelcomeScreen from './components/WelcomeScreen.vue'
@@ -17,6 +17,8 @@ import TodayView from './features/tracker/TodayView.vue'
 import FutureView from './features/tracker/FutureView.vue'
 import HistoryView from './features/tracker/HistoryView.vue'
 import BackupModal from './features/tracker/BackupModal.vue'
+import SyncModal from './features/tracker/SyncModal.vue'
+import { onSyncApplied, startSync, syncInfo, syncState } from './lib/peer/usePeerSync'
 
 const buildId = __BUILD_ID__
 const buildTime = __BUILD_TIME__
@@ -36,7 +38,11 @@ const updateAvailable = computed(() => versionStatus.value === 'update-ready' ||
 const { state: store, needsInstallWarning, dataLabel } = useStore()
 const { loaded, records, loadError } = useTracker()
 onMounted(() => {
-  loadTracker()
+  // Device sync starts once the data is loaded; changes it receives reload the screens.
+  onSyncApplied(reloadTracker)
+  loadTracker().then(() => {
+    if (!loadError.value) startSync()
+  })
   // One line, once: what the browser says about tab vs app (ask for Copy log if App / Tab looks wrong).
   try {
     logDebug(windowReport())
@@ -63,6 +69,8 @@ function initialTab(): Tab {
 // Side menu (☰) and the Export / Import sheet it opens.
 const showMenu = ref(false)
 const transfer = ref<'export' | 'import' | null>(null)
+const showSync = ref(false)
+
 function openTransfer(section: 'export' | 'import') {
   showMenu.value = false
   transfer.value = section
@@ -95,7 +103,7 @@ function openWelcome() {
 // (a write in progress, or one that failed). Details are in the tap pop-up.
 const saveNote = computed(() => (store.saveState === 'saving' ? 'Saving…' : store.saveState === 'error' ? 'Save failed' : ''))
 const whereLabel = computed(() => (store.health.installed ? 'App' : 'Tab'))
-const statusLabel = computed(() => `${saveNote.value ? `${saveNote.value}. ` : ''}Running as ${store.health.installed ? 'the installed app' : `a ${browser.name} tab`}. Tap for details`)
+const statusLabel = computed(() => `${saveNote.value ? `${saveNote.value}. ` : ''}Running as ${store.health.installed ? 'the installed app' : `a ${browser.name} tab`}${syncState.status === 'connected' ? ', syncing' : ''}. Tap for details`)
 
 const tab = ref<Tab>(initialTab())
 /** Where the selected pill sits (0–2), and which way the page content slides in. */
@@ -247,7 +255,7 @@ function openHelp() {
         </TapTip>
         <TapTip align="right" :label="statusLabel">
           <span v-if="saveNote" class="save-state" :class="store.saveState">{{ saveNote }} ·</span>
-          {{ whereLabel }}
+          {{ whereLabel }}<span v-if="syncState.status === 'connected'" class="sync-mark" aria-hidden="true"> · ⇄</span>
           <template #tip>
             <span>{{ store.health.installed ? 'Running as the installed app.' : `Running in a ${browser.name} tab.` }}</span>
             <span>{{
@@ -258,6 +266,7 @@ function openHelp() {
                   : 'The browser doesn’t say whether it will keep your files.'
             }}</span>
             <span>Your data: {{ dataLabel }}</span>
+            <span v-if="syncState.status !== 'unpaired'">Sync: {{ syncState.note || `paired with ${syncInfo().peer?.name}` }}</span>
             <span v-if="saveNote">{{ store.saveState === 'error' ? 'The last change couldn’t be saved: see View logs.' : 'Saving a change…' }}</span>
           </template>
         </TapTip>
@@ -313,9 +322,10 @@ function openHelp() {
       </div>
     </footer>
 
-    <SideMenu :open="showMenu" @close="showMenu = false" @export="openTransfer('export')" @import="openTransfer('import')" @about="openWelcome" :update-available="updateAvailable" @update="onUpdateFromMenu" />
+    <SideMenu :open="showMenu" @close="showMenu = false" @export="openTransfer('export')" @import="openTransfer('import')" @about="openWelcome" :update-available="updateAvailable" @update="onUpdateFromMenu" @sync="showMenu = false; showSync = true" />
     <WelcomeScreen v-if="welcome" :first="welcome.first" @close="closeWelcome" />
     <BackupModal v-if="transfer" :key="transfer" :section="transfer" @close="transfer = null" />
+    <SyncModal v-if="showSync" @close="showSync = false" />
     <HelpModal :open="showHelp" :initial-doc="helpDoc" @close="showHelp = false" />
   </main>
 </template>
@@ -720,6 +730,10 @@ function openHelp() {
   margin-bottom: 0.25rem;
   color: var(--text-muted);
   font-size: 0.72rem;
+}
+
+.sync-mark {
+  color: var(--pos);
 }
 
 .status-row .dot {

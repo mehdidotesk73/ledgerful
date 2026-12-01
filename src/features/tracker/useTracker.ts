@@ -367,6 +367,13 @@ export function normalizeRecord(raw: unknown): BalanceRecord | null {
 
 // ---------------------------------------------------------------- load
 
+/**
+ * The change time given to anything the app creates by itself (the starting
+ * forecast, the default template): the oldest possible, so a merge or a sync
+ * never lets a fresh device's defaults replace real data from another.
+ */
+export const DEFAULT_TIME = '1970-01-01T00:00:00.000Z'
+
 async function loadFrom(store: Store) {
   const readSafe = (id: string) =>
     store.readJSON<unknown>(id).catch((e) => {
@@ -432,7 +439,7 @@ async function loadFrom(store: Store) {
   }
   if (!list.length) {
     const p = defaultProjection()
-    await store.writeJSON(projectionId(p.id), p)
+    await store.writeJSON(projectionId(p.id), p, { updatedAt: DEFAULT_TIME })
     list.push(p)
   }
   projections.value = list.sort((a, b) => a.name.localeCompare(b.name))
@@ -443,11 +450,16 @@ async function loadFrom(store: Store) {
   if (isPreviousDefault(template.value)) {
     // Never customised: move it to the current default rows.
     template.value = defaultTemplate()
-    await store.writeJSON(TEMPLATE_ID, template.value)
+    await store.writeJSON(TEMPLATE_ID, template.value, { updatedAt: DEFAULT_TIME })
     logDebug('Updated the record template to the new default rows')
   }
-  if (!store.has(TEMPLATE_ID)) await store.writeJSON(TEMPLATE_ID, template.value)
+  if (!store.has(TEMPLATE_ID)) await store.writeJSON(TEMPLATE_ID, template.value, { updatedAt: DEFAULT_TIME })
 
+}
+
+/** Re-read everything from the store (after device sync wrote changes). */
+export async function reloadTracker(): Promise<void> {
+  await loadFrom(getStore())
 }
 
 let loading: Promise<void> | null = null
