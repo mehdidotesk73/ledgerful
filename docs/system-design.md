@@ -100,6 +100,7 @@ No network data. Everything lives in the Origin Private File System of the produ
 ```
 OPFS root
 ├── index.<seq>.json            manifest: schemaVersion + each file's current {id, ext, rev, size, updatedAt}
+│                               + deleted: { id → deletedAt } (delete markers)
 ├── files/
 │   ├── records/<YYYY-MM-DDTHH-MM-SS>.<rev>.json   one BalanceRecord per moment
 │   ├── projections/<id>.<rev>.json one ProjectionFile per projection
@@ -123,6 +124,16 @@ OPFS root
   indexes and `tmp/` are deleted. A killed save always leaves the last complete version. (The index is
   versioned by filename instead of rename-swapped because OPFS has no portable atomic rename.)
 - **Writes** go through one promise queue in `Store`; `storeState.saveState` is `idle | saving | error`.
+- **Merging, item by item** (foundation for device sync): each file is one item. `updatedAt` is
+  when it last changed: `write(id, text, ext, { updatedAt })` keeps a time from elsewhere (imports,
+  and `loadFrom`'s tidy-up rewrites, so a migration never looks like a fresh edit). `remove(id)`
+  leaves a delete marker in `index.deleted` (`{ deletedAt }` keeps one from elsewhere;
+  `{ marker: false }` for renames, which aren't deletes); a later write of that id clears it. The
+  field is optional, so no schema bump; an older build rewriting the index drops the markers.
+  `Store.syncState()` gives `{ files: id → updatedAt, deleted }`; `lib/sync.ts` `planMerge(local,
+  incoming)` decides per item: the newest change wins, edit or delete; a tie keeps the local copy;
+  an incoming file with no time counts as now (old backups and hand-made imports still win, as Merge
+  always did); deletes of items not here are kept as markers so they travel on.
 - **Worker** (`worker.ts`) does every OPFS op; writes use `createSyncAccessHandle()` (Safari's
   dependable path). If OPFS or the worker isn't available the app falls back to memory and shows an
   error banner saying nothing will be kept.
@@ -135,17 +146,30 @@ OPFS root
   reported ~100 MB for ~3 KB of data (offline caches, padding).
 - **Export/import** (`BackupModal` with `section: 'export' | 'import'`, opened from the side menu
   ☰ → Records → Import / Export (`components/SideMenu.vue`), and Export from Present's backup nudge):
-  - *Zip file*: fflate zip of `index.json` + `<id>.<ext>` (`records/<date>.json`, `projection.json`,
+  - *Zip file*: fflate zip of `index.json` (with each file's `updatedAt` and the `deleted` markers) + `<id>.<ext>` (`records/<date>.json`, `projection.json`,
     `template.json`); zips in the old `files/<flat id>.<ext>` layout still import. iOS → share sheet
     ("Save to Files"); desktop Chromium → save dialog; else download.
   - *Clipboard*: `buildTransferJSON` → one JSON document `{ app: 'ledgerful' (older: 'pocket-master'), format: 1,
-    exportedAt, projections[], template, records[] }` (format 2; format 1 with a single
-    `projection` still imports) (records newest first). Refused above
+    exportedAt, projections[], template, records[], updated: { id → updatedAt }, deleted: { id → deletedAt } }`
+    (format 3; formats 1–2 still import, their items counting as changed now) (records newest first). Refused above
     `CLIPBOARD_LIMIT_BYTES` (500 KB) so a paste can't stall a phone; a few years of weekly records is
     well under. `lib/clipboard.ts` falls back to `execCommand('copy')`.
   - *Import*: a zip, a JSON file or a paste all become an `ImportBundle` (`readImport` /
     `parseImportText`, which also accepts the prototype's `{ settings, records }`), validated and
-    normalized before the Merge / Replace choice. Paste uses `navigator.clipboard.readText()`
+    normalized before the Merge / Replace choice. **Merge** applies `planMerge` through
+    `Store.importFiles(files, 'merge', deleted)` and reports `{ written, removed, kept }`
+    ("Merged: 3 added or updated, 1 deleted, 30 already up to date here"); **Replace** makes this copy
+    the bundle (files not in it are deleted, with markers).
+  - *Review before Merge* (the diff document): as soon as an import is read, `reviewImport` runs the
+    same `planMerge`, parses the affected items on both sides, and `lib/review.ts` writes each as
+    plain JSON-like text, one entry per line (`itemLines`: a record's lines and net equity, a
+    forecast's settings and one line per projection, the template's rows; bookkeeping such as
+    `savedAt` left out). Old and new texts are compared line by line with **jsdiff** (`diff`,
+    `diffArrays`): a changed value is its old line deleted and its new line added. `MergeReview.vue`
+    shows the whole document in a monospace panel about 12 lines tall that scrolls: "+" lines green,
+    "−" lines red, unchanged lines as context, and a `// kept yours: …` note for each item kept
+    because this copy is newer. Identical items only count. Merge stays disabled until the review is
+    ready. The same document is meant for AI changesets (docs/plans). Paste uses `navigator.clipboard.readText()`
     (iOS shows its Paste bubble) and falls back to a textarea when refused.
 - `localStorage` holds only UI prefs: selected tab, last export time, install-banner dismissal.
 

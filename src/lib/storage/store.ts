@@ -12,11 +12,17 @@
 // anything the index doesn't reference.
 //
 // Every write goes through one queue, so two writes never race on a file.
+//
+// For merging (import now, device sync later) the index also remembers when
+// each file last changed (`updatedAt`) and, for deleted files, when they were
+// deleted (`deleted`: delete markers). Merge applies lib/sync.ts's plan:
+// item by item, the newest change wins.
 
 import { reactive } from 'vue'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { logDebug } from '../../debug'
 import { isAppWindow } from '../install'
+import { type Incoming, type IncomingFile, type SyncState, planMerge } from '../sync'
 import type { WorkerRequest, WorkerResponse } from './worker'
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
@@ -39,6 +45,15 @@ interface IndexFile {
   schemaVersion: number
   seq: number
   files: Record<string, FileMeta>
+  /** Delete markers: id → when it was deleted. Optional so older indexes load as-is. */
+  deleted?: Record<string, string>
+}
+
+/** What a merge did: written (newer), removed (deleted there, later), kept (newer or same here). */
+export interface ImportResult {
+  written: number
+  removed: number
+  kept: number
 }
 
 export type SaveState = 'idle' | 'saving' | 'error'
@@ -305,25 +320,31 @@ export class Store {
     return t == null ? null : (JSON.parse(t) as T)
   }
 
-  /** Create or replace a file (safe save). */
-  write(id: string, text: string, ext = 'json'): Promise<FileMeta> {
+  /**
+   * Create or replace a file (safe save). `updatedAt` keeps a change time from
+   * elsewhere (an import, a migration rewrite); otherwise the change is now.
+   */
+  write(id: string, text: string, ext = 'json', opts: { updatedAt?: string } = {}): Promise<FileMeta> {
     return this.enqueue(async () => {
       this.guard()
       const prev = this.index.files[id]
+      const prevMark = this.index.deleted?.[id]
       const meta: FileMeta = {
         id,
         ext,
         rev: (prev?.rev ?? 0) + 1,
         size: new TextEncoder().encode(text).byteLength,
-        updatedAt: new Date().toISOString(),
+        updatedAt: opts.updatedAt ?? new Date().toISOString(),
       }
       await this.backend.write(filePath(meta), text) // 1. full new revision, flushed
       this.index.files[id] = meta
+      if (prevMark != null) delete this.index.deleted![id]
       try {
         await this.writeIndex() // 2. index now points at it
       } catch (e) {
         if (prev) this.index.files[id] = prev
         else delete this.index.files[id]
+        if (prevMark != null) (this.index.deleted ??= {})[id] = prevMark
         await this.backend.remove(filePath(meta)).catch(() => {})
         throw e
       }
@@ -332,19 +353,33 @@ export class Store {
     })
   }
 
-  writeJSON(id: string, value: unknown): Promise<FileMeta> {
-    return this.write(id, JSON.stringify(value), 'json')
+  writeJSON(id: string, value: unknown, opts: { updatedAt?: string } = {}): Promise<FileMeta> {
+    return this.write(id, JSON.stringify(value), 'json', opts)
   }
 
-  remove(id: string): Promise<void> {
+  /**
+   * Delete a file and leave a delete marker, so a merge from a copy that still
+   * has it doesn't bring it back. `deletedAt` keeps a delete time from elsewhere;
+   * with it, the marker is kept even if the file isn't here. `marker: false`
+   * removes without one (tidying a file that was only renamed, not deleted).
+   */
+  remove(id: string, opts: { deletedAt?: string; marker?: boolean } = {}): Promise<void> {
     return this.enqueue(async () => {
       this.guard()
       const prev = this.index.files[id]
-      if (!prev) return
-      delete this.index.files[id]
+      if (!prev && opts.deletedAt == null) return
+      if (prev) delete this.index.files[id]
+      if (opts.marker !== false) (this.index.deleted ??= {})[id] = opts.deletedAt ?? new Date().toISOString()
       await this.writeIndex()
-      await this.backend.remove(filePath(prev))
+      if (prev) await this.backend.remove(filePath(prev))
     })
+  }
+
+  /** Per item, when it last changed, and the delete markers: what a merge compares. */
+  syncState(): SyncState {
+    const files: SyncState['files'] = {}
+    for (const m of Object.values(this.index.files)) files[m.id] = { updatedAt: m.updatedAt }
+    return { files, deleted: { ...(this.index.deleted ?? {}) } }
   }
 
   /** Resolves once every write queued so far has finished (successfully or not). */
@@ -371,13 +406,14 @@ export class Store {
       schemaVersion: this.index.schemaVersion,
       exportedAt: new Date().toISOString(),
       files: files.map(({ id, ext, updatedAt }) => ({ id, ext, updatedAt })),
+      deleted: this.index.deleted ?? {},
     }
     entries['index.json'] = strToU8(JSON.stringify(manifest, null, 2))
     return zipSync(entries, { level: 6 })
   }
 
   /** Validate a bundle and return its files without writing anything. */
-  static readZip(bytes: Uint8Array): { files: { id: string; ext: string; text: string }[]; exportedAt: string } {
+  static readZip(bytes: Uint8Array): { files: IncomingFile[]; deleted: Record<string, string>; exportedAt: string } {
     let entries: Record<string, Uint8Array>
     try {
       entries = unzipSync(bytes)
@@ -389,7 +425,8 @@ export class Store {
       app?: string
       schemaVersion?: number
       exportedAt?: string
-      files?: { id: string; ext: string }[]
+      files?: { id: string; ext: string; updatedAt?: string }[]
+      deleted?: Record<string, string>
     }
     if (!APP_IDS.includes(manifest.app ?? '') || !Array.isArray(manifest.files)) {
       throw new Error('That backup was made by a different app.')
@@ -401,21 +438,42 @@ export class Store {
       // current layout, then the schema-1 layout (files/<flat id>.<ext>)
       const data = entries[`${f.id}.${f.ext}`] ?? entries[`files/${encIdV1(f.id)}.${f.ext}`]
       if (!data) throw new Error(`Backup is missing ${f.id}.`)
-      return { id: f.id, ext: f.ext, text: strFromU8(data) }
+      const file: IncomingFile = { id: f.id, ext: f.ext, text: strFromU8(data) }
+      if (typeof f.updatedAt === 'string') file.updatedAt = f.updatedAt
+      return file
     })
-    return { files, exportedAt: manifest.exportedAt ?? '' }
+    const deleted = manifest.deleted && typeof manifest.deleted === 'object' ? manifest.deleted : {}
+    return { files, deleted, exportedAt: manifest.exportedAt ?? '' }
   }
 
-  /** Write a validated bundle. 'replace' removes files not in the bundle. */
-  async importFiles(files: { id: string; ext: string; text: string }[], mode: 'merge' | 'replace'): Promise<number> {
+  /**
+   * Write a validated bundle.
+   * - merge: item by item, the newest change wins (lib/sync.ts): newer files are
+   *   written with their own change times, later deletes remove, the rest stays.
+   * - replace: this copy becomes the bundle; files not in it are deleted.
+   */
+  async importFiles(files: IncomingFile[], mode: 'merge' | 'replace', deleted: Incoming['deleted'] = {}): Promise<ImportResult> {
+    const result: ImportResult = { written: 0, removed: 0, kept: 0 }
     if (mode === 'replace') {
       const keep = new Set(files.map((f) => f.id))
-      for (const m of this.list()) if (!keep.has(m.id)) await this.remove(m.id)
+      for (const m of this.list()) if (!keep.has(m.id)) {
+        await this.remove(m.id)
+        result.removed++
+      }
+      for (const f of files) await this.write(f.id, f.text, f.ext, { updatedAt: f.updatedAt })
+      result.written = files.length
+    } else {
+      const plan = planMerge(this.syncState(), { files, deleted })
+      for (const f of plan.write) await this.write(f.id, f.text, f.ext, { updatedAt: f.updatedAt })
+      for (const r of plan.remove) await this.remove(r.id, { deletedAt: r.deletedAt })
+      for (const r of plan.mark) await this.remove(r.id, { deletedAt: r.deletedAt })
+      result.written = plan.write.length
+      result.removed = plan.remove.length
+      result.kept = plan.kept.length
     }
-    for (const f of files) await this.write(f.id, f.text, f.ext)
     await this.flush()
     if (storeState.saveState === 'error') throw new Error(storeState.lastError)
-    return files.length
+    return result
   }
 }
 

@@ -410,6 +410,24 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.20.0 — 2026-11-30
+- **Added:** the merge foundation for device sync. Each stored file (record, forecast, template) is
+  an item with a change time; deletes leave a delete marker in the store index. `lib/sync.ts`
+  `planMerge` decides per item: the newest change wins, edit or delete.
+- **Changed:** Import → **Merge** uses it: newer items come in, newer ones here stay, deletes made
+  there later are applied here, and an older backup no longer brings back deleted records. It
+  reports what changed ("Merged: 3 added or updated, 1 deleted, 30 already up to date here").
+  Imports keep each item's own change time instead of stamping "now".
+- **Added:** a review before Merge, the diff document: every item Merge would add, change or delete,
+  written as JSON-like text (one record line, projection or template row per line) and compared line
+  by line with **jsdiff** (`lib/review.ts`); `MergeReview.vue` shows it in a short scrolling panel,
+  added lines green, deleted red, kept items as notes. Merge waits for it.
+- **Didn't work:** a structured diff (jsondiffpatch) rendered as cards of "path: old → new" read as
+  noise on a phone (comma-joined lines, nested labels). A plain line diff of a one-entry-per-line
+  text is clearer, and a changed value as delete + add is enough.
+- **Changed:** exports carry change times and delete markers: the zip's `index.json`, and clipboard
+  JSON **format 3** (`updated`, `deleted`). Formats 1–2 still import; their items count as changed now.
+
 ### v0.19.2 — 2026-11-30
 - **Changed:** **Duplicate** forecast sits next to Edit / New (it was a button inside the Edit panel
   that saved a copy straight away). It opens the New forecast panel filled from the selected

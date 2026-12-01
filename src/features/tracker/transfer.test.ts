@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultProjection, defaultTemplate, makeRecord } from '../../lib/finance'
-import { CLIPBOARD_LIMIT_BYTES, buildTransferJSON, describeBundle, parseImportText } from './useTracker'
+import { CLIPBOARD_LIMIT_BYTES, buildTransferJSON, describeBundle, parseImportText, recordId } from './useTracker'
 
 const records = [
   makeRecord('2026-10-01', [{ id: 'c', name: 'Checking', amount: 5000 }, { id: 'a', name: 'Amex', amount: -300 }]),
@@ -22,6 +22,23 @@ const projection = {
 const checking = { ...defaultProjection('checking'), name: 'Checking', start: { mode: 'lines' as const, names: ['Checking'] }, items: [] }
 
 describe('clipboard export / paste import', () => {
+  it('format 3 carries when each item changed and what was deleted, for Merge', () => {
+    const recId = recordId(records[1].at)
+    const sync = {
+      files: { [recId]: { updatedAt: '2026-11-27T10:00:00.000Z' } },
+      deleted: { 'records/2026-09-01T12-00-00': '2026-11-28T09:00:00.000Z' },
+    }
+    const text = buildTransferJSON([projection], defaultTemplate(), records, sync)
+    const doc = JSON.parse(text)
+    expect(doc.format).toBe(3)
+    expect(doc.updated[recId]).toBe('2026-11-27T10:00:00.000Z')
+
+    const b = parseImportText(text)
+    expect(b.deleted).toEqual(sync.deleted)
+    expect(describeBundle(b)).toBe('2 records, 1 forecast with 1 projection, 1 deleted record and a template')
+    expect(b.files.filter((f) => f.updatedAt).map((f) => [f.id, f.updatedAt])).toEqual([[recId, '2026-11-27T10:00:00.000Z']])
+  })
+
   it('round-trips every projection, the template and every record', () => {
     const text = buildTransferJSON([projection, checking], defaultTemplate(), records)
     const doc = JSON.parse(text)
