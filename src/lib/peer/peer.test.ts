@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CODE_ALPHABET, keyFromCode, keyFromSecret, newSecret, normalizeCode, open, pairBox, randomCode, seal, sessionBox, showCode } from './crypto'
 import { MAX_NOTES_PER_BOX, NOTE_TTL_MS, memoryNoteStore, postNote, readNotes } from './mailboxCore'
-import { whatTheyNeed } from './protocol'
+import { offerToAnswer, whatTheyNeed } from './protocol'
 
 const T = (h: number) => new Date(Date.UTC(2026, 11, 1, h)).toISOString()
 
@@ -87,5 +87,30 @@ describe('whatTheyNeed: what to send the other device', () => {
     const need = whatTheyNeed(mine, theirs)
     expect(need.files.sort()).toEqual(['records/a', 'records/new'])
     expect(need.deleted).toEqual([{ id: 'records/x', deletedAt: T(6) }])
+  })
+})
+
+describe('offerToAnswer', () => {
+  const note = (attempt: string, at: number, now: number, t = 'offer') => ({ v: { t, attempt }, at, age: now - at })
+  it('answers the newest fresh offer', () => {
+    const now = 100_000
+    expect(offerToAnswer([note('a', 90_000, now), note('b', 95_000, now)], new Set(), 0, 15_000)?.v.attempt).toBe('b')
+  })
+  it('skips stale offers and answers', () => {
+    const now = 100_000
+    expect(offerToAnswer([note('a', 80_000, now), note('x', 99_000, now, 'answer')], new Set(), 0, 15_000)).toBeUndefined()
+  })
+  it('never answers the same offer twice, nor one older than the last answered', () => {
+    const now = 100_000
+    // the loop seen on device: the old offer is still in the mailbox when the new one hasn't landed yet
+    expect(offerToAnswer([note('a', 90_000, now)], new Set(['a']), 90_000, 15_000)).toBeUndefined()
+    expect(offerToAnswer([note('a', 88_000, now), note('b', 92_000, now)], new Set(['b']), 92_000, 15_000)).toBeUndefined()
+    expect(offerToAnswer([note('b', 92_000, now), note('c', 99_000, now)], new Set(['b']), 92_000, 15_000)?.v.attempt).toBe('c')
+  })
+  it('skips an offer its device retired (it connected, or gave up)', () => {
+    const now = 100_000
+    // a page that just reloaded: the offer that made the last connection is still in the mailbox
+    expect(offerToAnswer([note('a', 99_000, now), note('a', 99_500, now, 'taken')], new Set(), 0, 15_000)).toBeUndefined()
+    expect(offerToAnswer([note('a', 99_000, now), note('a', 99_500, now, 'closed')], new Set(), 0, 15_000)).toBeUndefined()
   })
 })

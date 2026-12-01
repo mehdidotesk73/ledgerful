@@ -208,6 +208,12 @@ month. With plain amounts, the forecast total on any day is on the Future chart.
 
 ## Patterns Worth Reusing
 
+- **Signaling through a polled mailbox needs offers that can be retired.** A note outlives the
+  connection attempt behind it; an answerer that picks "the newest offer" will keep answering dead
+  ones in lockstep with the offerer's retry timer. Track answered ids, require freshness by the
+  server's clock, and have the offerer post `taken` / `closed`. Log every step: the device logs were
+  what showed the loop.
+
 - **Things the app creates by itself get the oldest change time.** With newest-wins merging, a default
   written "now" on a fresh device beats real data written earlier elsewhere. Stamp defaults with the
   epoch so any real edit wins.
@@ -418,6 +424,12 @@ on focus, and reject more than two decimals instead of rounding them away.
 ## Version History
 
 ### v0.21.0 — 2026-12-01
+- **Fixed (before merge, from on-device logs):** reconnecting. After a drop the other device now
+  looks again by itself; a computer stays connected behind other windows; a device never answers an
+  offer twice or one its device gave up on (`taken` / `closed` notes, 9 s freshness by the mailbox's
+  clock), and stops waiting early when a newer offer appears. Two-browser test (one with an iPhone
+  user agent): phone locked and unlocked, flicked on/off, either page reloaded, Sync now on each side,
+  every case back within ~5 s.
 - **Added:** device sync over the same Wi-Fi, no cloud copy (`src/lib/peer/`, `SyncModal.vue`,
   ☰ → Sync). Pair once with a 6-character code; afterwards both devices find each other whenever the
   app is open on both on the same network, catch up item by item (newest change wins, deletes carry

@@ -16,20 +16,22 @@
 //   local save is pushed within a second, while both stay open.
 import { reactive } from 'vue'
 import { logDebug } from '../../debug'
+import { browser } from '../install'
 import { getStore } from '../storage/store'
 import type { IncomingFile } from '../sync'
 import { keyFromCode, keyFromSecret, newSecret, open, pairBox, randomCode, seal, sessionBox } from './crypto'
 import type { Note } from './mailboxCore'
-import { type PeerMessage, isPeerMessage, whatTheyNeed } from './protocol'
+import { type PeerMessage, isPeerMessage, offerToAnswer, whatTheyNeed } from './protocol'
 
 const KEY = 'pocket-master:sync'
 const MAILBOX_URL = '/api/mailbox'
 const POLL_MS = 2000
 const PAIR_WINDOW_MS = 3 * 60_000
 const LOOK_WINDOW_MS = 3 * 60_000
-const ATTEMPT_MS = 20_000
-/** An offer older than this is from a connection that's gone (e.g. before a drop): ignore it. */
-const OFFER_FRESH_MS = 15_000
+/** How long the offering device waits for an answer before posting a fresh offer. */
+const ATTEMPT_MS = 14_000
+/** Only answer an offer younger than this, so the answer lands while its device is still waiting (ATTEMPT_MS). */
+const OFFER_FRESH_MS = 9_000
 /** After answering, how long to wait for the connection to open (it takes ~1–3 s on Wi-Fi). */
 const ANSWER_WAIT_MS = 10_000
 /** "disconnected" this long (Wi-Fi off, out of range) counts as dropped. */
@@ -105,9 +107,10 @@ export function setDeviceName(name: string) {
 
 // ---------------------------------------------------------------- mailbox
 
-async function post(box: string, data: string) {
+async function post(box: string, data: string, keepalive = false) {
   const r = await fetch(MAILBOX_URL, {
     method: 'POST',
+    keepalive, // lets a note sent while the page is closing still go out
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ box, from: saved.deviceId, data }),
   })
@@ -122,12 +125,12 @@ async function read(box: string): Promise<{ notes: Note[]; now: number }> {
 }
 
 /** The notes sealed with this key, each with its age by the mailbox's clock. */
-async function notesWithAge<T>(box: string, key: CryptoKey): Promise<{ v: T; age: number }[]> {
+async function notesWithAge<T>(box: string, key: CryptoKey): Promise<{ v: T; at: number; age: number }[]> {
   const { notes, now } = await read(box)
-  const out: { v: T; age: number }[] = []
+  const out: { v: T; at: number; age: number }[] = []
   for (const n of notes) {
     const v = await open<T>(key, n.data)
-    if (v) out.push({ v, age: now - n.at })
+    if (v) out.push({ v, at: n.at, age: now - n.at })
   }
   return out
 }
@@ -223,11 +226,25 @@ export function unpair() {
 
 // ---------------------------------------------------------------- finding each other
 
-type SignalNote = { t: 'offer' | 'answer'; attempt: string; sdp: string }
+/** offer / answer carry the connection details; taken (it connected) and closed (given up) retire an offer. */
+type SignalNote = { t: 'offer' | 'answer' | 'taken' | 'closed'; attempt: string; sdp: string }
 
 let looking: { stop: boolean } | null = null
 let pc: RTCPeerConnection | null = null
 let channel: RTCDataChannel | null = null
+/** Offers this device already answered, and the newest one's time (mailbox clock): never answer one twice or go back to an older one. */
+const answered = new Set<string>()
+let lastAnsweredAt = 0
+/** The offer this device has out right now, so it can be withdrawn when the search stops or the page closes. */
+let openOffer: { key: CryptoKey; box: string; attempt: string } | null = null
+function retireOffer(t: 'taken' | 'closed') {
+  const o = openOffer
+  openOffer = null
+  if (o) void seal(o.key, { t, attempt: o.attempt, sdp: '' }).then((d) => post(o.box, d, true)).catch(() => {})
+}
+/** Phones pause pages in the background, so there sync stops when hidden; a computer keeps going behind other windows. */
+const pausesWhenHidden = browser.family === 'ios' || (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent))
+const mayLook = () => !pausesWhenHidden || document.visibilityState === 'visible'
 
 /** One line per step in View logs, so a failed search shows where it stopped. */
 const trace = (msg: string) => logDebug(`Sync: ${msg}`)
@@ -281,6 +298,7 @@ function closeChannel() {
 }
 
 export function stopLooking() {
+  retireOffer('closed')
   if (looking) looking.stop = true
   looking = null
   if (syncState.status === 'looking') syncState.status = saved.peer ? 'idle' : 'unpaired'
@@ -301,10 +319,9 @@ export function startLooking() {
       const box = await sessionBox(peer.secret)
       const caller = saved.deviceId < peer.id
       const until = Date.now() + LOOK_WINDOW_MS
-      const answered = new Set<string>()
       while (!me.stop && !channel && Date.now() < until) {
         if (caller) await offerOnce(key, box, me)
-        else await answerPending(key, box, answered)
+        else await answerPending(key, box)
         if (!channel && !me.stop) await sleep(POLL_MS)
       }
       if (!channel && !me.stop) {
@@ -328,7 +345,9 @@ async function offerOnce(key: CryptoKey, box: string, me: { stop: boolean }) {
   const dc = c.createDataChannel('ledgerful', { ordered: true })
   await c.setLocalDescription(await c.createOffer())
   await iceGathered(c)
+  if (me.stop) return void c.close()
   await post(box, await seal(key, { t: 'offer', attempt, sdp: c.localDescription!.sdp }))
+  openOffer = { key, box, attempt }
   trace(`offer sent (${candidates(c.localDescription?.sdp)})`)
   const until = Date.now() + ATTEMPT_MS
   while (!me.stop && Date.now() < until) {
@@ -337,27 +356,30 @@ async function offerOnce(key: CryptoKey, box: string, me: { stop: boolean }) {
       trace(`answer received (${candidates(answer.sdp)})`)
       await c.setRemoteDescription({ type: 'answer', sdp: answer.sdp })
       if (await opened(dc)) {
+        retireOffer('taken')
         pc = c
         attach(dc)
         return
       }
       trace('the connection didn’t open')
+      retireOffer('closed')
       break
     }
     await sleep(POLL_MS)
   }
-  if (!me.stop) trace('no answer within 20 s; trying again')
+  if (!me.stop) trace(`no answer within ${ATTEMPT_MS / 1000} s; trying again`)
+  if (openOffer?.attempt === attempt) openOffer = null // it ages out by itself (OFFER_FRESH_MS)
   c.close()
 }
 
-async function answerPending(key: CryptoKey, box: string, answered: Set<string>) {
-  // Only fresh offers: one left over from before a drop has no connection behind it any more.
-  const offers = (await notesWithAge<SignalNote>(box, key))
-    .filter((n) => n.v.t === 'offer' && !answered.has(n.v.attempt) && n.age < OFFER_FRESH_MS)
-    .map((n) => n.v)
-  const offer = offers[offers.length - 1]
-  if (!offer) return
+async function answerPending(key: CryptoKey, box: string) {
+  // Only fresh offers newer than the last one answered: an older one was given up on (the other
+  // device went on to a new offer, was hidden, or dropped) and has no connection behind it any more.
+  const newest = offerToAnswer(await notesWithAge<SignalNote>(box, key), answered, lastAnsweredAt, OFFER_FRESH_MS)
+  if (!newest) return
+  const offer = newest.v
   answered.add(offer.attempt)
+  lastAnsweredAt = newest.at
   trace(`offer received (${candidates(offer.sdp)})`)
   const c = newPeerConnection()
   const gotChannel = new Promise<RTCDataChannel>((resolve) => c.addEventListener('datachannel', (e) => resolve(e.channel)))
@@ -366,8 +388,26 @@ async function answerPending(key: CryptoKey, box: string, answered: Set<string>)
   await iceGathered(c)
   await post(box, await seal(key, { t: 'answer', attempt: offer.attempt, sdp: c.localDescription!.sdp }))
   trace(`answer sent (${candidates(c.localDescription?.sdp)})`)
-  const dc = await Promise.race([gotChannel, sleep(ANSWER_WAIT_MS).then(() => null)])
-  if (dc && (await opened(dc, ANSWER_WAIT_MS))) {
+  // Wait for it to open, but stop early if the other device has moved on (withdrew this offer or
+  // posted a newer one): then a fresh offer is waiting and this one never will open.
+  let settled = false
+  const opens = gotChannel.then(async (dc) => ((await opened(dc, ANSWER_WAIT_MS)) ? dc : null))
+  const movedOn = (async () => {
+    const end = Date.now() + ANSWER_WAIT_MS
+    while (!settled && Date.now() < end) {
+      await sleep(POLL_MS)
+      if (settled) break
+      const notes = await notesWithAge<SignalNote>(box, key).catch(() => [])
+      if (notes.some((n) => (n.v.t === 'closed' && n.v.attempt === offer.attempt) || (n.v.t === 'offer' && n.at > newest.at))) {
+        trace('they moved on to a newer offer')
+        return null
+      }
+    }
+    return null
+  })()
+  const dc = await Promise.race([opens, movedOn])
+  settled = true
+  if (dc) {
     pc = c
     attach(dc)
   } else {
@@ -460,7 +500,7 @@ async function onMessage(raw: unknown) {
   }
 }
 
-/** The live connection went away: tidy up and, while on screen, look again in 2 s. */
+/** The live connection went away: tidy up and look again in 2 s (on a phone, only while on screen). */
 function dropped() {
   trace('disconnected')
   const c = pc
@@ -475,7 +515,7 @@ function dropped() {
   syncState.status = 'idle'
   syncState.note = `${saved.peer.name} disconnected. Looking again…`
   setTimeout(() => {
-    if (document.visibilityState === 'visible') startLooking()
+    if (mayLook()) startLooking()
   }, 2000)
 }
 
@@ -496,17 +536,19 @@ export function startSync() {
   getStore().onChange(onLocalChange)
   const onVisible = () => {
     if (document.visibilityState === 'visible') startLooking()
-    else {
+    else if (pausesWhenHidden) {
       if (looking || channel) trace('app hidden: stopped')
       stopLooking()
       closeChannel()
     }
   }
   document.addEventListener('visibilitychange', onVisible)
+  // Page closing or reloading: withdraw an open offer so the other device doesn't answer it.
+  window.addEventListener('pagehide', () => retireOffer('closed'))
   // Back online (Wi-Fi on again): look right away.
   window.addEventListener('online', () => {
     trace('back online')
-    if (document.visibilityState === 'visible') startLooking()
+    if (mayLook()) startLooking()
   })
   if (saved.peer) startLooking()
 }

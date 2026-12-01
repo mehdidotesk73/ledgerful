@@ -186,12 +186,21 @@ OPFS root
   in Netlify Blobs store `ledgerful-mailbox`): POST `{box, from, data}` / GET `?box&not`. Box names
   are hashes, notes are sealed (`seal`/`open`: AES-GCM), notes expire after 2 minutes, at most 24 per
   box, 16 KB each. It never holds records or keys. The site's only server-side code.
-- **Finding each other, each session** (`startLooking`): while the app is visible and paired, both
-  poll the session mailbox (`sessionBox(secret)`) every 2 s for up to 3 minutes. The device with the
-  lower id offers (`RTCPeerConnection({ iceServers: [] })`, complete ICE gathering, then a sealed
-  offer); the other answers the newest offer. **No STUN/TURN**: host candidates only, so it connects on
-  the same network or not at all, and nothing is relayed. Hidden → the connection closes; visible
-  again → it looks again. "Sync now" restarts the search.
+- **Finding each other, each session** (`startLooking`): while paired, both poll the session
+  mailbox (`sessionBox(secret)`) every 2 s for up to 3 minutes. The device with the lower id offers
+  (`RTCPeerConnection({ iceServers: [] })`, complete ICE gathering, then a sealed offer, waiting
+  `ATTEMPT_MS` 14 s for an answer); the other answers. **No STUN/TURN**: host candidates only, so it
+  connects on the same network or not at all, and nothing is relayed. "Sync now" restarts the search.
+- **Which offer to answer** (`protocol.ts` `offerToAnswer`): the newest one that is under 9 s old by
+  the mailbox's clock (the GET returns `now`), not answered before, newer than the last one answered,
+  and not retired. The offering device retires an offer with a sealed `taken` (it connected) or
+  `closed` (search stopped, page hidden on a phone, page closing via `pagehide` + `keepalive`). While
+  an answer waits to open, the answerer gives up early if that offer is closed or a newer one
+  appears. Without these, on device it fell into a loop of answering offers already given up on.
+- **Staying connected / looking again**: a drop (data channel closes, ICE `failed`/`closed`, or
+  `disconnected` for 6 s) → `dropped()` → both sides look again after 2 s, no tap needed. Phones (iOS,
+  Android) stop when the page is hidden and look again when it's shown; computers keep the connection
+  and keep looking while the app is behind other windows. Coming back online (`online`) looks again.
 - **Syncing over the data channel** (`protocol.ts`): on open each side sends `state` (`syncState()`);
   the receiver sends what the sender is missing (`whatTheyNeed` = `planMerge` from the other side:
   newer files, newer deletes), then `done`; the receiver applies the batch with

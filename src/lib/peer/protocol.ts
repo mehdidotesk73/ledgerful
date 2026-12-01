@@ -43,3 +43,22 @@ export function isPeerMessage(v: unknown): v is PeerMessage {
       return false
   }
 }
+
+/**
+ * Which offer to answer, if any: the newest one that is fresh (by the mailbox's clock), not answered
+ * yet, not retired by its device, and newer than the last one answered. An older one was given up on by the device that posted
+ * it (it moved on to a new offer, was hidden, or dropped) and has nothing behind it any more.
+ */
+export function offerToAnswer<T extends { v: { t: string; attempt: string }; at: number; age: number }>(
+  notes: T[],
+  answered: ReadonlySet<string>,
+  lastAnsweredAt: number,
+  freshMs: number,
+): T | undefined {
+  // taken (it connected) / closed (its device gave up on it) retire an offer
+  const retired = new Set(notes.filter((n) => n.v.t === 'taken' || n.v.t === 'closed').map((n) => n.v.attempt))
+  const ok = notes.filter(
+    (n) => n.v.t === 'offer' && !answered.has(n.v.attempt) && !retired.has(n.v.attempt) && n.at > lastAnsweredAt && n.age < freshMs,
+  )
+  return ok.sort((a, b) => a.at - b.at)[ok.length - 1]
+}

@@ -30,7 +30,7 @@ Keep your phone and laptop (or any two devices) in step, with no cloud copy.
 2. On one, tap **Show a code**. On the other, tap **Enter a code** and type it (like **K7M-4QP**). The code works for 3 minutes.
 3. That's it: they're paired for good.
 
-From then on, whenever Ledgerful is open on both **on the same Wi-Fi**, they find each other within a few seconds and catch up: for each record, forecast and the template, the newest change wins, and deletions carry over. While both stay open, every save on one shows up on the other a second later. The footer shows **⇄** while they're connected.
+From then on, whenever Ledgerful is open on both **on the same Wi-Fi**, they find each other within a few seconds and catch up: for each record, forecast and the template, the newest change wins, and deletions carry over. While both stay open, every save on one shows up on the other a second later. The footer shows **⇄** while they're connected. If the connection drops (Wi-Fi blip, phone locked), they look for each other again by themselves; on a computer, Ledgerful keeps syncing while it's behind other windows.
 
 - **Away from home?** Keep using the app as normal. Changes wait on each device and sync the next time both are open on the same Wi-Fi.
 - **Where does my data go?** Straight from one device to the other over your own network. Ledgerful's site only passes a short encrypted hello so the two can find each other; it can't read it, and it's gone within two minutes. Your records never go through it.
