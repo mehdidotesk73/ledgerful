@@ -39,7 +39,8 @@ import { isFormula } from '../../lib/formula'
 import { type LegacyItem, type LegacyRecurring, type RateStart, type RecurringValue, everydayItem, freezeItems } from '../../lib/legacy'
 import { atKey, isISODate, isLocalDateTime, localFromISO, roundMoney, today } from '../../lib/money'
 import { type ImportResult, Store, getStore, init } from '../../lib/storage/store'
-import type { IncomingFile, SyncState } from '../../lib/sync'
+import { type IncomingFile, type SyncState, planMerge } from '../../lib/sync'
+import { type Review, buildReview } from '../../lib/review'
 import { logDebug } from '../../debug'
 
 export const TEMPLATE_ID = 'template'
@@ -681,6 +682,28 @@ async function readImport(file: File): Promise<ImportBundle> {
   return bundle('zip', [...dedup.values()], zip.deleted)
 }
 
+/**
+ * What Merge would do with an import, item by item, as a readable diff document
+ * (lib/review.ts). Reads only; nothing is written.
+ */
+async function reviewImport(b: ImportBundle): Promise<Review> {
+  const store = getStore()
+  const plan = planMerge(store.syncState(), { files: b.files, deleted: b.deleted })
+  const parse = (t: string | null) => {
+    try {
+      return t == null ? undefined : (JSON.parse(t) as unknown)
+    } catch {
+      return undefined
+    }
+  }
+  const incoming: Record<string, unknown> = {}
+  for (const f of b.files) incoming[f.id] = parse(f.text)
+  const local: Record<string, unknown> = {}
+  const ids = [...plan.write.map((f) => f.id), ...plan.remove.map((r) => r.id), ...plan.kept]
+  for (const id of ids) if (store.has(id)) local[id] = parse(await store.read(id))
+  return buildReview(plan, local, incoming)
+}
+
 /** Write an import (Merge: newest change wins, item by item) and reload; says what changed. */
 async function applyImport(b: ImportBundle, mode: 'merge' | 'replace'): Promise<ImportResult> {
   const store = getStore()
@@ -735,6 +758,7 @@ export function useTracker() {
     saveTemplate,
     readImport,
     applyImport,
+    reviewImport,
     exportText,
   }
 }

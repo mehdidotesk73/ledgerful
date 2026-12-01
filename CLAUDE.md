@@ -162,6 +162,7 @@ src/
     useUnit.ts             the money unit ($ / € / custom), kept in localStorage; presets for ☰ → Settings
     finance.ts             records (sheet, upsert), schedules (every N unit), windows, project()
     analysis.ts            Past charts: lineSeries, windowMix, dailyCandles
+    review.ts              buildReview: what a merge changes, per item, via jsondiffpatch (MergeReview.vue draws it)
     sync.ts                planMerge: item-by-item merge (newest change wins, delete markers); import now, device sync next
     install.ts             tab or app (inApp), browser + whether its app keeps separate data, install adapter (runInstall)
     formula.ts             record amount formulas ("=(1000+500)/2"): safe arithmetic parser, no eval

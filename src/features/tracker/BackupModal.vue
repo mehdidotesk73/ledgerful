@@ -5,10 +5,12 @@
 //   Import: a zip or JSON file, or JSON pasted from the clipboard. Both end at
 //           the same Merge / Replace confirmation before anything is written.
 // Also shows storage health. Opened from Present, the footer and the backup nudge.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { copyText, readClipboardText } from '../../lib/clipboard'
 import { fmtDate } from '../../lib/money'
 import { browser } from '../../lib/install'
+import type { Review } from '../../lib/review'
+import MergeReview from './MergeReview.vue'
 import { noteExported, refreshHealth, storeState } from '../../lib/storage/store'
 import { exportAll, formatBytes, useStore } from '../../lib/storage/useStore'
 import { CLIPBOARD_LIMIT_BYTES, type ImportBundle, describeBundle, parseImportText, useTracker } from './useTracker'
@@ -16,7 +18,7 @@ import { CLIPBOARD_LIMIT_BYTES, type ImportBundle, describeBundle, parseImportTe
 /** Which half to show: the side menu opens one or the other. */
 const props = defineProps<{ section: 'export' | 'import' }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
-const { records, projections, readImport, applyImport, exportText } = useTracker()
+const { records, projections, readImport, applyImport, reviewImport, exportText } = useTracker()
 
 // Size of the clipboard export, worked out when the sheet opens.
 const clipSize = ref(exportText().bytes)
@@ -75,6 +77,23 @@ const busy = ref(false)
 const msg = ref('')
 const err = ref('')
 const pending = ref<ImportBundle | null>(null)
+
+// ---- the review: what Merge would change, worked out as soon as an import is read
+const review = ref<Review | null>(null)
+const reviewing = ref(false)
+watch(pending, async (b) => {
+  review.value = null
+  if (!b) return
+  reviewing.value = true
+  try {
+    const r = await reviewImport(b)
+    if (pending.value === b) review.value = r
+  } catch (e) {
+    err.value = `Couldn’t compare with what’s here: ${(e as Error).message}`
+  } finally {
+    reviewing.value = false
+  }
+})
 const fileInput = ref<HTMLInputElement>()
 
 async function doExport() {
@@ -220,17 +239,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         <div v-if="pending" class="confirm">
           <p>
             This {{ pending.kind === 'zip' ? 'file' : 'text' }} has <b>{{ describeBundle(pending) }}</b>.
-            How should it be added?
+            If you merge, this is what changes here:
           </p>
+          <MergeReview v-if="review" :review="review" />
+          <p v-else-if="reviewing" class="muted small">Comparing with what’s here…</p>
           <div class="data-actions">
-            <button class="btn" :disabled="busy" @click="confirmImport('merge')">Merge</button>
+            <button class="btn primary" :disabled="busy || !review" @click="confirmImport('merge')">Merge</button>
             <button class="btn danger" :disabled="busy" @click="confirmImport('replace')">Replace everything</button>
             <button class="btn ghost" :disabled="busy" @click="pending = null">Cancel</button>
           </div>
           <p class="muted small">
             Merge goes item by item and keeps whichever version changed last: newer records, forecasts and the
             template come in, things deleted there more recently are deleted here, and anything newer here stays.
-            Replace deletes what’s here first.
+            Replace everything isn’t shown above: it deletes what’s here first and keeps only this import.
           </p>
         </div>
 

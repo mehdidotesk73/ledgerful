@@ -159,7 +159,16 @@ OPFS root
     normalized before the Merge / Replace choice. **Merge** applies `planMerge` through
     `Store.importFiles(files, 'merge', deleted)` and reports `{ written, removed, kept }`
     ("Merged: 3 added or updated, 1 deleted, 30 already up to date here"); **Replace** makes this copy
-    the bundle (files not in it are deleted, with markers). Paste uses `navigator.clipboard.readText()`
+    the bundle (files not in it are deleted, with markers).
+  - *Review before Merge* (the diff document): as soon as an import is read, `reviewImport` runs the
+    same `planMerge`, parses the affected items on both sides and `lib/review.ts` `buildReview`
+    diffs each with **jsondiffpatch** (list entries matched by `id`, else `name`; moves ignored;
+    bookkeeping fields such as `savedAt` and the recomputed totals left out, with a record's net
+    equity added as its own line). The raw delta is walked into readable details ("Amex · amount:
+    ($804.15) → ($812.10)", "projections: − Rent"). `MergeReview.vue` draws it: additions green,
+    deletions red and struck through, edits amber with old → new; items kept because this copy is
+    newer are listed last, collapsed, with why; identical items only count. Merge stays disabled
+    until the review is ready. The same document is meant for AI changesets (docs/plans). Paste uses `navigator.clipboard.readText()`
     (iOS shows its Paste bubble) and falls back to a textarea when refused.
 - `localStorage` holds only UI prefs: selected tab, last export time, install-banner dismissal.
 
