@@ -425,8 +425,11 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ### v0.22.0 — 2026-12-01
 - **Added:** itemize a record line by category (`RecordLine.items`, `lib/itemize.ts`,
-  `ItemizePanel.vue`). Present: tap a balance-sheet line → its breakdown and Itemize / Edit
-  breakdown. Record sheet: ≡ on a focused name; "N items · X not itemized" under an itemized row.
+  `ItemizePanel.vue`), in the record sheet: **Itemize** under each name, or a preview of the
+  breakdown to tap. Present's balance sheet only shows breakdowns (tap an itemized line).
+- **Changed before merge (user):** the first cut also had Itemize on Present and a ≡ that appeared
+  only while a name was focused. Editing moved to the record sheet alone, with the button always
+  visible under each name.
   The line amount stays the truth; what the items don't cover shows as Not itemized.
 - **Defaults:** a new record starts without breakdowns; editing a record keeps them. Categories you've
   used are suggested, most used first.

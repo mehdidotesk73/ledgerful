@@ -29,8 +29,8 @@ Tap **+ New record**. You get a compact list of rows, already filled in from you
 
 A line can be **itemized**: split into categories that explain it, like a card balance of **(804.15)** = Groceries **(210.00)** + Dining **(95.15)** + Travel **(300.00)** + a Refund of **25.00**.
 
-- **On Present:** tap a line on the balance sheet to open it, then **Itemize** (or **Edit breakdown** once it has one). Add a category and an amount per item. Amounts take the line's sign; tap **−** / **+** for one that goes the other way, like a refund.
-- **In a record:** tap a line's name, then **≡** (it takes the place of ✕ while the name is selected). An itemized line shows "4 items · (224.00) not itemized" under it; tap that to edit.
+- **Add or change one in the record:** **Edit latest** (or open a record from Past), then tap **Itemize** under a line's name. Add a category and an amount per item. Amounts take the line's sign; tap **−** / **+** for one that goes the other way, like a refund. Once a line has a breakdown, a preview shows under its name (Travel (300.00) · Groceries (210.00) · … · (224.00) not itemized); tap it to edit.
+- **See it on Present:** an itemized line shows "4 items" on the balance sheet; tap it to open the breakdown.
 - **It doesn't have to add up.** The line keeps its own amount, and whatever the items don't cover shows as **Not itemized**. Totals, charts and forecasts use the line amount, as before.
 - Categories you've used before are suggested as you type.
 - **Each record has its own breakdown.** Editing a record keeps it; a new record starts without one. **Clear** removes a line's breakdown.

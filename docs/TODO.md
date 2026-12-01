@@ -48,8 +48,8 @@ Track feature development, improvements, and known issues here. Move completed w
   stores the result (`lib/formula.ts`, ƒ button in `RecordModal`; v0.18.2 shows only the result outside editing).
 
 - **v0.22.0 — itemize a line by hand** — `RecordLine.items` (`lib/itemize.ts`: `normalizeItems`,
-  `itemsTotal`, `itemsGap`, `categoryTotals`, `knownCategories`), `ItemizePanel`; Present's balance
-  sheet lines open to their breakdown; ≡ in the record sheet. Phase 1 of
+  `itemsTotal`, `itemsGap`, `categoryTotals`, `knownCategories`), `ItemizePanel`; Itemize / preview under each name in the
+  record sheet; Present's balance sheet shows breakdowns read only. Phase 1 of
   `docs/plans/ai-tools-and-itemization.md`, by hand.
 
 ## Next (Current Sprint)

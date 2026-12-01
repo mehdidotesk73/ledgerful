@@ -238,13 +238,14 @@ stay true: the app's only network request is its own `version.json` / service-wo
 Explanations (each Past chart's note, the linked-amount note) sit behind `components/InfoTip.vue`, an ⓘ
 button whose text takes its own line in a wrapping flex row. A linked item's type shows as a fixed
 "Recurring" tag; its amount label reads "Amount each time · linked to Past".
-**Itemizing** (v0.22.0): `BalanceSheet` lines are buttons that open one at a time to show
-`categoryTotals` and the gap, with **Itemize / Edit breakdown** (emits `itemize`; `TodayView` opens
-`ItemizePanel` and saves the latest record with `saveRecord(at, lines, at)`). `ItemizePanel` is a
+**Itemizing** (v0.22.0): edited **only in the record sheet** (`RecordModal`); Present's
+`BalanceSheet` is read only: an itemized line ("N items") is a button that opens to `categoryTotals`
+and the gap, other lines aren't tappable. `ItemizePanel` is a
 `DockPanel` draft (`draftKey: 'itemize'`): category (a `datalist` of `knownCategories`, most used
 first) + `SignedMoneyInput` (sign defaults to the line's) per row, and line / itemized / not
-itemized in the summary. In `RecordModal`, a focused name turns ✕ into ≡ (like ƒ for amounts, kept
-600 ms after blur), and an itemized row shows "N items · X not itemized" under it. Editing a record
+itemized in the summary. In `RecordModal`, each row has a small button under its name: **Itemize**
+(muted) or, once itemized, a preview (`itemPreview`: the 3 biggest categories, "+N more", the gap);
+either opens `ItemizePanel`, and Save in the panel only changes the draft row. Editing a record
 keeps its rows' `items`; `fill` for a new record drops them (each statement is its own breakdown).
 Future's list marks linked items
 "Recurring · linked to Past" with a `describeLink` line; `ProjectionPanel` shows their amount locked.

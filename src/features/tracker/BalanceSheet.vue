@@ -1,15 +1,14 @@
 <script setup lang="ts">
-// The latest record as a balance sheet: owned, owed, net equity. Tap a line to
-// open it: its breakdown by category (if itemized), what's not itemized, and
-// Itemize / Edit breakdown (the parent opens ItemizePanel).
+// The latest record as a balance sheet: owned, owed, net equity. Read only: an
+// itemized line taps open to show its breakdown by category and what's not
+// itemized. Breakdowns are added and changed in the record sheet (Edit record).
 import { computed, ref } from 'vue'
 import { ChevronDown } from '@lucide/vue'
-import type { BalanceRecord, RecordLine } from '../../lib/finance'
+import type { BalanceRecord } from '../../lib/finance'
 import { categoryTotals, itemsGap } from '../../lib/itemize'
 import { fmtDateTime, fmtMoney } from '../../lib/money'
 
 const props = defineProps<{ record: BalanceRecord }>()
-const emit = defineEmits<{ (e: 'itemize', line: RecordLine): void }>()
 
 // Sorted by sign; $0 rows are left out (they don't move anything).
 const assets = computed(() => props.record.lines.filter((l) => l.amount > 0))
@@ -31,25 +30,25 @@ const toggle = (id: string) => (open.value = open.value === id ? null : id)
     <template v-for="g in groups" :key="g.title">
       <h3 class="group">{{ g.title }}</h3>
       <div v-for="l in g.lines" :key="l.id" class="line" :class="{ open: open === l.id }">
-        <button class="row" :aria-expanded="open === l.id" @click="toggle(l.id)">
+        <button v-if="l.items?.length" class="row" :aria-expanded="open === l.id" @click="toggle(l.id)">
           <span class="name">
             {{ l.name }}
-            <span v-if="l.items?.length" class="tag small">{{ l.items.length }} item{{ l.items.length === 1 ? '' : 's' }}</span>
+            <span class="tag small">{{ l.items.length }} item{{ l.items.length === 1 ? '' : 's' }}</span>
           </span>
           <span class="money">{{ fmtMoney(l.amount) }}</span>
           <ChevronDown class="chev" aria-hidden="true" />
         </button>
-        <div v-if="open === l.id" class="detail">
-          <template v-if="l.items?.length">
-            <div v-for="c in categoryTotals(l.items)" :key="c.category" class="sub">
-              <span>{{ c.category }}</span><span class="money">{{ fmtMoney(c.amount) }}</span>
-            </div>
-            <div class="sub gap" :class="{ none: itemsGap(l) === 0 }">
-              <span>Not itemized</span><span class="money">{{ itemsGap(l) === 0 ? '—' : fmtMoney(itemsGap(l)) }}</span>
-            </div>
-          </template>
-          <p v-else class="muted small none-yet">Not broken down yet.</p>
-          <button class="btn small-btn" @click="emit('itemize', l)">{{ l.items?.length ? 'Edit breakdown' : 'Itemize' }}</button>
+        <div v-else class="row plain">
+          <span class="name">{{ l.name }}</span>
+          <span class="money">{{ fmtMoney(l.amount) }}</span>
+        </div>
+        <div v-if="open === l.id && l.items?.length" class="detail">
+          <div v-for="c in categoryTotals(l.items)" :key="c.category" class="sub">
+            <span>{{ c.category }}</span><span class="money">{{ fmtMoney(c.amount) }}</span>
+          </div>
+          <div class="sub gap">
+            <span>Not itemized</span><span class="money">{{ itemsGap(l) === 0 ? '—' : fmtMoney(itemsGap(l)) }}</span>
+          </div>
         </div>
       </div>
       <div v-if="!g.lines.length" class="row static muted small">None</div>
@@ -147,15 +146,9 @@ const toggle = (id: string) => (open.value = open.value === id ? null : id)
   font-style: italic;
 }
 
-.none-yet {
-  margin: 0.2rem 0 0;
-}
-
-.small-btn {
-  margin-top: 0.4rem;
-  min-height: 34px;
-  padding: 0 0.8rem;
-  font-size: 0.88rem;
+/* A line without a breakdown: same layout, nothing to open (room where the chevron would be). */
+.row.plain {
+  padding-right: 1.7rem;
 }
 
 .row.total {

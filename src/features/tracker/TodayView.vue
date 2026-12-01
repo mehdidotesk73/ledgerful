@@ -1,33 +1,15 @@
 <script setup lang="ts">
 import InfoTip from '../../components/InfoTip.vue'
 import { computed, ref } from 'vue'
-import type { RecordLine } from '../../lib/finance'
-import type { LineItem } from '../../lib/itemize'
 import { fmtDateTime, fmtMoney, fmtTime } from '../../lib/money'
 import { storeState } from '../../lib/storage/store'
 import BalanceSheet from './BalanceSheet.vue'
 import StatCard from '../../components/StatCard.vue'
-import ItemizePanel from './ItemizePanel.vue'
 import RecordModal from './RecordModal.vue'
 import { useTracker } from './useTracker'
 
 const emit = defineEmits<{ (e: 'backup'): void }>()
-const { records, latest, previous, categories, saveRecord } = useTracker()
-
-// Itemize a line of the latest record (from the balance sheet). Saving rewrites that record.
-const itemizing = ref<RecordLine | null>(null)
-async function saveItems(items: LineItem[] | undefined) {
-  const rec = latest.value
-  const line = itemizing.value
-  itemizing.value = null
-  if (!rec || !line) return
-  const lines = rec.lines.map((l) => {
-    if (l.id !== line.id) return l
-    const { items: _old, ...rest } = l
-    return items ? { ...rest, items } : rest
-  })
-  await saveRecord(rec.at, lines, rec.at)
-}
+const { records, latest, previous } = useTracker()
 
 const showModal = ref(false)
 const editLatest = ref(false)
@@ -84,17 +66,7 @@ const exportNudge = computed(() => {
         <button class="btn" @click="openEdit">Edit latest</button>
         <button class="btn primary" @click="openNew">+ New record</button>
       </div>
-      <BalanceSheet :record="latest" @itemize="(l) => (itemizing = l)" />
-      <ItemizePanel
-        v-if="itemizing"
-        :key="itemizing.id"
-        :line-name="itemizing.name"
-        :line-amount="itemizing.amount"
-        :items="itemizing.items"
-        :suggestions="categories"
-        @save="saveItems"
-        @close="itemizing = null"
-      />
+      <BalanceSheet :record="latest" />
     </template>
 
     <section v-else class="card empty">
