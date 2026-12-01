@@ -59,8 +59,9 @@ describe('clipboard export / paste import', () => {
       'template',
     ])
     // forecasts list the projections they pick; the projections are library files
-    expect(byId['projections/everything']).toEqual(storedForecast(projection))
-    expect(byId['projections/checking']).toEqual(storedForecast(checking))
+    // forecast files: schema 4 with no items, so an older build reads them as empty and leaves them alone
+    expect(byId['projections/everything']).toEqual({ ...storedForecast(projection), schema: 4, items: [] })
+    expect(byId['projections/checking']).toEqual({ ...storedForecast(checking), schema: 4, items: [] })
     expect(byId['items/p']).toEqual({ ...paycheck, schema: 1, order: 0 })
     expect(byId.template).toEqual(defaultTemplate())
     expect(byId['records/2026-11-26T12-00-00'].left).toBe(6988.12)

@@ -274,10 +274,12 @@ export function normalizeProjection(
   recs: BalanceRecord[] = records.value,
 ): ProjectionFile {
   const r = (raw ?? {}) as Record<string, unknown>
-  if (r.schema === 5) {
+  // Picks projections from the library (`itemIds`). Stored as schema 4 with an empty `items` (see forecastFile).
+  if (r.schema === 5 || Array.isArray(r.itemIds)) {
     const { items: _old, ...base } = readLegacyProjection({ ...r, items: [] }, fallback)
     const itemIds = Array.isArray(r.itemIds) ? [...new Set(r.itemIds.filter((x): x is string => typeof x === 'string' && !!x).map(safeId))] : []
-    return { ...base, schema: 5, itemIds, items: [] }
+    // Anything still held inside (shouldn't be) is split into the library on load, like an older forecast.
+    return { ...base, schema: 5, itemIds, items: arr(r.items).flatMap(normalizeCurrentItem) }
   }
   // Schema ≤ 4 held its projections inside: they come back in `items`, and loading moves them to the library.
   if (r.schema === 4 && Array.isArray(r.items)) {
@@ -300,6 +302,12 @@ export function normalizeLibraryItem(raw: unknown, id?: string): (ProjectionItem
   const [item] = normalizeCurrentItem({ ...r, id: id ?? r.id })
   return item ? { ...item, order: num(r.order, 0) } : null
 }
+/**
+ * A forecast as written to its file: schema 4 with an empty `items`, plus `itemIds`. An older build
+ * reads that as a forecast with no projections and leaves the file alone; it would rewrite a
+ * schema it doesn't know (with a made-up default projection). This build tells the two apart by `itemIds`.
+ */
+const forecastFile = (f: ProjectionFile) => ({ ...storedForecast(f), schema: 4, items: [] })
 const itemFile = (item: ProjectionItem, order: number): ProjectionItemFile => ({ ...stripOrder(item), schema: 1, order })
 const stripOrder = (i: ProjectionItem & { order?: number }): ProjectionItem => {
   const { order: _o, ...rest } = i
@@ -480,7 +488,8 @@ async function loadFrom(store: Store) {
     const raw = await readSafe(m.id)
     if (!raw) continue
     const p = normalizeProjection(raw, { id: m.id.slice(PROJECTIONS_PREFIX.length) })
-    if ((raw as { schema?: unknown }).schema !== 5) old.push({ f: p, updatedAt: m.updatedAt })
+    // Older forecasts (no itemIds) hold their projections: split them into the library.
+    if (p.items.length || !Array.isArray((raw as { itemIds?: unknown }).itemIds)) old.push({ f: p, updatedAt: m.updatedAt })
     else list.push(p)
   }
   if (old.length) {
@@ -491,14 +500,14 @@ async function loadFrom(store: Store) {
     }
     libItems.push(...added)
     for (const [i, f] of forecasts.entries()) {
-      await store.writeJSON(projectionId(f.id), storedForecast(f), { updatedAt: old[i].updatedAt })
+      await store.writeJSON(projectionId(f.id), forecastFile(f), { updatedAt: old[i].updatedAt })
       list.push(f)
     }
     logDebug(`Moved ${added.length} projection(s) from ${old.length} forecast(s) into the projection library`)
   }
   if (!list.length) {
     const p = defaultProjection()
-    await store.writeJSON(projectionId(p.id), storedForecast(p), { updatedAt: DEFAULT_TIME })
+    await store.writeJSON(projectionId(p.id), forecastFile(p), { updatedAt: DEFAULT_TIME })
     list.push(p)
   }
   library.value = libItems
@@ -562,7 +571,7 @@ async function deleteRecord(at: string) {
 async function saveProjection(next: ProjectionFile) {
   const p = normalizeProjection(storedForecast(next), { id: next.id })
   forecastFiles.value = [...forecastFiles.value.filter((x) => x.id !== p.id), p]
-  await getStore().writeJSON(projectionId(p.id), storedForecast(p))
+  await getStore().writeJSON(projectionId(p.id), forecastFile(p))
 }
 
 /** A new forecast, empty or picking the same projections as another; selected straight away. */
@@ -733,7 +742,7 @@ export function parseImportText(text: string): ImportBundle {
   const freezeWith = importedRecs.length ? importedRecs : records.value
   // A forecast that still holds its projections goes in as schema 4: loading moves them to the library.
   const addProjection = (p: ProjectionFile) =>
-    add(projectionId(p.id), p.items.length ? { ...storedForecast(p), schema: 4, items: p.items } : storedForecast(p))
+    add(projectionId(p.id), p.items.length ? { ...storedForecast(p), schema: 4, items: p.items, itemIds: undefined } : forecastFile(p))
   let kind: ImportBundle['kind']
 
   if (TRANSFER_APPS.includes(String(parsed.app))) {

@@ -103,7 +103,8 @@ OPFS root
 │                               + deleted: { id → deletedAt } (delete markers)
 ├── files/
 │   ├── records/<YYYY-MM-DDTHH-MM-SS>.<rev>.json   one BalanceRecord per moment
-│   ├── projections/<id>.<rev>.json one ProjectionFile per projection
+│   ├── projections/<id>.<rev>.json one forecast (ProjectionFile, schema 5: picks projections by id)
+│   ├── items/<id>.<rev>.json       one projection of the library (ProjectionItemFile)
 │   └── template.<rev>.json         TemplateFile
 └── tmp/                        scratch, emptied on start
 ```
@@ -253,11 +254,18 @@ either opens `ItemizePanel`, and Save in the panel only changes the draft row. E
 keeps its rows' `items`; `fill` for a new record drops them (each statement is its own breakdown).
 Future's list marks linked items
 "Recurring · linked to Past" with a `describeLink` line; `ProjectionPanel` shows their amount locked.
-Future = forecast picker + **Edit** / **New** / **Duplicate** → `ForecastPanel` (Duplicate opens it as a
-new draft copied from the selected forecast: new forecast and projection ids, "… copy"; stored on Create); `ForecastChart` (a one-day-wide stacked bar on
+Future = forecast picker + **Edit** / **New** / **Duplicate** → `ForecastPanel` (name, start lines, **projections ticked one by one
+from the library**, days ahead; Duplicate opens a new draft picking the same projections, "… copy"; stored on Create);
+the forecast itself is `ForecastCard` (headline, from-line, `ForecastChart`, legend, day presets), shared with Present's
+`ForecastPeek` (under Net equity: the selected forecast as `ForecastChart` `bare` — lines only, range from the lines,
+no axes / bars / legend / readout — expanding in place into `ForecastCard`; open state in localStorage
+`pocket-master:present-forecast`); `ForecastChart` (a one-day-wide stacked bar on
 each day any projection changes the total — day-over-day differences of `project().contributions` — with
 the forecast total, starting balance included, as a step line — flat between event days, vertical on
-each — past records leading in); projections list + **Add** → `ProjectionPanel`
+each — past records leading in); the **projection library** list (every projection; ones the forecast on screen doesn't
+pick are dimmed; "In <forecasts>" under each; drag reorders the library; colours by library index, the same in every
+forecast) + **Add** → `ProjectionPanel` (also **Add to forecasts**: forecast chips, several at once; Delete names the
+forecasts that lose it)
 (name with the type beside it; Recurring: Every · Unit · Starting, then the amount; One-time: Amount ·
 Date — with type and Unit as `WheelPicker`s (ported from the bitcoin-explorer metric
 panel: one row at rest, a 3D drum overlay while touched, native scroll-snap; it changes only on
@@ -363,6 +371,20 @@ All sums in integer cents.
 - **`scheduledCents(s0, s1)`**, window (s0, s1]: signed recurring items on their clamped day (day 31 →
   last day); `inRecord` items count once at the start of each month after s0's month; signed one-time
   items on their date.
+- **Projection library** (v0.25.0, `lib/library.ts`): each projection is its own file `items/<id>`
+  (`{ schema: 1, order, ...item }`); a **forecast** (`ProjectionFile`, schema 5) is `{ id, name, start,
+  horizonDays, itemIds[] }`, picking projections one by one (no "all"); its file is written as `schema: 4`
+  with an empty `items` plus `itemIds` (`forecastFile`), so an older build reads an empty forecast and doesn't
+  rewrite it; this build recognises the shape by `itemIds`. In memory `useTracker` keeps the
+  forecast files and the library apart and exposes each forecast with `items` filled in
+  (`resolveForecast`, library order), so `project()` and the charts are unchanged. Writes: `saveItem(item,
+  forecastIds?)` (+ `setMembership`), `deleteItem` (out of every forecast too), `reorderItems`.
+  **Migration:** a forecast of schema ≤ 4 holds its items; loading splits them into the library once
+  (`splitForecasts`: identical projections across forecasts become one, `itemKey` = everything but the id;
+  ids kept unless taken), rewriting the forecast as schema 5, both with the old file's change time.
+  Backups: transfer **format 4** adds `items` and writes forecasts with `itemIds`; older formats import as
+  schema-4 forecasts, split on load. The merge review shows each projection on its own line
+  (`"projection" "Rent": "…"`) and a forecast's `"projections picked": N`. Before v0.25.0:
 - **Forecasts** (`ProjectionFile`, schema 4): `{ id, name, start, horizonDays, items[] }`. `start` is
   `{ mode: 'all' }` (net equity) or `{ mode: 'lines', names }`: the starting total is the sum of
   those lines in the latest record (`startValueCents`). Items (*projections*) are **plain amounts**:

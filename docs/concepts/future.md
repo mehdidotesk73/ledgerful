@@ -1,6 +1,8 @@
 # Future
 
-A **forecast** shows where some of your money is heading. It starts from your **latest record** and adds up its **projections**: the things you expect to come in or go out.
+A **forecast** shows where some of your money is heading. It starts from your **latest record** and adds up the **projections** it picks: the things you expect to come in or go out.
+
+Projections live on their own, in one list (the **library**), and each forecast picks the ones it adds up. One Rent projection can be in several forecasts: change it once, and every forecast that picks it follows.
 
 ## The chart
 
@@ -20,13 +22,15 @@ Pick one from **Forecast** at the top. You can keep several, for example:
 - **Everything**: all lines of your latest record (net equity), with pay, rent and spending.
 - **Checking**: just checking (and maybe your cards), to see how checking swings during the month.
 
-**Edit** changes the forecast's name, which lines of your latest record it starts from, and how many days ahead it runs. **Delete** is there too. **New** makes a new forecast and opens it for editing. **Duplicate** does the same with a copy of the forecast you're looking at, its projections included, named "… copy": change what you like, then **Create**. Both editors sit at the bottom of the screen, so you can watch the chart change as you go. Nothing is kept until you tap **Save** or **Create**.
+**Edit** changes the forecast's name, which lines of your latest record it starts from, **which projections it adds up** (tick them one by one), and how many days ahead it runs. **Delete** is there too. **New** makes a new forecast and opens it for editing. **Duplicate** does the same with a copy of the forecast you're looking at, picking the same projections, named "… copy": change what you like, then **Create**. Both editors sit at the bottom of the screen, so you can watch the chart change as you go. Nothing is kept until you tap **Save** or **Create**.
 
 ## Projections
 
 A projection is an amount you expect. Usually you type it in: look at the **Past** tab (Timeseries, Averages, Rates), decide what you expect, and enter it here. Or let Past work it out for you (see **Linked to Past** below).
 
-Tap **Add** to make one, or tap a projection to change it. To change the order, drag a projection by its grip (⋮⋮) on the left, or focus the grip and use the arrow keys. The order is saved, and the chart's colours follow it. Next to the name, pick the type:
+The **Projections** list shows all of them. Ones the forecast on screen doesn't pick are dimmed, and under each it says which forecasts it's in.
+
+Tap **Add** to make one (it starts in the forecast on screen), or tap a projection to change it. In the editor, **Add to forecasts** picks which forecasts add it up, several at once. **Delete** removes it from the list and from every forecast that picks it, and says which first. To change the order, drag a projection by its grip (⋮⋮) on the left, or focus the grip and use the arrow keys. The order is saved, and the chart's colours follow it, the same in every forecast. Next to the name, pick the type:
 
 - **Recurring**: an amount that repeats **every N days, weeks, months or years**, starting on a date you pick. For months and years, the start date's day is used each time; days past a month's end land on its last day. For example: pay +$3,200 every month on the 2nd, rent ($2,030) every month on the 1st, card spending ($50) every day.
 - **One-time**: an amount on one date, e.g. a trip ($800) on Mar 3.
@@ -46,6 +50,6 @@ On the Past tab, **Project this** (under Averages and Rates) makes a Recurring p
 
 Its card says *Recurring · linked to Past* and, in one line, what it's measured from, e.g. *Amex's average daily change, falling days only, over the past 90 days*. The amount is **worked out again whenever your records change**, so it follows your latest spending.
 
-The amount is locked. You can still change the name, how often it repeats and when it starts. To measure something else, **Remove** it and make a new one from Past.
+The amount is locked. You can still change the name, how often it repeats, when it starts and which forecasts it's in. To measure something else, **Delete** it and make a new one from Past.
 
 This is a guide, not a promise. It's only as good as the projections you've entered.

@@ -78,6 +78,11 @@ describe('projections (every old shape becomes plain amounts)', () => {
     expect(normalizeProjection(cur, {}, [])).toEqual({ ...cur, schema: 5, itemIds: [] })
   })
 
+  it('reads the stored shape (schema 4, empty items, itemIds) as picking from the library', () => {
+    const file = { schema: 4, id: 'f', name: 'F', start: { mode: 'all' }, horizonDays: 90, items: [], itemIds: ['a'] }
+    expect(normalizeProjection(file, {}, [])).toEqual({ schema: 5, id: 'f', name: 'F', start: { mode: 'all' }, horizonDays: 90, itemIds: ['a'], items: [] })
+  })
+
   it('reads a schema 5 forecast: the projections it picks, by id', () => {
     const cur = { schema: 5, id: 'f', name: 'F', start: { mode: 'all' }, horizonDays: 90, itemIds: ['a', 'b', 'a', 7] }
     expect(normalizeProjection(cur, {}, [])).toEqual({ schema: 5, id: 'f', name: 'F', start: { mode: 'all' }, horizonDays: 90, itemIds: ['a', 'b'], items: [] })
