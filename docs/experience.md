@@ -423,6 +423,33 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.23.0 — 2026-12-01
+- **Added:** itemization categories in Past: Timeseries shows them (dashed) under a **Categories**
+  legend section; Averages adds a categories donut. Balance sheets (Present and a past record) end
+  with a Lines donut and, if itemized, a Categories donut.
+- **Changed:** tapping a record in Past opens it read only (`RecordView`); **Edit** on its balance
+  sheet opens the editor. Present: **Edit latest** is gone (the balance sheet's **Edit** does it),
+  **+ New record** is a full-width bar, and Net equity is one card with its "as of / change" in a
+  right-hand column; tapping it shows Total owned + Total owed on one row (hidden by default).
+- **Changed:** the footer is one row: build · Reload latest on the left, View logs · App/Tab on the
+  right, with thin dividers. Donuts: title and collapse button share a header row; the divider runs
+  the widget's full height, collapsed too. Donut legends sit in a scrolling panel beside the donut, as tall as it, and can be tucked
+  away (`pocket-master:donut-legend` remembers it as the default for new donuts).
+- **Fixed:** with a record open (view or editor), the page behind scrolled instead of the record:
+  `<html>` is the page's scroller (it has `overflow-x: hidden`), so locking only `<body>` didn't stop
+  it, and the sheet's body needed `min-height: 0` to shrink and scroll inside the flex column.
+- **Fixed (from the user's iPhone and Mac screenshots):** the record view still cut off the donuts
+  and showed a sideways scrollbar. Its panel was class `.sheet`, and Vue's scoped styles also reach a
+  child component's root, which for `BalanceSheet` is `.card.sheet`, so the card itself became a
+  full-height, clipped flex box. Renamed the panel `.panel`. The test now checks that the last donut
+  can be scrolled into view, the card isn't clipped and nothing scrolls sideways, at iPhone and
+  desktop sizes. **Lesson:** don't reuse a class name a child component uses on its root.
+- **Rules (user, 2026-12-01):** a category is one series across all lines; a record without it is
+  interpolated (straight line), not $0; only an entered 0 is 0. A "last itemized record per month"
+  rule was proposed first and rejected: a mid-month breakdown is the spending up to that date, just
+  like the balance. A payoff record with no items doesn't reset categories to 0 either (chosen:
+  always interpolate). Rates stays lines only for now.
+
 ### v0.22.0 — 2026-12-01
 - **Added:** itemize a record line by category (`RecordLine.items`, `lib/itemize.ts`,
   `ItemizePanel.vue`), in the record sheet: **Itemize** under each name, or a preview of the

@@ -40,15 +40,16 @@ the user types. Single user, device-local (OPFS files), no accounts, no network 
 
 Three tabs, **Past · Present · Future** (default Present):
 
-- **Present** (`TodayView`) — three stacked `StatCard`s (Net equity with an "as of / change"
-  description, Total owned, Total owed; no forecast here), the latest balance sheet, **+ New record** / **Edit
-  latest** (`RecordModal`: rows prefilled from the latest record, ± toggle, drag to reorder, date +
+- **Present** (`TodayView`) — a Net equity `StatCard` ("as of / change" in a right-hand column; tap it
+  to show Total owned + Total owed on one row, hidden by default; no forecast here), a full-width
+  **+ New record**, and the latest balance sheet with **Edit** in its corner (`RecordModal`: rows prefilled from the latest record, ± toggle, drag to reorder, date +
   time, "Save as template"; an amount can be a formula like `=(1000+500)/2`, typed via the ƒ button: the
   line keeps `formula`, `amount` is its result), and a backup nudge after two weeks without an export.
 - **Past** (`HistoryView`) — one chart card with four views: **Totals** (net equity line, owned /
   owed dots), **Timeseries** (every line, tap to hide), **Averages** (donut of each line's average
   over a `WindowPicker` window, tap a line to leave it out), **Rates** (one candle per day, by date,
-  from `dailyCandles`). Then the records table; tap a record to edit or delete it.
+  from `dailyCandles`); categories from itemized lines join Timeseries and Averages. Then the records
+  table; tap a record to see it (`RecordView`, read only), **Edit** there to change or delete it.
 - **Future** (`FutureView`) — pick a **forecast** (Edit / New / Duplicate; a stored `ProjectionFile`: name, which lines of
   the latest record it starts from, days ahead), see its chart (`ForecastChart`: a bar on each day
   something happens, the running total as a step line, past records leading in), and its
@@ -70,11 +71,11 @@ The entire app is wrapped in a compact top bar and a footer docked to the bottom
 header has the name, an **Update** pill when a newer PWA build is live, and the look controls —
 dark/light and ▾ the looks; Records import/export, always open; Settings with the money unit; an App section with Install app in any browser tab; About), the Past · Present · Future
 tabs, and Help (the conceptual-docs modal). A newer build shows as an accent dot on ☰. The app name is a visually hidden `h1` (it shows in the menu, the welcome
-screen and under the Home Screen icon). The **footer** is one row, the build commit on the left and
-**App** or **Tab** on the right (with "Saving…" / "Save failed" only while true), each a `TapTip`
-whose pop-up holds the details (build date and up-to-date status; app or which browser's tab,
-persistent or not, data size); below it two small
-pills, "View logs" (the debug log opens upward inside the footer, with copy) and "Reload latest". See `docs/system-design.md` §2.
+screen and under the Home Screen icon). The **footer** is one row of two groups with thin dividers:
+left, the build commit · "Reload latest"; right, "View logs" (the debug log opens upward inside the
+footer, with copy) · **App** or **Tab** (with "Saving…" / "Save failed" only while true). The build
+and App / Tab labels are `TapTip`s whose pop-ups hold the details (build date and up-to-date status;
+app or which browser's tab, persistent or not, data size). See `docs/system-design.md` §2.
 
 The user previews on a **phone** (mobile Safari), so favour mobile-friendly layouts and remember there's no dev console on device — see Debugging below.
 
@@ -192,7 +193,7 @@ src/
     SideMenu.vue           ☰ drawer (header: Update pill + look controls; Records → Import / Export; Settings → Unit; App → Install app; About)
     InfoTip.vue            ⓘ button that shows / hides an explanation (chart notes, linked amounts)
     TapTip.vue             a tappable label with a small pop-up of details (footer build / save state)
-    StatCard.vue           minimal figure card: optional title, the label (the figure, large), optional description
+    StatCard.vue           minimal figure card: optional title, the label (the figure, large), description in a right column; toggleable
     WelcomeScreen.vue      landing / welcome: what the app is + data privacy; first open, and ☰ → About
     ProjectFromPast        (in features/tracker) the Past → linked projection panel
 .claude/skills/

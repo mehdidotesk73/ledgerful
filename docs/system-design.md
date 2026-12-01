@@ -52,7 +52,7 @@ This is the shell that wraps every page/tab. It provides version checking, updat
 ### Key Features
 
 1. **Top bar** (one sticky row, since v0.17.3) — ☰ menu (left; an accent dot on it when a new version is detected, and an **Update** pill in the side menu's header between the name and the look controls), the Past · Present · Future tabs, Help (right). The side menu has no ✕: a tap outside it or Esc closes it. The app title is a visually hidden `h1`; the look controls (dark/light + ▾ list of looks) sit in the side menu's header, next to ✕. The side menu's sections are always open (no collapsing).
-2. **Footer** — docked to the bottom of the screen (`position: fixed`; `.app` keeps bottom padding for it; the footer itself never clips, so the `TapTip` pop-ups can open above it; the log opens upward and scrolls in its own box, max 55dvh). One row: build commit (left) and **App** or **Tab** (right), preceded by "Saving…" or "Save failed" only while that's true, each a `TapTip` with the details (build date + version status; app or which browser's tab, persistent or not in plain words, data size); then "View logs" and "Reload latest" as small pills (`.foot-pill`; not `.pill`, which is the tab bar's slider)
+2. **Footer** — docked to the bottom of the screen (`position: fixed`; `.app` keeps bottom padding for it; the footer itself never clips, so the `TapTip` pop-ups can open above it; the log opens upward and scrolls in its own box, max 55dvh). One row of two groups, thin dividers (`.foot-sep`) between their items. Left, about this build: the build commit (a `TapTip`: build date + version status) · **Reload latest**. Right, about this device: **View logs** · **App** or **Tab** (preceded by "Saving…" or "Save failed" only while that's true; a `TapTip`: app or which browser's tab, persistent or not in plain words, data size, sync). The buttons are small pills (`.foot-pill`; not `.pill`, which is the tab bar's slider)
 3. **Debug panel** — collapsible log of on-screen messages (no console on mobile)
 4. **Help modal** — renders markdown docs from `docs/concepts/*.md`
 5. **Update detection** — background check against live origin, prompts user when new build is available
@@ -70,7 +70,7 @@ This is the shell that wraps every page/tab. It provides version checking, updat
 - **Footer:** `build <id> · <time>`, then `· up to date` or `· <commit> is live`.
 - **Header:** "Update available" shows when the status is `update-ready`; its popover lists the
   running build and the live one.
-- **"Reload latest"** checks again first. If `current`, it says "Already on the latest build ✓" and
+- **"Reload latest"** checks again first. If `current`, it says "Up to date ✓" and
   stops. Otherwise it calls `reloadLatest()` from `src/pwa.ts`, which unregisters the service
   worker, deletes every Cache Storage entry, and `location.replace`s with `?fresh=<ts>` (stripped
   again in `main.ts`). A polite `updateServiceWorker(true)` + reload often replays the old bundle on
@@ -238,6 +238,10 @@ stay true: the app's only network request is its own `version.json` / service-wo
 Explanations (each Past chart's note, the linked-amount note) sit behind `components/InfoTip.vue`, an ⓘ
 button whose text takes its own line in a wrapping flex row. A linked item's type shows as a fixed
 "Recurring" tag; its amount label reads "Amount each time · linked to Past".
+**Record view** (v0.23.0): tapping a record in Past's table opens `RecordView` (read only:
+`BalanceSheet` in a full-screen sheet, no footer; the sheet's **Edit** → `RecordModal`). `BalanceSheet` takes `editable` (shows **Edit** in its top-right corner, emits `edit`); Present uses it in place of the old Edit latest button. `BalanceSheet` (Present and
+`RecordView`) ends with a **Lines** donut (each non-zero line, signed, sized by |amount|) and, if
+itemized, a **Categories** donut (`recordCategories`) with the not-itemized amount under it.
 **Itemizing** (v0.22.0): edited **only in the record sheet** (`RecordModal`); Present's
 `BalanceSheet` is read only: an itemized line ("N items") is a button that opens to `categoryTotals`
 and the gap, other lines aren't tappable. `ItemizePanel` is a
@@ -290,6 +294,23 @@ the field again, all in the same tick (a `nextTick` refocus left the number keyp
 swallowed taps on ƒ's left half.
 
 ## §4a — History analysis (`src/lib/analysis.ts`)
+
+**Categories** (v0.23.0, from itemized lines): one category spans all lines (items matched
+case-insensitively and added up across lines). A category **missing from a record is unknown there,
+not $0**: its value runs in a straight line between the records around it; only an entered 0 is 0.
+- `categorySeries(records)`: a point at each record that has the category → Timeseries (dashed, after
+  the lines; `LineChart` joins the points, which draws the straight-line gaps).
+- `categoryMix(records, window)`: average over the window's records, a missing one counted at its
+  interpolated value (`categoryAtRecords`, by `atNum`); records before the first or after the last
+  known value don't count → Averages' second donut. Rates: lines only.
+- `recordCategories(record)`: one record's categories merged across lines (`categoryTotals`) and the
+  not-itemized gap of its itemized lines → the balance sheet's categories donut.
+- `DonutChart`: two columns, each a header row then its body: `title` ("Lines", "Categories") over
+  the donut, the collapse button at the left of the legend's header (a divider runs the legend column's full height;
+  the legend is as tall as the donut, scrolls; two lines per row:
+  name, then amount · share). Collapsed, only the button stays (localStorage `pocket-master:donut-legend`).
+- Colours: `features/tracker/chartColors.ts` (`useChartColors`): lines take `colorFor(i)`, categories
+  the colours after them, the same in every chart.
 
 Pure functions over records for the Past tab's chart card (tabs: Totals, Timeseries, Averages, Rates) (tests in `analysis.test.ts`). A line missing
 from a record counts as $0 there.

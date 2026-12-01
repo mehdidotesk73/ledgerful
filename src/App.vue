@@ -242,58 +242,62 @@ function openHelp() {
     </div>
 
     <footer class="debug">
-      <!-- version on the left, save state on the right; tap either for the details -->
+      <!-- One row. Left: this build (tap for details) and Reload latest. Right: View logs and
+           where the app runs + save state (tap for details). Thin dividers between the items. -->
       <div class="status-row">
-        <TapTip align="left" :label="`Build ${buildId}`">
-          build {{ buildId }}<span v-if="updateAvailable" class="dot" aria-hidden="true"></span>
-          <template #tip>
-            <span>Built {{ buildTime }}</span>
-            <span v-if="versionStatus === 'current'">Up to date</span>
-            <span v-else-if="updateAvailable">{{ published?.commit ?? 'A newer build' }} is ready: tap Reload latest</span>
-            <span v-else>Checking for updates…</span>
-          </template>
-        </TapTip>
-        <TapTip align="right" :label="statusLabel">
-          <span v-if="saveNote" class="save-state" :class="store.saveState">{{ saveNote }} ·</span>
-          {{ whereLabel }}<span v-if="syncState.status === 'connected'" class="sync-mark" aria-hidden="true"> · ⇄</span>
-          <template #tip>
-            <span>{{ store.health.installed ? 'Running as the installed app.' : `Running in a ${browser.name} tab.` }}</span>
-            <span>{{
-              store.health.persisted
-                ? 'Persistent: the browser has promised to keep your files.'
-                : store.health.persisted === false
-                  ? 'Not persistent: the browser may clear your files when the device runs low on space.'
-                  : 'The browser doesn’t say whether it will keep your files.'
-            }}</span>
-            <span>Your data: {{ dataLabel }}</span>
-            <span v-if="syncState.status !== 'unpaired'">Sync: {{ syncState.note || `paired with ${syncInfo().peer?.name}` }}</span>
-            <span v-if="saveNote">{{ store.saveState === 'error' ? 'The last change couldn’t be saved: see View logs.' : 'Saving a change…' }}</span>
-          </template>
-        </TapTip>
-      </div>
-      <div class="debug-bar">
-        <button
-          class="foot-pill logs-btn"
-          :class="{ 'has-errors': errorCount > 0 }"
-          @click="showDebug = !showDebug"
-        >
-          {{ showDebug ? 'Hide logs' : 'View logs' }}
-          <span v-if="errorCount" class="err-count">{{ errorCount }}</span>
-        </button>
-
-        <button
-          class="foot-pill"
-          :class="{ 'update-ready': updateAvailable }"
-          @click="onReloadLatest"
-        >
-          {{
-            alreadyLatest
-              ? 'Already on the latest build ✓'
-              : updateAvailable
-                ? 'Update ready — Reload'
-                : 'Reload latest'
-          }}
-        </button>
+        <div class="foot-group">
+          <TapTip align="left" :label="`Build ${buildId}`">
+            build {{ buildId }}<span v-if="updateAvailable" class="dot" aria-hidden="true"></span>
+            <template #tip>
+              <span>Built {{ buildTime }}</span>
+              <span v-if="versionStatus === 'current'">Up to date</span>
+              <span v-else-if="updateAvailable">{{ published?.commit ?? 'A newer build' }} is ready: tap Reload latest</span>
+              <span v-else>Checking for updates…</span>
+            </template>
+          </TapTip>
+          <span class="foot-sep" aria-hidden="true"></span>
+          <button
+            class="foot-pill"
+            :class="{ 'update-ready': updateAvailable }"
+            @click="onReloadLatest"
+          >
+            {{
+              alreadyLatest
+                ? 'Up to date ✓'
+                : updateAvailable
+                  ? 'Update ready · Reload'
+                  : 'Reload latest'
+            }}
+          </button>
+        </div>
+        <div class="foot-group">
+          <button
+            class="foot-pill logs-btn"
+            :class="{ 'has-errors': errorCount > 0 }"
+            @click="showDebug = !showDebug"
+          >
+            {{ showDebug ? 'Hide logs' : 'View logs' }}
+            <span v-if="errorCount" class="err-count">{{ errorCount }}</span>
+          </button>
+          <span class="foot-sep" aria-hidden="true"></span>
+          <TapTip align="right" :label="statusLabel">
+            <span v-if="saveNote" class="save-state" :class="store.saveState">{{ saveNote }} ·</span>
+            {{ whereLabel }}<span v-if="syncState.status === 'connected'" class="sync-mark" aria-hidden="true"> · ⇄</span>
+            <template #tip>
+              <span>{{ store.health.installed ? 'Running as the installed app.' : `Running in a ${browser.name} tab.` }}</span>
+              <span>{{
+                store.health.persisted
+                  ? 'Persistent: the browser has promised to keep your files.'
+                  : store.health.persisted === false
+                    ? 'Not persistent: the browser may clear your files when the device runs low on space.'
+                    : 'The browser doesn’t say whether it will keep your files.'
+              }}</span>
+              <span>Your data: {{ dataLabel }}</span>
+              <span v-if="syncState.status !== 'unpaired'">Sync: {{ syncState.note || `paired with ${syncInfo().peer?.name}` }}</span>
+              <span v-if="saveNote">{{ store.saveState === 'error' ? 'The last change couldn’t be saved: see View logs.' : 'Saving a change…' }}</span>
+            </template>
+          </TapTip>
+        </div>
       </div>
 
       <p v-if="needsInstallWarning" class="storage-warn">
@@ -699,13 +703,6 @@ function openHelp() {
   margin-right: auto;
 }
 
-.debug-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
 /* the update dot on the menu button */
 .menu-btn {
   position: relative;
@@ -726,10 +723,25 @@ function openHelp() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.25rem;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
   color: var(--text-muted);
   font-size: 0.72rem;
+}
+
+/* A group of footer items (left: build + reload; right: logs + app/tab), divided by thin lines. */
+.foot-group {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.foot-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--border);
+  flex-shrink: 0;
 }
 
 .sync-mark {
