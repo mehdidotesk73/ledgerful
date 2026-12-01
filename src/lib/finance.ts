@@ -10,6 +10,7 @@
 // All arithmetic is in integer cents. Amounts are signed everywhere:
 // positive = money you have / money coming in, negative = owed / going out.
 
+import type { LineItem } from './itemize'
 import {
   type ISODate,
   type LocalDateTime,
@@ -35,6 +36,8 @@ export interface RecordLine {
   amount: number
   /** As typed, e.g. "=(1000+500)/2", when the amount came from a formula; `amount` holds its result (with the row's sign). */
   formula?: string
+  /** A breakdown of the amount by category (lib/itemize.ts). The amount stays the truth; items explain it. */
+  items?: LineItem[]
 }
 
 export interface BalanceRecord {

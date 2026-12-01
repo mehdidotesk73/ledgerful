@@ -132,6 +132,19 @@ describe('records', () => {
     expect(normalizeRecord({ date: '2026-11-02', left: 1, lines: [{ id: 'a', name: 'A', amount: -5 }] })?.left).toBe(-5)
     expect(normalizeRecord({ date: 'nope', lines: [] })).toBeNull()
   })
+
+  it('keeps a line\'s breakdown, drops bad items, and leaves totals to the line amounts', () => {
+    const r = normalizeRecord({
+      at: '2026-11-30T23:59:00',
+      lines: [
+        { id: 'x', name: 'Amex', amount: -804.15, items: [{ id: 'g', category: 'Groceries', amount: -210 }, { category: '', amount: -1 }] },
+        { id: 'c', name: 'Checking', amount: 1000, items: 'nonsense' },
+      ],
+    })!
+    expect(r.lines[0].items).toEqual([{ id: 'g', category: 'Groceries', amount: -210 }])
+    expect('items' in r.lines[1]).toBe(false)
+    expect(r.left).toBe(195.85)
+  })
 })
 
 describe('default template', () => {

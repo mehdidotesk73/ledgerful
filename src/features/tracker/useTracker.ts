@@ -36,6 +36,7 @@ import {
 } from '../../lib/finance'
 import { resolveLinks } from '../../lib/analysis'
 import { isFormula } from '../../lib/formula'
+import { knownCategories, normalizeItems } from '../../lib/itemize'
 import { type LegacyItem, type LegacyRecurring, type RateStart, type RecurringValue, everydayItem, freezeItems } from '../../lib/legacy'
 import { atKey, isISODate, isLocalDateTime, localFromISO, roundMoney, today } from '../../lib/money'
 import { type ImportResult, Store, getStore, init } from '../../lib/storage/store'
@@ -359,6 +360,9 @@ export function normalizeRecord(raw: unknown): BalanceRecord | null {
     }
     // A formula is kept as typed; the stored amount stays the truth for totals.
     if (typeof l.formula === 'string' && isFormula(l.formula)) line.formula = l.formula.trim()
+    // A breakdown by category: optional, so no schema bump (older builds just ignore it).
+    const items = normalizeItems(l.items, newId)
+    if (items) line.items = items
     return line
   })
   // Totals are recomputed rather than trusted.
@@ -735,6 +739,8 @@ function exportText(): { text: string; bytes: number } {
 const latest = computed(() => records.value[records.value.length - 1] ?? null)
 const previous = computed(() => records.value[records.value.length - 2] ?? null)
 const recordTimes = computed(() => new Set(records.value.map((r) => r.at)))
+/** Categories used in itemizations so far, most used first (suggestions while itemizing). */
+const categories = computed(() => knownCategories(records.value))
 const knownLines = computed(() => lineNames(records.value))
 const selected = computed(() => projections.value.find((p) => p.id === selectedId.value) ?? projections.value[0])
 
@@ -757,6 +763,7 @@ export function useTracker() {
     latest,
     previous,
     recordTimes,
+    categories,
     knownLines,
     currentProjection,
     projectFor,
