@@ -29,8 +29,6 @@ const PAIR_WINDOW_MS = 3 * 60_000
 const LOOK_WINDOW_MS = 3 * 60_000
 const ATTEMPT_MS = 20_000
 const PUSH_DELAY_MS = 800
-/** After a search gives up, try again this often while the app is on screen. */
-const RETRY_MS = 4 * 60_000
 
 export interface Peer {
   id: string
@@ -231,11 +229,7 @@ function candidates(sdp: string | undefined): string {
 function newPeerConnection(): RTCPeerConnection {
   // No ICE servers: local network addresses only (same Wi-Fi), nothing relayed.
   const c = new RTCPeerConnection({ iceServers: [] })
-  c.addEventListener('iceconnectionstatechange', () => {
-    trace(`connection ${c.iceConnectionState}`)
-    // A dropped network (Wi-Fi off, out of range): close now rather than wait for the channel to time out.
-    if (c === pc && (c.iceConnectionState === 'failed' || c.iceConnectionState === 'closed')) dropped()
-  })
+  c.addEventListener('iceconnectionstatechange', () => trace(`connection ${c.iceConnectionState}`))
   return c
 }
 
@@ -390,7 +384,13 @@ function attach(dc: RTCDataChannel) {
   syncState.note = `Connected to ${saved.peer?.name ?? 'your other device'}.`
   dc.addEventListener('message', (e) => void onMessage(e.data))
   dc.addEventListener('close', () => {
-    if (channel === dc) dropped()
+    channel = null
+    pc?.close()
+    pc = null
+    if (saved.peer) {
+      syncState.status = 'idle'
+      syncState.note = `${saved.peer.name} disconnected.`
+    }
   })
   send({ t: 'state', state: getStore().syncState() })
 }
@@ -441,25 +441,6 @@ async function onMessage(raw: unknown) {
   }
 }
 
-/** The connection went away: tidy up and, while on screen, start looking again shortly. */
-function dropped() {
-  trace('disconnected')
-  try {
-    channel?.close()
-    pc?.close()
-  } catch {
-    /* already closed */
-  }
-  channel = null
-  pc = null
-  if (!saved.peer) return
-  syncState.status = 'idle'
-  syncState.note = `${saved.peer.name} disconnected. Looking again…`
-  setTimeout(() => {
-    if (document.visibilityState === 'visible') startLooking()
-  }, 2000)
-}
-
 /** A local save: push it to the other device shortly (one round trip). */
 function onLocalChange() {
   if (applying || !channel) return
@@ -484,15 +465,6 @@ export function startSync() {
     }
   }
   document.addEventListener('visibilitychange', onVisible)
-  // Back online (Wi-Fi on again): look right away.
-  window.addEventListener('online', () => {
-    trace('back online')
-    if (document.visibilityState === 'visible') startLooking()
-  })
-  // A search that gave up tries again every few minutes while the app is on screen.
-  setInterval(() => {
-    if (saved.peer && !channel && !looking && document.visibilityState === 'visible') startLooking()
-  }, RETRY_MS)
   if (saved.peer) startLooking()
 }
 
