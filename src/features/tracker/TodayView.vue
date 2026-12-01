@@ -67,7 +67,7 @@ const exportNudge = computed(() => {
           <StatCard v-for="s in totals" :key="s.title" v-bind="s" size="sm" />
         </div>
       </div>
-      <button class="btn btn-prominent btn-fill new-bar" @click="openNew">+ New record</button>
+      <button class="btn btn-sm btn-prominent btn-fill new-bar" @click="openNew">+ New record</button>
       <BalanceSheet :record="latest" editable @edit="openEdit" />
     </template>
 

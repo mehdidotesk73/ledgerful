@@ -430,6 +430,11 @@ on focus, and reject more than two decimals instead of rounding them away.
   old `.btn.primary`, `.ghost`, `.icon-btn`, `.foot-pill`, chart `.chip`s and `.tog`s, ✕ buttons,
   panel buttons and the menu's buttons. Compact buttons are 28px, like the reference the user sent.
 - **Removed:** per-component button styles (each screen had its own sizes and borders).
+- **Changed:** + New record is compact (still prominent, full width).
+- **Fixed:** the top bar didn't match the page in Fog, Graphite, Navy and the default dark look: it was
+  painted with `--bg`, but the page is `--bg-image` over `--bg`, and those looks' images tint or
+  lighten the top of the page. Each look now has `--bar-bg`, the page's colour at the top of the
+  screen (measured within 1–2 steps in every look); the bar stays solid so it still hides the pattern.
 
 ### v0.23.0 — 2026-12-01
 - **Added:** itemization categories in Past: Timeseries shows them (dashed) under a **Categories**

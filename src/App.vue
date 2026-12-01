@@ -364,11 +364,9 @@ function openHelp() {
   gap: 0.4rem;
   padding: 0.35rem 0;
   margin-bottom: 0.6rem;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  /* each look's --bar-bg is the page's colour at the top, so the bar matches it but hides the pattern */
+  background: var(--bar-bg, var(--bg));
 }
-
 
 .bar-left {
   position: relative;

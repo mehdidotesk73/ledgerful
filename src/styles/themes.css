@@ -69,6 +69,8 @@
 
   /* page backdrop (body): a soft sage glow from the top left */
   --bg-image: radial-gradient(900px 500px at 15% -10%, rgba(180, 200, 170, 0.08), transparent 60%);
+  /* the top bar: solid, the page's colour at the top of the screen (covers the pattern) */
+  --bar-bg: #1a1e1a;
 
   /* "Paper": the inside of the editor + preview panes. Never pure white. */
   --paper-bg: #181c19;
@@ -163,6 +165,8 @@
   --shadow: 0 12px 32px rgba(70, 58, 40, 0.18);
 
   --bg-image: radial-gradient(rgba(40, 36, 30, 0.07) 1px, transparent 1px) 0 0 / 18px 18px;
+  /* the top bar: solid, the page's colour at the top of the screen (covers the pattern) */
+  --bar-bg: var(--bg);
 
   --paper-bg: #faf9f6;
   --paper-head: #f3f1ec;
@@ -224,6 +228,8 @@
   --accent-amber: #d6b26a;
   --overlay-bg: rgba(29, 30, 33, 0.94);
   --bg-image: linear-gradient(180deg, #1c1d20, #141517);
+  /* the top bar: solid, the page's colour at the top of the screen (covers the pattern) */
+  --bar-bg: #1c1d20;
   --paper-bg: #1d1e21;
   --paper-head: #222326;
   --paper-text: #d9d7d2;
@@ -264,6 +270,8 @@
   --accent-amber: #d9b46c;
   --overlay-bg: rgba(14, 15, 19, 0.94);
   --bg-image: radial-gradient(1200px 600px at 50% -25%, rgba(214, 190, 140, 0.08), transparent 60%);
+  /* the top bar: solid, the page's colour at the top of the screen (covers the pattern) */
+  --bar-bg: var(--bg);
   --paper-bg: #0e0f13;
   --paper-head: #121318;
   --paper-text: #d8d3c8;
@@ -304,6 +312,8 @@
   --accent-amber: #d6b880;
   --overlay-bg: rgba(12, 20, 35, 0.94);
   --bg-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.016) 0 1px, transparent 1px 8px), linear-gradient(180deg, #0b1322, #070c17);
+  /* the top bar: solid, the page's colour at the top of the screen (covers the pattern) */
+  --bar-bg: #0b1322;
   --paper-bg: #0c1423;
   --paper-head: #101929;
   --paper-text: #dcd8cf;
@@ -362,6 +372,8 @@
   --backdrop: rgba(40, 50, 64, 0.28);
   --shadow: 0 12px 32px rgba(40, 50, 64, 0.18);
   --bg-image: linear-gradient(180deg, #eef0f3, #e2e6ea);
+  /* the top bar: solid, the page's colour at the top of the screen (covers the pattern) */
+  --bar-bg: #eef0f3;
   --paper-bg: #f7f8fa;
   --paper-head: #eef1f4;
   --paper-text: #2a2f36;
