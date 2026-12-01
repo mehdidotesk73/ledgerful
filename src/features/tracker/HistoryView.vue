@@ -154,7 +154,7 @@ function onAdded(forecast: string) {
 
       <section class="card charts">
         <div class="tabs-row" role="tablist" aria-label="Chart">
-          <button v-for="v in VIEWS" :key="v.id" role="tab" class="chip" :aria-selected="view === v.id" :class="{ on: view === v.id }" @click="view = v.id">
+          <button v-for="v in VIEWS" :key="v.id" role="tab" class="btn btn-sm btn-pill btn-ghost" :aria-selected="view === v.id" :class="{ on: view === v.id }" @click="view = v.id">
             {{ v.label }}
           </button>
         </div>
@@ -170,7 +170,7 @@ function onAdded(forecast: string) {
             <div class="legend-sec">
               <h3 class="sec-title">Lines</h3>
               <div class="toggles" role="group" aria-label="Lines to show">
-                <button v-for="n in names" :key="n" class="tog" :class="{ off: hidden.includes(`line:${n}`) }" :aria-pressed="!hidden.includes(`line:${n}`)" @click="toggle(`line:${n}`)">
+                <button v-for="n in names" :key="n" class="btn btn-sm btn-pill btn-ghost tog" :class="{ off: hidden.includes(`line:${n}`) }" :aria-pressed="!hidden.includes(`line:${n}`)" @click="toggle(`line:${n}`)">
                   <span class="sw" :style="{ background: lineColor(n) }"></span>{{ n }}
                 </button>
               </div>
@@ -178,7 +178,7 @@ function onAdded(forecast: string) {
             <div v-if="catNames.length" class="legend-sec">
               <h3 class="sec-title">Categories</h3>
               <div class="toggles" role="group" aria-label="Categories to show">
-                <button v-for="n in catNames" :key="n" class="tog" :class="{ off: hidden.includes(`cat:${n}`) }" :aria-pressed="!hidden.includes(`cat:${n}`)" @click="toggle(`cat:${n}`)">
+                <button v-for="n in catNames" :key="n" class="btn btn-sm btn-pill btn-ghost tog" :class="{ off: hidden.includes(`cat:${n}`) }" :aria-pressed="!hidden.includes(`cat:${n}`)" @click="toggle(`cat:${n}`)">
                   <span class="sw dash" :style="{ background: categoryColor(n) }"></span>{{ n }}
                 </button>
               </div>
@@ -204,7 +204,7 @@ function onAdded(forecast: string) {
             <DonutChart title="Categories" :slices="catSlices" centre-label="Itemized" :centre-value="fmtMoney(catTotal, { whole: true })" @toggle="toggleCat" />
           </template>
           <div class="foot">
-            <button class="btn small-btn" :disabled="!mixSlices.some((s) => !s.off)" @click="projectAverage"><Link2 class="ic" aria-hidden="true" />Project this</button>
+            <button class="btn btn-sm btn-tag" :disabled="!mixSlices.some((s) => !s.off)" @click="projectAverage"><Link2 class="ic" aria-hidden="true" />Project this</button>
             <InfoTip label="About Averages">
               Each line's average across {{ mix.count }} record{{ mix.count === 1 ? '' : 's' }}<template v-if="mix.from">
                 ({{ fmtDate(mix.from, { short: true }) }} – {{ fmtDate(mix.to!, { short: true }) }})</template
@@ -225,14 +225,14 @@ function onAdded(forecast: string) {
               <option v-for="n in names" :key="n" :value="n">{{ n }}</option>
             </select>
             <div class="side" role="radiogroup" aria-label="Show">
-              <button v-for="s in (['both', 'up', 'down'] as const)" :key="s" role="radio" class="chip" :aria-checked="rateShow === s" :class="{ on: rateShow === s }" @click="rateShow = s">
+              <button v-for="s in (['both', 'up', 'down'] as const)" :key="s" role="radio" class="btn btn-sm btn-pill btn-ghost" :aria-checked="rateShow === s" :class="{ on: rateShow === s }" @click="rateShow = s">
                 {{ s === 'both' ? 'Both' : s === 'up' ? 'Rising' : 'Falling' }}
               </button>
             </div>
           </div>
           <CandleChart :candles="candles" :show="rateShow" />
           <div class="foot">
-            <button class="btn small-btn" @click="projectRate"><Link2 class="ic" aria-hidden="true" />Project this</button>
+            <button class="btn btn-sm btn-tag" @click="projectRate"><Link2 class="ic" aria-hidden="true" />Project this</button>
             <InfoTip label="About Rates">
             One candle per day, from the previous day's close to this day's: green if it went up, red if it went down. A day with records closes at its last record, and its records show as the wick. Days between records (lighter) move at the even daily rate from one record day to the next. Tap a candle to read it. For a card, going up means you owe less.
               <b>Project this</b> makes a forecast projection from this line's daily change.
@@ -241,7 +241,7 @@ function onAdded(forecast: string) {
         </template>
         <p v-if="added" class="added small" role="status">
           Added to <b>{{ added }}</b>. Its amount follows your records.
-          <button class="btn small-btn" @click="emit('open-future')">See it in Future</button>
+          <button class="btn btn-sm btn-tag" @click="emit('open-future')">See it in Future</button>
         </p>
       </section>
 
@@ -294,12 +294,6 @@ function onAdded(forecast: string) {
 </template>
 
 <style scoped>
-.small-btn {
-  min-height: 36px;
-  padding: 0 0.7rem;
-  font-size: 0.88rem;
-  gap: 0.3rem;
-}
 
 .ic {
   width: 1rem;
@@ -344,27 +338,9 @@ function onAdded(forecast: string) {
   gap: 0.3rem;
 }
 
-.chip,
-.tog {
-  min-height: 32px;
-  padding: 0 0.7rem;
-  border: 1px solid var(--btn-border);
-  background: var(--btn-bg);
-  color: var(--btn-text);
-  border-radius: var(--btn-radius);
-  font-weight: 550;
-  font-size: 0.8rem;
-}
 
-.chip.on {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-}
 
 .tog {
-  display: inline-flex;
-  align-items: center;
   gap: 0.35rem;
 }
 

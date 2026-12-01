@@ -83,13 +83,13 @@ const share = (s: DonutSlice) => (s.off || !size.value ? '' : `${((Math.abs(s.am
       <div class="head">
         <button
           type="button"
-          class="hide"
+          class="btn btn-sm btn-plain btn-icon hide"
           :aria-expanded="legendOpen"
           :aria-label="legendOpen ? 'Hide the legend' : 'Show the legend'"
           @click="legendOpen = !legendOpen"
         >
-          <PanelRightClose v-if="legendOpen" class="hide-ic" aria-hidden="true" />
-          <PanelRightOpen v-else class="hide-ic" aria-hidden="true" />
+          <PanelRightClose v-if="legendOpen" aria-hidden="true" />
+          <PanelRightOpen v-else aria-hidden="true" />
         </button>
       </div>
       <ul v-if="legendOpen" class="legend" aria-label="Tap a line to leave it out or bring it back">
@@ -179,28 +179,8 @@ svg {
   border-left: 1px solid var(--line);
 }
 
-.hide {
-  display: grid;
-  place-items: center;
-  width: var(--head);
-  height: var(--head);
-  padding: 0;
-  border: none;
-  border-radius: 0.4rem;
-  background: none;
-  color: var(--mute);
-}
 
-.hide:hover,
-.hide:focus-visible {
-  color: var(--ink);
-  background: var(--panel-2);
-}
 
-.hide-ic {
-  width: 1.05rem;
-  height: 1.05rem;
-}
 
 .legend {
   list-style: none;

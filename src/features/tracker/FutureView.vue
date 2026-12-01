@@ -261,9 +261,9 @@ const rows = computed(() =>
           <option v-if="forecastEdit?.isNew" :value="forecastEdit.draft.id">{{ forecastEdit.draft.name || 'New forecast' }}</option>
         </select>
       </label>
-      <button class="btn small-btn" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
-      <button class="btn small-btn" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
-      <button class="btn small-btn" :disabled="!selected" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
+      <button class="btn btn-sm btn-tag" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
+      <button class="btn btn-sm btn-tag" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
+      <button class="btn btn-sm btn-tag" :disabled="!selected" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
     </div>
 
     <section v-if="shown" class="card" :class="{ previewing: forecastEdit || itemEdit }">
@@ -314,7 +314,7 @@ const rows = computed(() =>
     <section v-if="shown" class="card items">
       <div class="items-head">
         <h2>Projections</h2>
-        <button class="btn small-btn" :disabled="!!forecastEdit" @click="addProjection"><Plus class="ic" aria-hidden="true" />Add</button>
+        <button class="btn btn-sm btn-tag" :disabled="!!forecastEdit" @click="addProjection"><Plus class="ic" aria-hidden="true" />Add</button>
       </div>
       <ul v-if="rows.length" class="list">
         <li
@@ -418,17 +418,7 @@ const rows = computed(() =>
 }
 
 /* Compact buttons for this tab's toolbar and the projections header. */
-.small-btn {
-  min-height: 36px;
-  padding: 0 0.7rem;
-  font-size: 0.88rem;
-  gap: 0.3rem;
-}
 
-.forecast-bar .small-btn {
-  min-height: 36px;
-  padding: 0 0.6rem;
-}
 
 .ic {
   width: 1rem;

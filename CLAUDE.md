@@ -236,8 +236,20 @@ package-lock.json              committed — CI runs `npm ci` and needs it
 - **Projections are a guide, not advice.** Keep that wording in the UI.
 - **Never commit personal figures** (balances, pay) — they're entered in the app.
 - **Mobile-first:** the user is on a phone. Keep controls tappable.
-- **Buttons:** `.btn` (matte, outlined), `.icon-btn` (icon only, no outline or background; used
-  for ☰ and Help), footer `.foot-pill`. Don't name a class `.pill`: that's the tab bar's slider.
+- **Buttons:** one system in `styles/vars.css`: `.btn` plus one choice from each row. Pick the look by
+  the button's job, not by taste:
+
+  | Choice | Options (default first) | Use |
+  |---|---|---|
+  | Size | regular (44px) · `.btn-sm` compact (28px) · `.btn-lg` (52px) | compact for in-card and footer actions |
+  | Shape | square, small radius · `.btn-pill` | pill for footer buttons, tabs, toggles |
+  | Look | tag (tint + border) · `.btn-prominent` · `.btn-ghost` · `.btn-plain` | prominent = the one main action (Save, + New record); tag = secondary (Edit, Project this, Delete); ghost = tabs, toggles, footer; plain = icon-only (☰, Help, ✕) |
+  | Width | fit to label · `.btn-fill` | fill for a screen's main bar button |
+
+  Plus `.btn-icon` (square, icon only), `.danger` (red text; the tints follow it), and `.on` /
+  `aria-selected` for the selected tab. Tints are mixed from the text colour, so they work in every
+  look. Don't add per-component button styles; don't name a class `.pill` (the tab bar's slider).
+  Segmented controls (window picker, unit, Before / After, the look switcher) are not buttons here.
 
 ## Debugging on device (no console)
 

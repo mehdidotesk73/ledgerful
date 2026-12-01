@@ -170,8 +170,8 @@ async function add() {
     </template>
 
     <template #footer>
-      <button class="btn ghost" @click="emit('cancel')">Cancel</button>
-      <button class="btn primary" @click="add">Add to forecast</button>
+      <button class="btn btn-ghost" @click="emit('cancel')">Cancel</button>
+      <button class="btn btn-prominent" @click="add">Add to forecast</button>
     </template>
   </DockPanel>
 </template>

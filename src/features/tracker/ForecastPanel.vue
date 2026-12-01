@@ -98,21 +98,21 @@ function remove() {
     <div class="field">
       <span>Days ahead</span>
       <div class="days">
-        <button v-for="h in HORIZON_PRESETS" :key="h" class="chip" :class="{ on: draft.horizonDays === h }" @click="setDays(h)">{{ h }}</button>
+        <button v-for="h in HORIZON_PRESETS" :key="h" class="btn btn-sm btn-pill btn-ghost" :class="{ on: draft.horizonDays === h }" @click="setDays(h)">{{ h }}</button>
         <input class="input num" type="number" inputmode="numeric" min="1" :max="MAX_HORIZON_DAYS" :value="draft.horizonDays"
           aria-label="Days ahead" @change="setDays(($event.target as HTMLInputElement).value)" />
       </div>
     </div>
 
     <div v-if="!isNew" class="more">
-      <button class="btn danger" :disabled="!canDelete" @click="remove">{{ confirmDelete ? 'Tap again to delete' : 'Delete forecast' }}</button>
+      <button class="btn btn-tag danger" :disabled="!canDelete" @click="remove">{{ confirmDelete ? 'Tap again to delete' : 'Delete forecast' }}</button>
     </div>
     <p v-if="!isNew && !canDelete" class="muted small">This is your only forecast, so it can't be deleted.</p>
     <p v-if="error" class="err small" role="alert">{{ error }}</p>
 
     <template #footer>
-      <button class="btn ghost" @click="emit('cancel')">Cancel</button>
-      <button class="btn primary" @click="save">{{ isNew ? 'Create' : 'Save' }}</button>
+      <button class="btn btn-ghost" @click="emit('cancel')">Cancel</button>
+      <button class="btn btn-prominent" @click="save">{{ isNew ? 'Create' : 'Save' }}</button>
     </template>
   </DockPanel>
 </template>
@@ -191,20 +191,7 @@ function remove() {
   gap: 0.3rem;
 }
 
-.chip {
-  min-height: 38px;
-  border: 1px solid var(--btn-border);
-  border-radius: var(--btn-radius);
-  background: var(--btn-bg);
-  color: var(--btn-text);
-  font-weight: 550;
-}
 
-.chip.on {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-}
 
 .more {
   display: flex;

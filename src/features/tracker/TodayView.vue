@@ -67,7 +67,7 @@ const exportNudge = computed(() => {
           <StatCard v-for="s in totals" :key="s.title" v-bind="s" size="sm" />
         </div>
       </div>
-      <button class="btn primary new-bar" @click="openNew">+ New record</button>
+      <button class="btn btn-sm btn-prominent btn-fill new-bar" @click="openNew">+ New record</button>
       <BalanceSheet :record="latest" editable @edit="openEdit" />
     </template>
 
@@ -83,7 +83,7 @@ const exportNudge = computed(() => {
           earlier ones are your past, and Future looks ahead from the latest one.
         </InfoTip>
       </div>
-      <button class="btn primary" @click="openNew">+ New record</button>
+      <button class="btn btn-prominent" @click="openNew">+ New record</button>
       <p class="muted small hint">Have a backup? Open the menu (☰, top left) → Records → Import.</p>
     </section>
 
@@ -106,7 +106,6 @@ const exportNudge = computed(() => {
 
 /* + New record: a full-width bar */
 .new-bar {
-  width: 100%;
   margin-bottom: 1rem;
 }
 

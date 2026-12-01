@@ -42,7 +42,7 @@ const currentDocContent = computed(() => docs[currentDoc.value] ?? docs['overvie
 <template>
   <div v-if="open" class="modal-overlay" @click="$emit('close')">
     <div class="modal-content" role="dialog" aria-modal="true" aria-label="Help" @click.stop>
-      <button class="close-btn" @click="$emit('close')" aria-label="Close">✕</button>
+      <button class="btn btn-plain btn-icon close-btn" @click="$emit('close')" aria-label="Close">✕</button>
 
       <div class="modal-body">
         <div class="doc-content">
@@ -149,20 +149,13 @@ function formatTabName(key: string): string {
 
 .close-btn {
   position: absolute;
-  top: 0.8rem;
-  right: 0.8rem;
+  top: 0.5rem;
+  right: 0.5rem;
   z-index: 101;
-  background: none;
-  border: none;
-  font-size: 1.5rem;
-  cursor: pointer;
   color: var(--text-muted);
-  padding: 0.25rem;
+  font-size: 1.3rem;
 }
 
-.close-btn:hover {
-  color: var(--text);
-}
 
 .modal-body {
   display: flex;

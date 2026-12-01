@@ -49,7 +49,7 @@ const catsTotal = computed(() => catSlices.value.filter((s) => !s.off).reduce((t
   <section class="card sheet">
     <div class="head">
       <h2>Balance sheet <span class="muted small">· {{ fmtDateTime(record.at) }}</span></h2>
-      <button v-if="editable" class="btn edit" @click="emit('edit')"><Pencil class="edit-ic" aria-hidden="true" />Edit</button>
+      <button v-if="editable" class="btn btn-sm btn-tag edit" @click="emit('edit')"><Pencil aria-hidden="true" />Edit</button>
     </div>
 
     <template v-for="g in groups" :key="g.title">
@@ -114,16 +114,8 @@ const catsTotal = computed(() => catSlices.value.filter((s) => !s.off).reduce((t
 
 .edit {
   flex-shrink: 0;
-  min-height: 34px;
-  padding: 0 0.7rem;
-  gap: 0.3rem;
-  font-size: 0.88rem;
 }
 
-.edit-ic {
-  width: 0.95rem;
-  height: 0.95rem;
-}
 
 .group {
   margin: 1rem 0 0.3rem !important;

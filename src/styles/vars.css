@@ -119,34 +119,49 @@ a:hover {
   font-size: 0.85rem;
 }
 
-/* Buttons: matte, like the editor's UiButton (flat fill, hairline border, no
-   glow), from the look's --btn-* tokens; phone-height so they're easy to tap. */
+/* Buttons: one base, four independent choices (see CLAUDE.md "Buttons").
+     size   .btn-lg · regular (default) · .btn-sm (compact)
+     shape  square, small radius (default) · .btn-pill
+     look   .btn-prominent (solid: the one main action) · .btn-tag (tint + border: secondary actions)
+            · .btn-ghost (tint, no border: toggles, tabs, footer) · .btn-plain (transparent: icon only)
+     width  fit to label (default) · .btn-fill (fit to space)
+   plus .btn-icon (square, icon only) and .danger (red text; tints follow it).
+   Tag / ghost tints are mixed from the text colour, so they work in every look and in red. */
 .btn {
-  min-height: var(--tap);
-  padding: 0 1rem;
-  border-radius: var(--btn-radius);
-  border: 1px solid var(--btn-border);
-  background: var(--btn-bg);
+  --h: 44px;
+  --px: 1rem;
+  --fs: 0.95rem;
+  --r: var(--btn-radius);
+  min-height: var(--h);
+  padding: 0 var(--px);
+  border-radius: var(--r);
+  border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  background: color-mix(in srgb, currentColor 9%, transparent);
   color: var(--btn-text);
+  font: inherit;
+  font-size: var(--fs);
   font-weight: 550;
+  line-height: 1.2;
   letter-spacing: 0.005em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
   white-space: nowrap;
+  cursor: pointer;
   transition:
     background-color 0.12s ease,
-    border-color 0.12s ease;
+    border-color 0.12s ease,
+    color 0.12s ease;
 }
 
 .btn:not(:disabled):hover {
-  background: var(--btn-bg-hover);
-  border-color: var(--btn-border-hover);
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  border-color: color-mix(in srgb, currentColor 36%, transparent);
 }
 
 .btn:not(:disabled):active {
-  background: var(--btn-bg-press);
+  background: color-mix(in srgb, currentColor 21%, transparent);
 }
 
 .btn:focus-visible {
@@ -154,65 +169,96 @@ a:hover {
   outline-offset: 2px;
 }
 
-/* Icon-only button: no outline, no background, just the icon (a soft tint on hover / press).
-   Size it where it's used; the tap area should stay at least 40px. */
-.icon-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: none;
-  color: var(--ink);
-}
-
-.icon-btn:hover,
-.icon-btn:active {
-  background: var(--panel-2);
-}
-
-.icon-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 .btn:disabled {
   opacity: 0.45;
+  cursor: default;
 }
 
-.btn.primary {
-  background: var(--btn-primary-bg);
+/* size */
+.btn-lg {
+  --h: 52px;
+  --px: 1.35rem;
+  --fs: 1.05rem;
+}
+
+.btn-sm {
+  --h: 28px;
+  --px: 0.6rem;
+  --fs: 0.8rem;
+  --r: calc(var(--btn-radius) * 0.85);
+  gap: 0.3rem;
+}
+
+.btn svg,
+.btn svg.ic {
+  width: 1.1em;
+  height: 1.1em;
+  flex-shrink: 0;
+}
+
+/* shape */
+.btn-pill {
+  --r: 999px;
+}
+
+/* look (tag is the default; say it anyway where it's meant) */
+.btn-ghost {
+  border-color: transparent;
+}
+
+.btn-ghost:not(:disabled):hover {
+  border-color: transparent;
+}
+
+.btn-plain {
+  border-color: transparent;
+  background: transparent;
+}
+
+.btn-plain:not(:disabled):hover {
+  border-color: transparent;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.btn-prominent {
   border-color: var(--btn-primary-bg);
+  background: var(--btn-primary-bg);
   color: var(--btn-primary-text);
 }
 
-.btn.primary:not(:disabled):hover {
-  background: var(--btn-primary-hover);
+.btn-prominent:not(:disabled):hover {
   border-color: var(--btn-primary-hover);
+  background: var(--btn-primary-hover);
 }
 
-.btn.primary:not(:disabled):active {
+.btn-prominent:not(:disabled):active {
   background: var(--btn-primary-press);
+}
+
+/* width */
+.btn-fill {
+  width: 100%;
+}
+
+/* icon only: as wide as it is tall */
+.btn-icon {
+  width: var(--h);
+  padding: 0;
+}
+
+/* a selected tab / option (.on, aria-selected): prominent, hovered or not */
+.btn.on,
+.btn.on:not(:disabled):hover,
+.btn.on:not(:disabled):active,
+.btn[aria-selected='true'],
+.btn[aria-selected='true']:not(:disabled):hover {
+  border-color: var(--btn-primary-bg);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 
 .btn.danger {
   color: var(--negative);
-}
-
-.btn.ghost {
-  background: transparent;
-  border-color: transparent;
-}
-
-.btn.ghost:not(:disabled):hover {
-  background: var(--btn-bg-hover);
-  border-color: var(--btn-border);
-}
-
-.btn.block {
-  width: 100%;
 }
 
 .input,

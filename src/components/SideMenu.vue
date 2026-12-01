@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
     <nav v-if="open" ref="panel" class="drawer" aria-label="Menu">
       <div class="top">
         <span class="title">Ledgerful</span>
-        <button v-if="updateAvailable" class="update" title="A newer version is ready" @click="emit('update')">
+        <button v-if="updateAvailable" class="btn btn-sm btn-pill btn-prominent update" title="A newer version is ready" @click="emit('update')">
           <RefreshCw class="ic" aria-hidden="true" />Update
         </button>
         <div class="top-right">
@@ -152,8 +152,8 @@ onBeforeUnmount(() => {
       <section class="section">
         <h2 class="section-head">Records</h2>
         <div class="section-body">
-          <button class="tag-btn" @click="emit('import')"><Upload class="ic" aria-hidden="true" />Import</button>
-          <button class="tag-btn" @click="emit('export')"><Download class="ic" aria-hidden="true" />Export</button>
+          <button class="btn btn-sm btn-tag" @click="emit('import')"><Upload class="ic" aria-hidden="true" />Import</button>
+          <button class="btn btn-sm btn-tag" @click="emit('export')"><Download class="ic" aria-hidden="true" />Export</button>
         </div>
       </section>
 
@@ -202,7 +202,7 @@ onBeforeUnmount(() => {
         <h2 class="section-head">Sync</h2>
         <div class="section-body sync-body">
           <p class="sync-note">{{ syncLine }}</p>
-          <button class="tag-btn" @click="emit('sync')">
+          <button class="btn btn-sm btn-tag" @click="emit('sync')">
             <ArrowLeftRight class="ic" aria-hidden="true" />{{ syncState.status === 'unpaired' ? 'Pair a device' : 'Sync' }}
           </button>
         </div>
@@ -212,7 +212,7 @@ onBeforeUnmount(() => {
       <section v-if="!inApp" class="section">
         <h2 class="section-head">App</h2>
         <div class="section-body">
-          <button class="tag-btn" @click="install">
+          <button class="btn btn-sm btn-tag" @click="install">
             <MonitorDown class="ic" aria-hidden="true" />Install app
           </button>
         </div>
@@ -256,25 +256,9 @@ onBeforeUnmount(() => {
 }
 
 .update {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  min-height: 28px;
   margin: 0 auto 0 0.5rem;
-  padding: 0 0.7rem;
-  border: 1px solid var(--btn-primary-bg);
-  border-radius: 999px;
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
 }
 
-.update .ic {
-  width: 0.95rem;
-  height: 0.95rem;
-}
 
 .top-right {
   display: flex;
@@ -497,26 +481,8 @@ onBeforeUnmount(() => {
 }
 
 /* Small tag buttons, matte like the rest. */
-.tag-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  height: 32px;
-  padding: 0 0.65rem;
-  border: 1px solid var(--btn-border);
-  border-radius: var(--btn-radius);
-  background: var(--btn-bg);
-  color: var(--btn-text);
-  font-size: 0.8rem;
-  font-weight: 550;
-}
 
-.tag-btn:hover {
-  background: var(--btn-bg-hover);
-  border-color: var(--btn-border-hover);
-}
 
-.tag-btn:focus-visible,
 .section-head:focus-visible,
 .x:focus-visible {
   outline: 2px solid var(--accent);

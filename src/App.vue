@@ -195,7 +195,7 @@ function openHelp() {
       <h1 class="sr-only">Ledgerful</h1>
       <div class="bar-left">
         <button
-          class="icon-btn menu-btn"
+          class="btn btn-plain btn-icon menu-btn"
           :aria-label="updateAvailable ? 'Menu (an update is ready)' : 'Menu'"
           title="Menu"
           :aria-expanded="showMenu"
@@ -220,7 +220,7 @@ function openHelp() {
         </button>
       </div>
       </nav>
-      <button class="icon-btn" aria-label="Help" title="Help" @click="openHelp">
+      <button class="btn btn-plain btn-icon" aria-label="Help" title="Help" @click="openHelp">
         <CircleHelp class="ic" aria-hidden="true" />
       </button>
     </header>
@@ -257,8 +257,8 @@ function openHelp() {
           </TapTip>
           <span class="foot-sep" aria-hidden="true"></span>
           <button
-            class="foot-pill"
-            :class="{ 'update-ready': updateAvailable }"
+            class="btn btn-sm btn-pill btn-ghost"
+            :class="{ 'btn-prominent': updateAvailable }"
             @click="onReloadLatest"
           >
             {{
@@ -272,7 +272,7 @@ function openHelp() {
         </div>
         <div class="foot-group">
           <button
-            class="foot-pill logs-btn"
+            class="btn btn-sm btn-pill btn-ghost logs-btn"
             :class="{ 'has-errors': errorCount > 0 }"
             @click="showDebug = !showDebug"
           >
@@ -309,7 +309,7 @@ function openHelp() {
           <span class="muted">
             {{ debugState.logs.length }} {{ debugState.logs.length === 1 ? 'entry' : 'entries' }}
           </span>
-          <button class="foot-pill" @click="copyLog">
+          <button class="btn btn-sm btn-pill btn-ghost" @click="copyLog">
             {{ copied ? 'Copied ✓' : 'Copy log' }}
           </button>
         </div>
@@ -364,11 +364,9 @@ function openHelp() {
   gap: 0.4rem;
   padding: 0.35rem 0;
   margin-bottom: 0.6rem;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  /* each look's --bar-bg is the page's colour at the top, so the bar matches it but hides the pattern */
+  background: var(--bar-bg, var(--bg));
 }
-
 
 .bar-left {
   position: relative;
@@ -801,30 +799,8 @@ function openHelp() {
 
 
 /* footer actions: small rounded pills (not .pill: that's the tab bar's slider) */
-.foot-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  padding: 0 0.75rem;
-  border: 1px solid var(--btn-border);
-  border-radius: 999px;
-  background: var(--btn-bg);
-  color: var(--btn-text);
-  font: inherit;
-  font-size: 0.74rem;
-  font-weight: 550;
-}
 
-.foot-pill:hover {
-  background: var(--btn-bg-hover);
-  border-color: var(--btn-border-hover);
-}
 
-.foot-pill.update-ready {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-}
 
 .debug-log {
   list-style: none;

@@ -66,7 +66,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         </ul>
       </section>
 
-      <button class="btn primary go" @click="emit('close')">{{ first ? 'Get started' : 'Back to Ledgerful' }}</button>
+      <button class="btn btn-prominent go" @click="emit('close')">{{ first ? 'Get started' : 'Back to Ledgerful' }}</button>
     </div>
   </div>
 </template>
