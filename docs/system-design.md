@@ -238,6 +238,14 @@ stay true: the app's only network request is its own `version.json` / service-wo
 Explanations (each Past chart's note, the linked-amount note) sit behind `components/InfoTip.vue`, an ⓘ
 button whose text takes its own line in a wrapping flex row. A linked item's type shows as a fixed
 "Recurring" tag; its amount label reads "Amount each time · linked to Past".
+**Itemizing** (v0.22.0): `BalanceSheet` lines are buttons that open one at a time to show
+`categoryTotals` and the gap, with **Itemize / Edit breakdown** (emits `itemize`; `TodayView` opens
+`ItemizePanel` and saves the latest record with `saveRecord(at, lines, at)`). `ItemizePanel` is a
+`DockPanel` draft (`draftKey: 'itemize'`): category (a `datalist` of `knownCategories`, most used
+first) + `SignedMoneyInput` (sign defaults to the line's) per row, and line / itemized / not
+itemized in the summary. In `RecordModal`, a focused name turns ✕ into ≡ (like ƒ for amounts, kept
+600 ms after blur), and an itemized row shows "N items · X not itemized" under it. Editing a record
+keeps its rows' `items`; `fill` for a new record drops them (each statement is its own breakdown).
 Future's list marks linked items
 "Recurring · linked to Past" with a `describeLink` line; `ProjectionPanel` shows their amount locked.
 Future = forecast picker + **Edit** / **New** / **Duplicate** → `ForecastPanel` (Duplicate opens it as a
@@ -317,6 +325,12 @@ All sums in integer cents.
   asset, negative = liability. No line kinds. A line may carry `formula?: string` (as typed, `=…`);
   `amount` is still the stored truth (its result with the row's sign), so totals, charts and
   forecasts never evaluate formulas. `normalizeRecord` keeps `formula` only if it starts with `=`.
+  A line may also carry **`items?: LineItem[]`** (`{ id, category, amount, note? }`, `lib/itemize.ts`):
+  its breakdown by category, signed like the line (a refund the other way). The line amount stays
+  the truth; `itemsGap` = amount − Σ items is shown as "Not itemized". `normalizeItems` keeps items
+  with a category and a finite amount (rounded to cents) and drops the rest; no items → no key.
+  Items live in the record file, so they merge, sync and export with it, and the merge review lists
+  each one (`    "· Groceries": -210.00,`).
   No schema bump: older builds just ignore the field. (Schema 1 had kinds and card share %; `normalizeRecord`
   converts those on load, cards at their share.)
 - **Sheet** (shown as Total owned / Total owed / Net equity): assets = Σ positive lines; liabilities = Σ |negative lines|; left = assets − liabilities.
