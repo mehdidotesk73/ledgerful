@@ -25,7 +25,7 @@ the item-by-item merge (`lib/sync.ts`), is what changesets will apply through.
 | Text renders of the UI | **Deferred option**, only if a decision depends on what is *displayed* (a line toggled off, a chosen window) rather than the data. Built from the same view-models if ever needed. |
 | Screenshots / images | Not planned. Possibly an optional chart-to-image later. |
 | AI writes | **Staged in a changeset**, never written directly. Diff document → Apply / Discard; Undo after Apply. Deletes are highlighted. |
-| Diff computation | **jsondiffpatch** (standard structured-JSON diff; matches array items by id, so a reorder or rename is an edit, not delete + add). Rendered in the app's own style, grouped by record / forecast / projection, not raw JSON paths. |
+| Diff format | **A plain line diff** (built for Merge in v0.20.0, `lib/review.ts`): each item written as JSON-like text, one entry per line, compared with **jsdiff**; a changed value is its old line deleted and its new line added. Shown in a short scrolling panel, + green, − red. (A structured jsondiffpatch view was tried first and read as noise on a phone.) |
 | Itemization vs line total | **(b) The line keeps its own amount; items explain it.** If they don't add up, the gap shows as "Not itemized: $123.40". Fits partial breakdowns and statements that don't match the balance to the cent. |
 | Categories | Free text with suggestions from categories used before (no fixed list). |
 | Where the AI runs | **Open.** Options: in-app with the user's own API key (records go to the AI provider only when the assistant is used; privacy wording must change), a function on the Netlify site holding a key (data passes through the site; API cost on the owner), or outside the app (export → AI → changeset import). Decide in phase 4. |
@@ -69,9 +69,8 @@ user's unit).
 - **Template:** `setTemplate(rows)`.
 - Every write tool validates with the app's own normalizers and adds to one **changeset** (a draft).
   `previewChanges()` returns the diff plus how totals and forecasts would change.
-- **Diff document:** a summary on top ("+12 records, 3 edited, 1 deleted; Oct 31 net equity $59,818 →
-  $60,240"), then each change: additions green, deletions red with strikethrough, edits amber with
-  old → new values.
+- **Diff document:** the Merge review's (`MergeReview.vue`): a summary on top ("+12 records,
+  3 changed, 1 deleted"), then the line diff: additions green, deletions red, context muted.
 - **Apply** writes through the store in one batch (change times from the merge foundation), after a
   snapshot; **Undo** restores it. **Discard** drops the draft.
 
