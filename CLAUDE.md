@@ -209,7 +209,7 @@ src/
     useTutorial.ts         the tour's steps (targets by data-tour attribute, done checks) + the open step
     TutorialGuide.vue      the rotating-gradient ring + the top-right step dialog + the voice mode button; started by Get started and Help → Take the tour
     tour-text.json         the tour's words: shown body + spoken script per step and hint
-  lib/voice/               key.ts (clip name = hash of the script), voice.ts (say / stop, text / both / voice mode)
+  lib/voice/               key.ts (clip name = hash of the script), voice.ts (say / stop, text / voice mode)
 scripts/tour-voice.mjs     records missing tour voice clips (Kokoro, voice Heart) into public/tour-voice/ (npm run voice)
 netlify/plugins/tour-voice records any clip not committed, at build time, with Kokoro kept in Netlify's cache
 .claude/skills/

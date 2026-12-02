@@ -437,8 +437,8 @@ on focus, and reject more than two decimals instead of rounding them away.
 ## Version History
 
 ### v0.28.0 — 2026-12-02
-- **Added:** the tour reads itself aloud. A speaker button on the note cycles Text → Text + voice →
-  Voice (note folded). Each step has a spoken script beside its on-screen text (`tour-text.json`),
+- **Added:** the tour reads itself aloud. A speaker button on the note switches Text ↔ Voice (note
+  folded; a middle "text and voice" mode was dropped as one choice too many). Each step has a spoken script beside its on-screen text (`tour-text.json`),
   written to be heard, with `|` pauses; reading the on-screen text itself sounded stilted.
 - **How:** clips are recorded ahead with Kokoro-82M, voice Heart (Apache-2.0), 48 kbps mono MP3,
   about 1.1 MB for 23 lines, precached. A clip's name is a hash of its script, so new wording means a

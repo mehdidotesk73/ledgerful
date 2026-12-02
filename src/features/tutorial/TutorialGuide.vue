@@ -15,9 +15,9 @@
 // Folded, the dialog becomes a small floating button at the top right with the
 // same gradient ring; tapping it opens the dialog again.
 //
-// The speaker button cycles Text → Text + voice → Voice. With voice on, each new
-// line (a step, a hint, "open Past to carry on") plays its recorded clip
-// (lib/voice); Voice keeps the dialog folded into the button.
+// The speaker button switches Text ↔ Voice. With Voice, each new line (a step, a
+// hint, "open Past to carry on") plays its recorded clip (lib/voice) and the
+// dialog stays folded into the button.
 //
 // While a line plays, the tour holds the user's focus: everything but the part it's
 // about (the step's `focus`, else the ring's target) sits under a light blur that
@@ -40,6 +40,8 @@ interface Ring {
   width: number
   height: number
   radius: string
+  /** Cut where the target scrolls out of sight inside a scrolling box (an editor, a record view). */
+  clip: string
 }
 const ring = ref<Ring | null>(null)
 /** The part in focus, in page coordinates, and the page's size: the blur goes around it. */
@@ -57,6 +59,22 @@ let lastTarget: Element | null = null
 let frame = 0
 /** At the page's top left, where the ring's top / left are counted from. */
 const origin = ref<HTMLElement>()
+
+/** The part of the screen a target can be seen in: the overlap of every box around it that clips. */
+function seenIn(el: HTMLElement): { top: number; left: number; right: number; bottom: number } {
+  const c = { top: -Infinity, left: -Infinity, right: Infinity, bottom: Infinity }
+  for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+    const st = getComputedStyle(n)
+    if (/(auto|scroll|hidden|clip)/.test(st.overflowY + st.overflowX)) {
+      const b = n.getBoundingClientRect()
+      c.top = Math.max(c.top, b.top)
+      c.left = Math.max(c.left, b.left)
+      c.right = Math.min(c.right, b.right)
+      c.bottom = Math.min(c.bottom, b.bottom)
+    }
+  }
+  return c
+}
 
 function visible(el: Element | null): el is HTMLElement {
   if (!(el instanceof HTMLElement)) return false
@@ -125,12 +143,27 @@ function tick() {
   const r = el.getBoundingClientRect()
   const pad = 4
   const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0
+  // Cut the ring where its target is scrolled out of sight (behind an editor's header, say).
+  const c = seenIn(el)
+  const inset = {
+    top: Math.max(0, c.top - (r.top - pad)),
+    right: Math.max(0, r.right + pad - c.right),
+    bottom: Math.max(0, r.bottom + pad - c.bottom),
+    left: Math.max(0, c.left - (r.left - pad)),
+  }
+  const w = r.width + pad * 2
+  const hgt = r.height + pad * 2
+  if (inset.top + inset.bottom >= hgt || inset.left + inset.right >= w) {
+    ring.value = null // scrolled right out of sight
+    return
+  }
   ring.value = {
     top: r.top - o.top - pad,
     left: r.left - o.left - pad,
-    width: r.width + pad * 2,
-    height: r.height + pad * 2,
+    width: w,
+    height: hgt,
     radius: `${radius + pad}px`,
+    clip: Object.values(inset).some((v) => v > 0) ? `inset(${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px)` : 'none',
   }
   // Keep the dialog off the ring: if they'd overlap at the top, the dialog goes to the bottom.
   const b = box.value?.getBoundingClientRect()
@@ -212,7 +245,7 @@ function onQuickNext() {
   if (isLast.value) leave()
   else next()
 }
-const MODE_LABEL: Record<VoiceMode, string> = { text: 'Text only', both: 'Text and voice', voice: 'Voice only' }
+const MODE_LABEL: Record<VoiceMode, string> = { text: 'Text', voice: 'Voice' }
 const nextMode = computed(() => VOICE_MODES[(VOICE_MODES.indexOf(voiceMode.value) + 1) % VOICE_MODES.length])
 /** Tap: the next mode. Turning voice on speaks the line now (the tap is what lets a phone play sound). */
 function cycleVoice() {
@@ -238,7 +271,7 @@ const isLast = computed(() => index.value === STEPS.length - 1)
         v-if="ring"
         class="tour-ring"
         aria-hidden="true"
-        :style="{ top: `${ring.top}px`, left: `${ring.left}px`, width: `${ring.width}px`, height: `${ring.height}px`, borderRadius: ring.radius }"
+        :style="{ top: `${ring.top}px`, left: `${ring.left}px`, width: `${ring.width}px`, height: `${ring.height}px`, borderRadius: ring.radius, clipPath: ring.clip }"
       ></div>
 
       <!-- while a line plays: a light blur around the part in focus takes the taps -->
@@ -274,8 +307,7 @@ const isLast = computed(() => index.value === STEPS.length - 1)
             @click="cycleVoice"
           >
             <VolumeOff v-if="voiceMode === 'text'" aria-hidden="true" />
-            <Volume2 v-else-if="voiceMode === 'both'" aria-hidden="true" />
-            <AudioLines v-else aria-hidden="true" />
+            <Volume2 v-else aria-hidden="true" />
           </button>
           <button
             v-if="!isFirst && !isLast"

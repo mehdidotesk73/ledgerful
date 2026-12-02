@@ -9,14 +9,15 @@
 import { ref } from 'vue'
 import { voiceKey } from './key'
 
-/** Text only, text and voice, or voice only (the tour's note folds away). */
-export type VoiceMode = 'text' | 'both' | 'voice'
-export const VOICE_MODES: VoiceMode[] = ['text', 'both', 'voice']
+/** Text (the note, silent) or voice (read aloud; the tour's note folds away). */
+export type VoiceMode = 'text' | 'voice'
+export const VOICE_MODES: VoiceMode[] = ['text', 'voice']
 
 const KEY = 'pocket-master:voice'
 function readMode(): VoiceMode {
   try {
     const v = localStorage.getItem(KEY)
+    if (v === 'both') return 'voice' // the old "text and voice" mode
     return VOICE_MODES.includes(v as VoiceMode) ? (v as VoiceMode) : 'text'
   } catch {
     return 'text'

@@ -244,7 +244,7 @@ const rows = computed(() =>
   <div ref="top" class="future">
     <!-- forecast -->
     <!-- the forecast: its picker and actions, then its chart, in one container -->
-    <section class="card forecast-box" :class="{ previewing: forecastEdit || itemEdit }">
+    <section class="card forecast-box" data-tour="forecasts" :class="{ previewing: forecastEdit || itemEdit }">
       <SectionHead title="Forecasts">
         <template #action>
           <button class="btn btn-sm btn-tag" data-tour="forecast-new" data-tour-hold @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
@@ -293,7 +293,7 @@ const rows = computed(() =>
     </section>
 
     <!-- projections -->
-    <section class="card items">
+    <section class="card items" data-tour="projections">
       <SectionHead title="Projections">
         <template #action>
           <button class="btn btn-sm btn-tag" data-tour="projection-add" data-tour-hold :disabled="!!forecastEdit" @click="addProjection"><Plus class="ic" aria-hidden="true" />Add</button>

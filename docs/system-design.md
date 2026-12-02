@@ -272,7 +272,8 @@ missing. Clips are committed; the Netlify build plugin
 `netlify/plugins/tour-voice` only checks, and records any missing ones using `.voice-cache` from
 Netlify's build cache, never failing the deploy. In the app, `lib/voice/voice.ts` plays clips through
 one reused `<audio>` (the mode button's tap starts it, which phones require) with a mode in
-localStorage `pocket-master:voice`: text / both / voice (voice keeps the note folded). While a line plays
+localStorage `pocket-master:voice`: text / voice (voice keeps the note folded; an old stored `both` reads as voice). The ring is clipped
+(`clip-path: inset(…)`) to the boxes its target scrolls inside, and hidden when it's scrolled out of sight. While a line plays
 (`speaking`), `TutorialGuide` blurs everything but the part in focus (the step's `focus` selectors,
 else the ring's target; the tab bar for "open <tab>"): four absolutely placed panels in page
 coordinates (z 149, under the ring and the tour's own controls; `backdrop-filter: blur(2px)` +
