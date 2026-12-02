@@ -5,8 +5,14 @@
 // highlighted button works as usual. Every frame it finds the step's target
 // (first of its selectors on screen), follows it, and checks whether the step's
 // action has happened.
+//
+// The ring sits in the page itself (absolute, in page coordinates), so it scrolls
+// with the page and stays glued to its target; only a target inside something
+// fixed or sticky (an editor, the top bar) gets a fixed ring, moved every frame.
+// Folded, the dialog becomes a small floating button at the top right with the
+// same gradient ring; tapping it opens the dialog again.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronDown, X } from '@lucide/vue'
+import { Route, SquareArrowUpRightEnter, X } from '@lucide/vue'
 import { STEPS, TOUR_PARTS, tab, useTutorial } from './useTutorial'
 
 const { step, index, active, isDone, next, back, exit, resume } = useTutorial()
@@ -19,6 +25,8 @@ interface Ring {
   width: number
   height: number
   radius: string
+  /** In something fixed or sticky: position the ring against the screen, not the page. */
+  fixed: boolean
 }
 const ring = ref<Ring | null>(null)
 const atBottom = ref(false)
@@ -26,12 +34,22 @@ const hint = ref('')
 /** The step's tab isn't open: point at the tab instead. */
 const wrongTab = ref(false)
 const box = ref<HTMLElement>()
-/** Folded to its title line, to see what's under it (e.g. the editor's date). Opens again on the next step. */
+/** Folded into the floating button, to see what's under the dialog. Opens again on the next step. */
 const folded = ref(false)
 watch(index, () => (folded.value = false))
 
 let lastTarget: Element | null = null
+let lastFixed = false
 let frame = 0
+
+/** Is it (or something around it) fixed or sticky, i.e. not moving with the page's scroll? */
+function inFixed(el: HTMLElement): boolean {
+  for (let n: HTMLElement | null = el; n && n !== document.body; n = n.parentElement) {
+    const pos = getComputedStyle(n).position
+    if (pos === 'fixed' || pos === 'sticky') return true
+  }
+  return false
+}
 
 function visible(el: Element | null): el is HTMLElement {
   if (!(el instanceof HTMLElement)) return false
@@ -68,13 +86,23 @@ function tick() {
   // A new target: bring it into view if it's off screen.
   if (el !== lastTarget) {
     lastTarget = el
+    lastFixed = inFixed(el)
     const r0 = el.getBoundingClientRect()
     if (r0.top < 60 || r0.bottom > window.innerHeight - 60) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }
   const r = el.getBoundingClientRect()
   const pad = 4
   const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0
-  ring.value = { top: r.top - pad, left: r.left - pad, width: r.width + pad * 2, height: r.height + pad * 2, radius: `${radius + pad}px` }
+  const dx = lastFixed ? 0 : window.scrollX
+  const dy = lastFixed ? 0 : window.scrollY
+  ring.value = {
+    top: r.top + dy - pad,
+    left: r.left + dx - pad,
+    width: r.width + pad * 2,
+    height: r.height + pad * 2,
+    radius: `${radius + pad}px`,
+    fixed: lastFixed,
+  }
   // Keep the dialog off the ring: if they'd overlap at the top, the dialog goes to the bottom.
   const b = box.value?.getBoundingClientRect()
   if (b) {
@@ -107,46 +135,56 @@ const isLast = computed(() => index.value === STEPS.length - 1)
 </script>
 
 <template>
-  <template v-if="active && step">
-    <div
-      v-if="ring"
-      class="tour-ring"
-      aria-hidden="true"
-      :style="{ top: `${ring.top}px`, left: `${ring.left}px`, width: `${ring.width}px`, height: `${ring.height}px`, borderRadius: ring.radius }"
-    ></div>
-    <section ref="box" class="tour-box" :class="{ bottom: atBottom, folded }" role="dialog" aria-live="polite" :aria-label="`Tour: ${step.title}`">
-      <header class="head">
-        <span v-if="step.part" class="count">{{ step.part }} of {{ TOUR_PARTS }}</span>
-        <h2 v-show="!folded" class="title">{{ step.title }}</h2>
-        <button
-          v-if="!isFirst && !isLast"
-          class="btn btn-sm btn-plain btn-icon fold"
-          :aria-label="folded ? 'Show the tour step' : 'Fold the tour step'"
-          :aria-expanded="!folded"
-          @click="folded = !folded"
-        >
-          <ChevronDown :class="{ up: !folded }" aria-hidden="true" />
-        </button>
-        <button v-if="!isFirst && !isLast && !folded" class="btn btn-sm btn-plain btn-icon x" aria-label="Exit tutorial" title="Exit tutorial" @click="exit">
-          <X aria-hidden="true" />
-        </button>
-      </header>
-      <p v-if="body && !folded" class="text">{{ body }}</p>
-      <div v-if="!folded" class="actions">
-        <template v-if="isFirst">
-          <button class="btn btn-sm btn-ghost" @click="exit">Exit tutorial</button>
-          <button class="btn btn-sm btn-prominent" @click="next">Start</button>
-        </template>
-        <template v-else-if="isLast">
-          <button class="btn btn-sm btn-prominent" @click="exit">Done</button>
-        </template>
-        <template v-else>
-          <button class="btn btn-sm btn-ghost" @click="back">Back</button>
-          <button class="btn btn-sm" :class="step.done ? 'btn-ghost' : 'btn-prominent'" @click="next">{{ step.done ? 'Skip' : 'Next' }}</button>
-        </template>
-      </div>
-    </section>
-  </template>
+  <Teleport to="body">
+    <template v-if="active && step">
+      <div
+        v-if="ring"
+        class="tour-ring"
+        :class="{ fixed: ring.fixed }"
+        aria-hidden="true"
+        :style="{ top: `${ring.top}px`, left: `${ring.left}px`, width: `${ring.width}px`, height: `${ring.height}px`, borderRadius: ring.radius }"
+      ></div>
+
+      <!-- folded: a floating button with the same ring; tap to open the step again -->
+      <button v-if="folded" class="tour-fab" :aria-label="`Show the tour step: ${step.title}`" @click="folded = false">
+        <Route aria-hidden="true" />
+        <span v-if="step.part">{{ step.part }} of {{ TOUR_PARTS }}</span>
+      </button>
+
+      <section v-else ref="box" class="tour-box" :class="{ bottom: atBottom }" role="dialog" aria-live="polite" :aria-label="`Tour: ${step.title}`">
+        <header class="head">
+          <span v-if="step.part" class="count">{{ step.part }} of {{ TOUR_PARTS }}</span>
+          <h2 class="title">{{ step.title }}</h2>
+          <button
+            v-if="!isFirst && !isLast"
+            class="btn btn-sm btn-plain btn-icon fold"
+            aria-label="Fold the tour step into a button"
+            title="Fold"
+            @click="folded = true"
+          >
+            <SquareArrowUpRightEnter aria-hidden="true" />
+          </button>
+          <button v-if="!isFirst && !isLast" class="btn btn-sm btn-plain btn-icon x" aria-label="Exit tutorial" title="Exit tutorial" @click="exit">
+            <X aria-hidden="true" />
+          </button>
+        </header>
+        <p v-if="body" class="text">{{ body }}</p>
+        <div class="actions">
+          <template v-if="isFirst">
+            <button class="btn btn-sm btn-ghost" @click="exit">Exit tutorial</button>
+            <button class="btn btn-sm btn-prominent" @click="next">Start</button>
+          </template>
+          <template v-else-if="isLast">
+            <button class="btn btn-sm btn-prominent" @click="exit">Done</button>
+          </template>
+          <template v-else>
+            <button class="btn btn-sm btn-ghost" @click="back">Back</button>
+            <button class="btn btn-sm" :class="step.done ? 'btn-ghost' : 'btn-prominent'" @click="next">{{ step.done ? 'Skip' : 'Next' }}</button>
+          </template>
+        </div>
+      </section>
+    </template>
+  </Teleport>
 </template>
 
 <style>
@@ -167,7 +205,7 @@ const isLast = computed(() => index.value === STEPS.length - 1)
 <style scoped>
 /* The ring: a conic gradient clipped to a 3px border (the inside is see-through and lets taps through). */
 .tour-ring {
-  position: fixed;
+  position: absolute;
   z-index: 150;
   padding: 3px;
   pointer-events: none;
@@ -186,17 +224,61 @@ const isLast = computed(() => index.value === STEPS.length - 1)
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   animation: tour-spin 2.5s linear infinite;
-  transition:
-    top 0.2s ease,
-    left 0.2s ease,
-    width 0.2s ease,
-    height 0.2s ease;
+}
+
+.tour-ring.fixed {
+  position: fixed;
+}
+
+/* The folded dialog: a pill at the top right with the same rotating ring as its border. */
+.tour-fab {
+  position: fixed;
+  z-index: 151;
+  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  right: max(0.75rem, env(safe-area-inset-right));
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0 0.8rem;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    conic-gradient(
+        from var(--tour-angle),
+        color-mix(in srgb, var(--accent) 30%, transparent) 0%,
+        color-mix(in srgb, var(--accent) 30%, transparent) 70%,
+        var(--accent) 82%,
+        color-mix(in srgb, var(--accent) 35%, #fff) 88%,
+        var(--accent) 94%,
+        color-mix(in srgb, var(--accent) 30%, transparent) 100%
+      )
+      border-box;
+  box-shadow: var(--shadow);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  animation: tour-spin 2.5s linear infinite;
+}
+
+.tour-fab svg {
+  width: 16px;
+  height: 16px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tour-ring {
     animation: none;
     background: var(--accent);
+  }
+
+  .tour-fab {
+    animation: none;
   }
 }
 
@@ -212,11 +294,6 @@ const isLast = computed(() => index.value === STEPS.length - 1)
   background: var(--panel);
   box-shadow: var(--shadow);
   color: var(--ink);
-}
-
-.tour-box.folded {
-  width: auto;
-  padding: 0.35rem 0.5rem 0.35rem 0.7rem;
 }
 
 .tour-box.bottom {
@@ -257,13 +334,7 @@ const isLast = computed(() => index.value === STEPS.length - 1)
   margin-right: -0.4rem;
 }
 
-.fold svg {
-  transition: transform 0.15s ease;
-}
 
-.fold svg.up {
-  transform: rotate(180deg);
-}
 
 .text {
   margin: 0.35rem 0 0;

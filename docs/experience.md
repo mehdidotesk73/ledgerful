@@ -441,7 +441,9 @@ on focus, and reject more than two decimals instead of rounding them away.
   Past and its charts, open and edit a record, Future, add two projections, put them in a forecast.
   A ring with a rotating gradient border (conic gradient on an animated `@property`, masked to a
   border, no pointer events) follows the part to look at; a small dialog at the top right says what
-  to do, and folds to "N of 7". Steps that ask for something move on when it happens. Starts on the
+  to do, and folds into a floating "N of 7" button with the same ring. The ring lives in page
+  coordinates, so it scrolls with its target instead of trailing it (a fixed ring moved every frame,
+  with a 0.2s transition, lagged visibly on the phone). Steps that ask for something move on when it happens. Starts on the
   first Get started; Help → Take the tour starts it again; Exit tutorial or ✕ leaves it.
 
 ### v0.26.0 — 2026-12-02

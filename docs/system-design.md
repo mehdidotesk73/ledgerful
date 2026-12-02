@@ -244,8 +244,13 @@ began) and the open step in localStorage `pocket-master:tutorial` (a reload carr
 `TutorialGuide.vue` (in `App.vue`) runs a requestAnimationFrame loop while the tour is on: find
 the target, draw a fixed ring over it — a `conic-gradient` from an animated `@property
 --tour-angle`, masked to a 3px border, `pointer-events: none` so the target still takes taps — and
-check `done`. A step whose tab isn't open points at that tab first. The dialog sits at the top right
-and drops to the bottom when the ring is under it; ⌄ folds it to "N of 7". Started by the first-run
+check `done`. A step whose tab isn't open points at that tab first. The ring is teleported to
+`<body>` and placed in page coordinates (`position: absolute`, rect + scroll), so it scrolls with the
+page in step with its target; a target inside something fixed or sticky (an editor, the top bar)
+gets a `position: fixed` ring instead. The dialog sits at the top right and drops to the bottom when
+the ring is under it; its fold button (SquareArrowUpRightEnter) turns it into a floating "N of 7"
+button with the same ring as its border (gradient `border-box` under a `padding-box` fill), which
+opens it again. Started by the first-run
 welcome's Get started (`closeWelcome`) and Help → Take the tour. New targets: add a `data-tour`
 attribute where the element is rendered, not a class or text selector.
 Explanations (each Past chart's note, the linked-amount note) sit behind `components/InfoTip.vue`, an ⓘ
