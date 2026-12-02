@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch, ref } from 'vue'
-import { Route } from '@lucide/vue'
+import { GraduationCap } from '@lucide/vue'
 
 interface Props {
   open: boolean
@@ -9,8 +9,8 @@ interface Props {
 
 interface Emits {
   (e: 'close'): void
-  /** Start the guided tour from the beginning. */
-  (e: 'tour'): void
+  /** Open the list of guided tours. */
+  (e: 'tutorials'): void
 }
 
 const props = defineProps<Props>()
@@ -48,7 +48,7 @@ const currentDocContent = computed(() => docs[currentDoc.value] ?? docs['overvie
       <button class="btn btn-plain btn-icon close-btn" @click="$emit('close')" aria-label="Close">✕</button>
 
       <div class="tour-row">
-        <button class="btn btn-sm btn-tag" @click="$emit('tour')"><Route class="ic" aria-hidden="true" />Take the tour</button>
+        <button class="btn btn-sm btn-tag" @click="$emit('tutorials')"><GraduationCap class="ic" aria-hidden="true" />Tutorials</button>
       </div>
 
       <div class="modal-body">

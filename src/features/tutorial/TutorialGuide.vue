@@ -30,9 +30,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { AudioLines, Route, SquareArrowUpRightEnter, Volume2, VolumeOff, X } from '@lucide/vue'
 import { VOICE_MODES, type VoiceMode, say, setVoiceMode, speaking, stop, voiceMode } from '../../lib/voice/voice'
-import { STEPS, TOUR_PARTS, type TourWords, openTabWords, tab, useTutorial } from './useTutorial'
+import { type TourWords, openTabWords, tab, useTutorial } from './useTutorial'
 
-const { step, index, active, isDone, next, back, exit, resume } = useTutorial()
+const { step, index, active, part, isDone, next, back, exit, resume } = useTutorial()
 
 interface Ring {
   top: number
@@ -259,8 +259,9 @@ function leave() {
   stop()
   exit()
 }
-const isFirst = computed(() => index.value === 0)
-const isLast = computed(() => index.value === STEPS.length - 1)
+/** The welcome page (Start / Exit tutorial) and the closing page (Done). */
+const isFirst = computed(() => step.value?.id === 'welcome')
+const isLast = computed(() => step.value?.id === 'end' || step.value?.id === 'module-end')
 </script>
 
 <template>
@@ -286,7 +287,7 @@ const isLast = computed(() => index.value === STEPS.length - 1)
         <button class="tour-fab" :aria-label="`Show the tour step: ${step.title}`" @click="folded = false">
           <AudioLines v-if="voiceMode === 'voice'" :class="{ talking: speaking }" aria-hidden="true" />
           <Route v-else aria-hidden="true" />
-          <span v-if="step.part">{{ step.part }} of {{ TOUR_PARTS }}</span>
+          <span v-if="part">{{ part.n }} of {{ part.of }}</span>
         </button>
         <Transition name="tour-quick">
           <button v-if="quickNext" class="btn btn-sm btn-pill btn-prominent quick-next" @click="onQuickNext">
@@ -297,7 +298,7 @@ const isLast = computed(() => index.value === STEPS.length - 1)
 
       <section v-else ref="box" class="tour-box" :class="{ bottom: atBottom }" role="dialog" aria-live="polite" :aria-label="`Tour: ${step.title}`">
         <header class="head">
-          <span v-if="step.part" class="count">{{ step.part }} of {{ TOUR_PARTS }}</span>
+          <span v-if="part" class="count">{{ part.n }} of {{ part.of }}</span>
           <h2 class="title">{{ step.title }}</h2>
           <button
             class="btn btn-sm btn-plain btn-icon voice"

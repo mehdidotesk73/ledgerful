@@ -253,7 +253,13 @@ engine (with a pinch zoom, iOS Safari's rects and `position: fixed` don't line u
 the ring is under it; its fold button (SquareArrowUpRightEnter) turns it into a floating "N of 7"
 button with the same ring as its border (gradient `border-box` under a `padding-box` fill), which
 opens it again. Started by the first-run
-welcome's Get started (`closeWelcome`) and Help → Take the tour. New targets: add a `data-tour`
+welcome's Get started (`closeWelcome`) and Help → Tutorials (`TutorialsPanel`). Steps are defined
+once and played by **tutorials** (`TUTORIALS` in `useTutorial.ts`: Welcome = welcome page + Present 101
++ Past 101 + Forecast 101 + end; each 101 alone ends with `module-end`; a tutorial with no steps is
+listed as coming). A run entry can carry its own `skip` (Past 101 asks for a first record only if there
+is none). "N of M" counts the step `group`s in the running tutorial, leaving out steps passed over as it
+started. Titles and one-line descriptions are under `tutorials` in tour-text.json. localStorage keeps
+`{t, i}` (an older plain index reads as the welcome tour). New targets: add a `data-tour`
 attribute where the element is rendered, not a class or text selector.
 
 **Tour voice.** The tour's words are in `features/tutorial/tour-text.json`: per step (and per hint,
