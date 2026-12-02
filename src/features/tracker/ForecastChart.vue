@@ -29,8 +29,12 @@ const props = withDefaults(
     /** Per segment id, its running total by each forecast day; bars show the change per period. */
     values: Record<string, number[]>
     height?: number
+    /** Just the lines (records, then the forecast): no axes, bars, legend or readout. For a glance (Present). */
+    bare?: boolean
+    /** false when the page shows the legend itself (ForecastCard folds it away). */
+    legend?: boolean
   }>(),
-  { height: 240 },
+  { height: 240, bare: false, legend: true },
 )
 
 const wrap = ref<HTMLElement>()
@@ -47,7 +51,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => ro?.disconnect())
 
-const pad = { l: 56, r: 10, t: 12, b: 26 }
+const pad = computed(() => (props.bare ? { l: 4, r: 4, t: 6, b: 6 } : { l: 56, r: 10, t: 12, b: 26 }))
 
 /** Days on which any projection changes the total (each gets a bar). */
 function eventDays(n: number, segments: Segment[], values: Record<string, number[]>): number[] {
@@ -97,7 +101,10 @@ const geom = computed(() => {
     x0 -= 1
     x1 += 1
   }
-  const ys = [0, ...props.past.map((p) => p.y), props.start.y, ...props.days.map((d) => d.total), ...bars.flatMap((b) => [b.up, b.down])]
+  // bare: the lines alone set the range (no bars drawn, no zero line), so the shape fills the space
+  const ys = props.bare
+    ? [...props.past.map((p) => p.y), props.start.y, ...props.days.map((d) => d.total)]
+    : [0, ...props.past.map((p) => p.y), props.start.y, ...props.days.map((d) => d.total), ...bars.flatMap((b) => [b.up, b.down])]
   let y0 = Math.min(...ys)
   let y1 = Math.max(...ys)
   if (y1 === y0) {
@@ -108,9 +115,9 @@ const geom = computed(() => {
   y0 = Math.floor(y0 / step) * step
   y1 = Math.ceil(y1 / step) * step
 
-  const plotW = W - pad.l - pad.r
-  const sx = (x: number) => pad.l + ((x - x0) / (x1 - x0)) * plotW
-  const sy = (y: number) => pad.t + (1 - (y - y0) / (y1 - y0)) * (H - pad.t - pad.b)
+  const plotW = W - pad.value.l - pad.value.r
+  const sx = (x: number) => pad.value.l + ((x - x0) / (x1 - x0)) * plotW
+  const sy = (y: number) => pad.value.t + (1 - (y - y0) / (y1 - y0)) * (H - pad.value.t - pad.value.b)
 
   // One day wide (a little gap between neighbouring days), never thinner than 2px.
   const dayW = plotW / (x1 - x0)
@@ -174,11 +181,11 @@ const readout = computed(() => {
       :viewBox="`0 0 ${geom.W} ${geom.H}`"
       role="img"
       aria-label="Forecast: stacked projections with the total as a line"
-      @pointermove="onPointer"
-      @pointerdown="onPointer"
+      @pointermove="!bare && onPointer($event)"
+      @pointerdown="!bare && onPointer($event)"
       @pointerleave="active = null"
     >
-      <g class="grid">
+      <g v-if="!bare" class="grid">
         <g v-for="t in geom.yTicks" :key="'y' + t">
           <line :x1="pad.l" :x2="geom.W - pad.r" :y1="geom.sy(t)" :y2="geom.sy(t)" />
           <text :x="pad.l - 6" :y="geom.sy(t) + 4" text-anchor="end">{{ fmtAxis(t) }}</text>
@@ -189,7 +196,7 @@ const readout = computed(() => {
       </g>
 
       <!-- stacked bars -->
-      <g v-for="(b, k) in geom.bars" :key="b.i" :class="{ dim: active != null && active !== k }">
+      <g v-for="(b, k) in bare ? [] : geom.bars" :key="b.i" :class="{ dim: active != null && active !== k }">
         <template v-for="p in b.parts" :key="p.id">
           <rect
             v-if="Math.abs(p.v) >= 0.005"
@@ -203,7 +210,7 @@ const readout = computed(() => {
         </template>
       </g>
 
-      <line class="zero" :x1="pad.l" :x2="geom.W - pad.r" :y1="geom.zeroY" :y2="geom.zeroY" />
+      <line v-if="!bare" class="zero" :x1="pad.l" :x2="geom.W - pad.r" :y1="geom.zeroY" :y2="geom.zeroY" />
 
       <!-- past records, then the forecast total -->
       <path v-if="past.length" :d="geom.pastPath" class="past" />
@@ -225,7 +232,7 @@ const readout = computed(() => {
       </div>
     </div>
 
-    <div class="legend small">
+    <div v-if="!bare && legend" class="legend small">
       <span><span class="key line"></span>Forecast</span>
       <span v-if="past.length"><span class="key past-key"></span>Records</span>
       <span v-for="s in segments" :key="s.id"><span class="key box" :style="{ background: s.color }"></span>{{ s.label }}</span>

@@ -24,7 +24,7 @@ import { useTracker } from './useTracker'
 const props = defineProps<{ measure: PastLink['measure']; lines: string[]; window: RecordWindow; direction?: RateDirection }>()
 const emit = defineEmits<{ (e: 'added', forecast: string): void; (e: 'cancel'): void }>()
 
-const { records, projections, selected, projectFor, saveProjection, selectProjection } = useTracker()
+const { records, projections, selected, projectFor, saveItem, selectProjection } = useTracker()
 
 // Fixed from the chart.
 const measure = props.measure
@@ -90,7 +90,8 @@ async function add() {
   if (!f) return void (error.value = 'Pick a forecast.')
   if (!isISODate(start.value)) return void (error.value = 'Pick a start date.')
   const item: Recurring = { ...JSON.parse(JSON.stringify(draft.value)), id: newId() }
-  await saveProjection({ ...f, items: [...f.items, item] })
+  // a new projection in the library, added to the chosen forecast
+  await saveItem(item, [f.id])
   selectProjection(f.id)
   emit('added', f.name)
 }

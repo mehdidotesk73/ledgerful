@@ -103,7 +103,8 @@ OPFS root
 │                               + deleted: { id → deletedAt } (delete markers)
 ├── files/
 │   ├── records/<YYYY-MM-DDTHH-MM-SS>.<rev>.json   one BalanceRecord per moment
-│   ├── projections/<id>.<rev>.json one ProjectionFile per projection
+│   ├── projections/<id>.<rev>.json one forecast (ProjectionFile, schema 5: picks projections by id)
+│   ├── items/<id>.<rev>.json       one projection of the library (ProjectionItemFile)
 │   └── template.<rev>.json         TemplateFile
 └── tmp/                        scratch, emptied on start
 ```
@@ -253,11 +254,25 @@ either opens `ItemizePanel`, and Save in the panel only changes the draft row. E
 keeps its rows' `items`; `fill` for a new record drops them (each statement is its own breakdown).
 Future's list marks linked items
 "Recurring · linked to Past" with a `describeLink` line; `ProjectionPanel` shows their amount locked.
-Future = forecast picker + **Edit** / **New** / **Duplicate** → `ForecastPanel` (Duplicate opens it as a
-new draft copied from the selected forecast: new forecast and projection ids, "… copy"; stored on Create); `ForecastChart` (a one-day-wide stacked bar on
+Future = one container (`.forecast-box`) holding the forecast picker + **Edit** / **New** / **Duplicate** / **On Present**
+(icons dropped under 420px so they keep one row) and the chart (`ForecastCard` `flat`: no border of its own) →
+`ForecastPanel` (name; a **Records** box and a **Projections** box, each a checklist with select-all / select-none
+(`SquareCheck` / `SquareDashed`); all lines = `{ mode: 'all' }`, unticking one from there picks the rest; days ahead; Duplicate opens a new draft picking the same projections, "… copy"; stored on Create);
+the forecast itself is `ForecastCard` (the name as title, `ForecastChart` with `legend` off — no day presets: days ahead is set in
+`ForecastPanel` only — then
+two folds closed by default and remembered in localStorage: **Legend**, a two-row grid flowing in columns that scrolls sideways
+(`grid-auto-flow: column`, `min-width: 0` on the card so it can't widen the page), and **Notes**: the finding — reaches / dips
+below zero, a red dot on the fold when it does —, the from-line and "A guide, not a promise"), shared with Present's
+`ForecastPeek` (under Net equity: `presentForecast` — the forecast with `onPresent`, else "Everything", else the first A–Z —
+at its own `horizonDays`, as `ForecastChart` `bare` — lines only, range from the lines,
+no axes / bars / legend / readout — expanding in place into `ForecastCard`; open state in localStorage
+`pocket-master:present-forecast`); `ForecastChart` (a one-day-wide stacked bar on
 each day any projection changes the total — day-over-day differences of `project().contributions` — with
 the forecast total, starting balance included, as a step line — flat between event days, vertical on
-each — past records leading in); projections list + **Add** → `ProjectionPanel`
+each — past records leading in); the **projection library** list (every projection; ones the forecast on screen doesn't
+pick are dimmed; "In <forecasts>" under each; drag reorders the library; colours by library index, the same in every
+forecast) + **Add** → `ProjectionPanel` (also **Add to forecasts**: forecast chips, several at once; Delete names the
+forecasts that lose it)
 (name with the type beside it; Recurring: Every · Unit · Starting, then the amount; One-time: Amount ·
 Date — with type and Unit as `WheelPicker`s (ported from the bitcoin-explorer metric
 panel: one row at rest, a 3D drum overlay while touched, native scroll-snap; it changes only on
@@ -363,11 +378,28 @@ All sums in integer cents.
 - **`scheduledCents(s0, s1)`**, window (s0, s1]: signed recurring items on their clamped day (day 31 →
   last day); `inRecord` items count once at the start of each month after s0's month; signed one-time
   items on their date.
+- **Projection library** (v0.25.0, `lib/library.ts`): each projection is its own file `items/<id>`
+  (`{ schema: 1, order, ...item }`); a **forecast** (`ProjectionFile`, schema 5) is `{ id, name, start,
+  horizonDays, itemIds[] }`, picking projections one by one (no "all"); its file is written as `schema: 4`
+  with an empty `items` plus `itemIds` (`forecastFile`), so an older build reads an empty forecast and doesn't
+  rewrite it; this build recognises the shape by `itemIds`. In memory `useTracker` keeps the
+  forecast files and the library apart and exposes each forecast with `items` filled in
+  (`resolveForecast`, library order), so `project()` and the charts are unchanged. `onPresent?: true` marks the forecast Present shows; `saveProjection`
+  takes it off the others, so there's one (**On Present**, a toggle in Future's toolbar next to Duplicate: lit for the current one, which can't be switched
+  off, only replaced; Duplicate drops `onPresent` from the copy) Writes: `saveItem(item,
+  forecastIds?)` (+ `setMembership`), `deleteItem` (out of every forecast too), `reorderItems`.
+  **Migration:** a forecast of schema ≤ 4 holds its items; loading splits them into the library once
+  (`splitForecasts`: identical projections across forecasts become one, `itemKey` = everything but the id;
+  ids kept unless taken), rewriting the forecast as schema 5, both with the old file's change time.
+  Backups: transfer **format 4** adds `items` and writes forecasts with `itemIds`; older formats import as
+  schema-4 forecasts, split on load. The merge review shows each projection on its own line
+  (`"projection" "Rent": "…"`) and a forecast's `"projections picked": N`. Before v0.25.0:
 - **Forecasts** (`ProjectionFile`, schema 4): `{ id, name, start, horizonDays, items[] }`. `start` is
   `{ mode: 'all' }` (net equity) or `{ mode: 'lines', names }`: the starting total is the sum of
   those lines in the latest record (`startValueCents`). Items (*projections*) are **plain amounts**:
-  - `recurring`: `{ name, amount, every { n, unit: day|week|month|year }, start }`
-    (`occursOn`: months/years use start's day, clamped to month end);
+  - `recurring`: `{ name, amount, every { n, unit: day|week|month|year }, start, end? }`
+    (`occursOn`: months/years use start's day, clamped to month end; nothing after `end`, which
+    `normalizeCurrentItem` keeps only if it's on or after `start`);
   - `oneTime`: `{ name, amount, date }`.
   A recurring item may carry `link?: PastLink` (`{ measure: 'average', lines, window }` or
   `{ measure: 'rate', lines, window, direction: both|rising|falling }`; `lines` are added up, '' = net

@@ -114,6 +114,8 @@ export interface Recurring {
   amount: number
   every: Every
   start: ISODate
+  /** Optional last day: no occurrences after it. */
+  end?: ISODate
   /** Set: the amount is locked to this measure of past records and worked out again whenever they change. */
   link?: PastLink
 }
@@ -139,12 +141,17 @@ export type StartLines = { mode: 'all' } | { mode: 'lines'; names: string[] }
  * record). Stored as projections/<id>.json. Schema 4: plain amounts only.
  */
 export interface ProjectionFile {
-  schema: 4
+  schema: 5
   id: string
   name: string
   start: StartLines
   /** How many days ahead to forecast. */
   horizonDays: number
+  /** The projections it adds up, picked one by one from the library (lib/library.ts). */
+  itemIds: string[]
+  /** The forecast Present shows (one at a time; see useTracker presentForecast). */
+  onPresent?: boolean
+  /** Those projections, filled in from the library in memory (not stored with the forecast). */
   items: ProjectionItem[]
 }
 
@@ -214,8 +221,8 @@ export function periodDays(e: Every): number {
 }
 
 /** Does a recurring projection occur on date d? Month/year days clamp to the month's last day. */
-export function occursOn(r: Pick<Recurring, 'every' | 'start'>, d: ISODate): boolean {
-  if (d < r.start) return false
+export function occursOn(r: Pick<Recurring, 'every' | 'start' | 'end'>, d: ISODate): boolean {
+  if (d < r.start || (r.end && d > r.end)) return false
   const n = Math.max(1, Math.round(r.every.n))
   const diff = dayNum(d) - dayNum(r.start)
   switch (r.every.unit) {
@@ -236,7 +243,7 @@ export function occursOn(r: Pick<Recurring, 'every' | 'start'>, d: ISODate): boo
 }
 
 /** Occurrence dates in (from, to]. */
-export function occurrences(r: Pick<Recurring, 'every' | 'start'>, from: ISODate, to: ISODate): ISODate[] {
+export function occurrences(r: Pick<Recurring, 'every' | 'start' | 'end'>, from: ISODate, to: ISODate): ISODate[] {
   const out: ISODate[] = []
   for (let k = dayNum(from) + 1; k <= dayNum(to); k++) {
     const d = fromDayNumLocal(k)
@@ -343,7 +350,7 @@ export function newId(): string {
 export const monthlyStart = (day: number, year = 2026) => ymd(year, 1, Math.min(31, Math.max(1, Math.round(day))))
 
 export function defaultProjection(id = 'everything'): ProjectionFile {
-  return { schema: 4, id, name: 'Everything', start: { mode: 'all' }, horizonDays: 90, items: [] }
+  return { schema: 5, id, name: 'Everything', start: { mode: 'all' }, horizonDays: 90, itemIds: [], items: [] }
 }
 
 export const PREVIOUS_DEFAULT_TEMPLATE_IDS = ['checking', 'rent', 'phone-ins', 'discover', 'capone', 'amex', 'macys', 'paying', 'receiving']

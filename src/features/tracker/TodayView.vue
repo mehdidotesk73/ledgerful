@@ -5,6 +5,7 @@ import { fmtDateTime, fmtMoney, fmtTime } from '../../lib/money'
 import { storeState } from '../../lib/storage/store'
 import BalanceSheet from './BalanceSheet.vue'
 import StatCard from '../../components/StatCard.vue'
+import ForecastPeek from './ForecastPeek.vue'
 import RecordModal from './RecordModal.vue'
 import { useTracker } from './useTracker'
 
@@ -66,6 +67,7 @@ const exportNudge = computed(() => {
         <div v-if="showTotals" class="totals-row">
           <StatCard v-for="s in totals" :key="s.title" v-bind="s" size="sm" />
         </div>
+        <ForecastPeek />
       </div>
       <button class="btn btn-sm btn-prominent btn-fill new-bar" @click="openNew">+ New record</button>
       <BalanceSheet :record="latest" editable @edit="openEdit" />

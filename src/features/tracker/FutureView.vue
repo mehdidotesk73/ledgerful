@@ -1,84 +1,67 @@
 <script setup lang="ts">
-// Future tab. A forecast (one file in projections/) starts from the latest
-// record and adds up its projections (the items) over the days ahead.
+// Future tab. Projections are a library (each its own file); a forecast starts
+// from the latest record and adds up the projections it picks, one by one.
 //
 // Two editors, both docked panels that leave the chart visible and drive it live:
-//   - Edit / New / Duplicate forecast  → ForecastPanel (name, starting lines, days ahead);
-//     Duplicate opens it as a new forecast filled from the selected one ("… copy")
-//   - a projection row / + Add → ProjectionPanel (type carousel + fields)
+//   - Edit / New / Duplicate forecast  → ForecastPanel (name, starting lines, which
+//     projections, days ahead); Duplicate picks the same projections ("… copy")
+//   - a projection row / + Add → ProjectionPanel (type, fields, Add to forecasts)
 // New things are drafts until saved: Cancel leaves nothing behind.
 import { computed, nextTick, reactive, ref } from 'vue'
-import { Copy, GripVertical, Link2, Pencil, Plus } from '@lucide/vue'
-import { HORIZON_PRESETS, type ProjectionFile, type ProjectionItem, defaultProjection, newId, startValueCents } from '../../lib/finance'
-import { atNum, dayNum, fmtDate, fmtDateTime, fmtMoney, today } from '../../lib/money'
-import ForecastChart, { type Segment } from './ForecastChart.vue'
+import { Copy, GripVertical, Link2, Pencil, Pin, Plus } from '@lucide/vue'
+import { type ProjectionFile, type ProjectionItem, defaultProjection, newId } from '../../lib/finance'
+import { resolveForecast } from '../../lib/library'
+import { today } from '../../lib/money'
+import ForecastCard from './ForecastCard.vue'
 import ForecastPanel from './ForecastPanel.vue'
 import ProjectionPanel from './ProjectionPanel.vue'
 import { UI_INFO, colorFor, summarize, uiTypeOf } from './projectionText'
 import { useTracker } from './useTracker'
 
-const { projections, selected, selectedId, records, latest, projectFor, resolve, saveProjection, deleteProjection, selectProjection } =
-  useTracker()
-
-/** How far back the chart shows past records. */
-const CHART_PAST_DAYS = 120
+const {
+  projections,
+  library,
+  selected,
+  presentForecast,
+  selectedId,
+  projectFor,
+  resolve,
+  saveProjection,
+  deleteProjection,
+  selectProjection,
+  saveItem: storeItem,
+  deleteItem,
+  reorderItems,
+} = useTracker()
 
 // ---- editing state
 const forecastEdit = ref<{ draft: ProjectionFile; isNew: boolean } | null>(null)
-const itemEdit = ref<{ draft: ProjectionItem; isNew: boolean } | null>(null)
+/** A projection being edited, and the forecasts it's to be in. */
+const itemEdit = ref<{ draft: ProjectionItem; isNew: boolean; forecasts: string[] } | null>(null)
 
-/** What's on screen: the saved forecast, or the one being edited (with any item draft applied). */
+/** What's on screen: the saved forecast, or the one being edited, with any projection draft applied. */
 const raw = computed<ProjectionFile | null>(() => {
-  if (forecastEdit.value) return forecastEdit.value.draft
+  if (forecastEdit.value) return resolveForecast(forecastEdit.value.draft, library.value)
   const f = selected.value
   if (!f) return null
   const e = itemEdit.value
   if (!e) return f
-  const exists = f.items.some((i) => i.id === e.draft.id)
-  return { ...f, items: exists ? f.items.map((i) => (i.id === e.draft.id ? e.draft : i)) : [...f.items, e.draft] }
+  // The draft counts in this forecast only if it's ticked to be in it.
+  const lib = library.value.some((i) => i.id === e.draft.id) ? library.value.map((i) => (i.id === e.draft.id ? e.draft : i)) : [...library.value, e.draft]
+  const ids = e.forecasts.includes(f.id) ? [...new Set([...f.itemIds, e.draft.id])] : f.itemIds.filter((x) => x !== e.draft.id)
+  return resolveForecast({ ...f, itemIds: ids }, lib)
 })
 /** Linked projections show (and chart) their amount as worked out from the records now. */
 const shown = computed<ProjectionFile | null>(() => (raw.value ? resolve(raw.value) : null))
 const future = computed(() => (shown.value ? projectFor(shown.value) : null))
 
-// ---- heading
-const subject = computed(() => (shown.value?.start.mode === 'all' ? 'Net equity' : (shown.value?.name ?? '')))
-const heading = computed(() => {
-  const f = future.value
-  if (!f) return ''
-  if (f.min.value < 0) return `${subject.value} dips to ${fmtMoney(f.min.value, { whole: true })} around ${fmtDate(f.min.date)}`
-  return `${subject.value} reaches ${fmtMoney(f.end.value, { whole: true })} by ${fmtDate(f.end.date)}`
+// ---- chart colours: one per projection of the library, the same in every forecast.
+const colorOf = computed(() => {
+  const ids = library.value.map((i) => i.id)
+  const e = itemEdit.value
+  if (e && !ids.includes(e.draft.id)) ids.push(e.draft.id)
+  return Object.fromEntries(ids.map((id, i) => [id, colorFor(i)]))
 })
-const startText = computed(() => {
-  const p = shown.value
-  if (!p) return ''
-  if (p.start.mode === 'all') return 'all lines'
-  const n = p.start.names.length
-  return n <= 3 ? p.start.names.join(', ') : `${p.start.names.slice(0, 2).join(', ')} and ${n - 2} more`
-})
-
-// ---- chart
-const colorOf = computed(() => Object.fromEntries((shown.value?.items ?? []).map((it, i) => [it.id, colorFor(i)])))
-const chart = computed(() => {
-  const f = future.value
-  const l = latest.value
-  const p = shown.value
-  if (!f || !p) return null
-  // No records yet: the forecast starts at zero today, with no past to show.
-  const from = l ? dayNum(l.date) - CHART_PAST_DAYS : Infinity
-  const past = records.value.filter((r) => dayNum(r.date) >= from).map((r) => ({ x: atNum(r.at), y: startValueCents(r, p.start) / 100 }))
-  // Bars: what each projection adds or takes away per period (the line carries the starting balance).
-  const segments: Segment[] = p.items.map((it) => ({ id: it.id, label: it.name || UI_INFO[uiTypeOf(it)].label, color: colorOf.value[it.id] }))
-  const values: Record<string, number[]> = f.contributions
-  return {
-    past,
-    start: { x: l ? atNum(l.at) : dayNum(f.start.date), y: f.start.value },
-    days: f.series.map((s) => ({ date: s.date, total: s.value })),
-    segments,
-    values,
-  }
-})
-
 // ---- forecast: edit / new / duplicate / delete
 const top = ref<HTMLElement>()
 async function showChart() {
@@ -111,8 +94,8 @@ function duplicateForecast() {
   itemEdit.value = null
   const copy = JSON.parse(JSON.stringify(f)) as ProjectionFile
   copy.id = newId()
-  copy.name = `${f.name.trim() || 'Forecast'} copy`
-  copy.items = copy.items.map((i) => ({ ...i, id: newId() }))
+  copy.name = `${f.name.trim() || 'Forecast'} copy` // picks the same projections from the library
+  delete copy.onPresent // the copy doesn't take Present over
   forecastEdit.value = { draft: copy, isNew: true }
   showChart()
 }
@@ -123,40 +106,41 @@ async function deleteForecast() {
   forecastEdit.value = null
 }
 
-// ---- projections: add / edit / remove
+// ---- projections (the library): add / edit / delete
+const inWhich = (id: string) => projections.value.filter((f) => f.itemIds.includes(id))
 function addProjection() {
   forecastEdit.value = null
   itemEdit.value = {
     draft: { kind: 'recurring', id: newId(), name: '', amount: 0, every: { n: 1, unit: 'month' }, start: today() },
     isNew: true,
+    // a new projection starts in the forecast on screen
+    forecasts: selected.value ? [selected.value.id] : [],
   }
   showChart()
 }
 function editProjection(item: ProjectionItem) {
   forecastEdit.value = null
-  itemEdit.value = { draft: JSON.parse(JSON.stringify(item)), isNew: false }
+  itemEdit.value = { draft: JSON.parse(JSON.stringify(item)), isNew: false, forecasts: inWhich(item.id).map((f) => f.id) }
   showChart()
 }
 async function saveItem() {
   const e = itemEdit.value
-  const f = selected.value
-  if (!e || !f) return
-  const exists = f.items.some((i) => i.id === e.draft.id)
-  await saveProjection({ ...f, items: exists ? f.items.map((i) => (i.id === e.draft.id ? e.draft : i)) : [...f.items, e.draft] })
+  if (!e) return
+  await storeItem(e.draft, e.forecasts)
   itemEdit.value = null
 }
 async function removeItem() {
   const e = itemEdit.value
-  const f = selected.value
-  if (!e || !f) return
-  await saveProjection({ ...f, items: f.items.filter((i) => i.id !== e.draft.id) })
+  if (!e) return
+  await deleteItem(e.draft.id)
   itemEdit.value = null
 }
 
-async function setHorizon(h: number) {
+// ---- On Present: one forecast at a time; turning it on here takes it off the one there now
+const isOnPresent = computed(() => !!selected.value && presentForecast.value?.id === selected.value.id)
+async function putOnPresent() {
   const f = selected.value
-  if (f && f.horizonDays !== h && !forecastEdit.value) await saveProjection({ ...f, horizonDays: h })
-  else if (forecastEdit.value) forecastEdit.value.draft = { ...forecastEdit.value.draft, horizonDays: h }
+  if (f && !isOnPresent.value) await saveProjection({ ...f, onPresent: true })
 }
 
 // ---- drag to reorder (same feel as the record rows): the dragged row follows the
@@ -173,16 +157,14 @@ const heightOf = (id: string) => rowEls.get(id)?.getBoundingClientRect().height 
 const canReorder = computed(() => !forecastEdit.value && !itemEdit.value)
 
 async function saveOrder(ids: string[]) {
-  const f = selected.value
-  if (!f || ids.join() === f.items.map((i) => i.id).join()) return
-  const byId = new Map(f.items.map((i) => [i.id, i]))
-  await saveProjection({ ...f, items: ids.map((id) => byId.get(id)!).filter(Boolean) })
+  if (ids.join() === library.value.map((i) => i.id).join()) return
+  await reorderItems(ids)
 }
 function onGripDown(e: PointerEvent, id: string) {
-  if (!canReorder.value || !selected.value) return
+  if (!canReorder.value) return
   e.preventDefault()
   ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
-  dragOrder.value = selected.value.items.map((i) => i.id)
+  dragOrder.value = library.value.map((i) => i.id)
   Object.assign(drag, { id, pointerId: e.pointerId, startY: e.clientY, dy: 0 })
 }
 function onGripMove(e: PointerEvent) {
@@ -215,9 +197,8 @@ async function onGripUp(e: PointerEvent) {
   dragOrder.value = null
 }
 async function onGripKey(e: KeyboardEvent, id: string) {
-  const f = selected.value
-  if (!f || !canReorder.value) return
-  const ids = f.items.map((i) => i.id)
+  if (!canReorder.value) return
+  const ids = library.value.map((i) => i.id)
   const i = ids.indexOf(id)
   const j = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1
   if (j < 0 || j >= ids.length) return
@@ -227,87 +208,68 @@ async function onGripKey(e: KeyboardEvent, id: string) {
   nextTick(() => rowEls.get(id)?.querySelector<HTMLElement>('.grip')?.focus())
 }
 
-/** The list, in the order being dragged while a drag is on. */
+/** The library, in the order being dragged while a drag is on (a new projection's draft at the end). */
 const ordered = computed(() => {
-  const items = shown.value?.items ?? []
+  const e = itemEdit.value
+  const base = library.value.map((i) => (e && i.id === e.draft.id ? e.draft : i))
+  const items = e?.isNew ? [...base, e.draft] : base
   const order = dragOrder.value
   if (!order) return items
   const byId = new Map(items.map((i) => [i.id, i]))
   return order.map((id) => byId.get(id)).filter((i): i is ProjectionItem => !!i)
 })
 const rows = computed(() =>
-  ordered.value.map((item) => ({
-    item,
-    s: summarize(item),
-    type: UI_INFO[uiTypeOf(item)].label + (item.kind === 'recurring' && item.link ? ' · linked to Past' : ''),
-    editing: itemEdit.value?.draft.id === item.id,
-  })),
+  ordered.value.map((item) => {
+    const editing = itemEdit.value?.draft.id === item.id
+    const ids = editing ? itemEdit.value!.forecasts : inWhich(item.id).map((f) => f.id)
+    const names = projections.value.filter((f) => ids.includes(f.id)).map((f) => f.name)
+    return {
+      item,
+      s: summarize(item),
+      type: UI_INFO[uiTypeOf(item)].label + (item.kind === 'recurring' && item.link ? ' · linked to Past' : ''),
+      editing,
+      // in the forecast on screen? (the others are dimmed)
+      here: !!shown.value?.items.some((i) => i.id === item.id),
+      where: names.length ? `In ${names.join(', ')}` : 'In no forecast',
+    }
+  }),
 )
 </script>
 
 <template>
   <div ref="top" class="future">
     <!-- forecast -->
-    <div class="forecast-bar">
-      <label class="pick">
-        <span class="label">Forecast</span>
-        <select
-          class="select"
-          :value="selectedId"
-          :disabled="!!forecastEdit"
-          @change="selectProjection(($event.target as HTMLSelectElement).value)"
-        >
-          <option v-for="x in projections" :key="x.id" :value="x.id">{{ x.name }}</option>
-          <option v-if="forecastEdit?.isNew" :value="forecastEdit.draft.id">{{ forecastEdit.draft.name || 'New forecast' }}</option>
-        </select>
-      </label>
-      <button class="btn btn-sm btn-tag" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
-      <button class="btn btn-sm btn-tag" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
-      <button class="btn btn-sm btn-tag" :disabled="!selected" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
-    </div>
-
-    <section v-if="shown" class="card" :class="{ previewing: forecastEdit || itemEdit }">
-      <template v-if="future && chart">
-        <h2 class="finding" :class="{ neg: future.min.value < 0 }">{{ heading }}</h2>
-        <p class="muted small from">
-          <template v-if="latest">
-            From <b class="money">{{ fmtMoney(future.start.value) }}</b> ({{ startText }},
-            {{ fmtDateTime(latest.at, { short: true }) }}) over {{ shown.horizonDays }} days
-          </template>
-          <template v-else>
-            No records yet, so this starts from <b class="money">{{ fmtMoney(0) }}</b> today over {{ shown.horizonDays }} days. Save a
-            record on Present to start from your real balances.
-          </template>
-          <span v-if="forecastEdit || itemEdit" class="draft-tag">preview</span>
-        </p>
-        <ForecastChart
-          :past="chart.past"
-          :start="chart.start"
-          :days="chart.days"
-          :segments="chart.segments"
-          :values="chart.values"
-        />
-        <div class="horizon" role="radiogroup" aria-label="Days ahead">
-          <button
-            v-for="h in HORIZON_PRESETS"
-            :key="h"
-            role="radio"
-            :aria-checked="shown.horizonDays === h"
-            :class="{ on: shown.horizonDays === h }"
-            @click="setHorizon(h)"
+    <!-- the forecast: its picker and actions, then its chart, in one container -->
+    <section class="card forecast-box" :class="{ previewing: forecastEdit || itemEdit }">
+      <div class="forecast-bar">
+        <label class="pick">
+          <span class="label">Forecast</span>
+          <select
+            class="select"
+            :value="selectedId"
+            :disabled="!!forecastEdit"
+            @change="selectProjection(($event.target as HTMLSelectElement).value)"
           >
-            {{ h }}d
-          </button>
-        </div>
-        <p class="muted small fine">A guide, not a promise.</p>
-      </template>
-      <template v-else>
-        <h2>No forecast yet</h2>
-        <p class="muted">
-          Save your first record on the Present tab. A forecast starts from your latest record and adds up the
-          projections below.
-        </p>
-      </template>
+            <option v-for="x in projections" :key="x.id" :value="x.id">{{ x.name }}{{ x.id === presentForecast?.id ? ' · on Present' : '' }}</option>
+            <option v-if="forecastEdit?.isNew" :value="forecastEdit.draft.id">{{ forecastEdit.draft.name || 'New forecast' }}</option>
+          </select>
+        </label>
+        <button class="btn btn-sm btn-tag" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
+        <button class="btn btn-sm btn-tag" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
+        <button class="btn btn-sm btn-tag" :disabled="!selected" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
+        <button
+          class="btn btn-sm btn-tag"
+          :class="{ on: isOnPresent }"
+          :aria-pressed="isOnPresent"
+          :disabled="!selected || !!forecastEdit"
+          :title="isOnPresent ? 'This forecast is on Present. Open another and tap this to show that one instead.' : 'Show this forecast on Present'"
+          @click="putOnPresent"
+        >
+          <Pin class="ic" aria-hidden="true" />On Present
+        </button>
+      </div>
+
+      <ForecastCard v-if="shown" :forecast="shown" :previewing="!!(forecastEdit || itemEdit)" flat />
     </section>
 
     <!-- projections -->
@@ -316,13 +278,16 @@ const rows = computed(() =>
         <h2>Projections</h2>
         <button class="btn btn-sm btn-tag" :disabled="!!forecastEdit" @click="addProjection"><Plus class="ic" aria-hidden="true" />Add</button>
       </div>
+      <p v-if="rows.length" class="muted small lib-note">
+        All your projections. Dimmed ones aren’t in <b>{{ shown.name }}</b>; tap one to edit it or add it to forecasts.
+      </p>
       <ul v-if="rows.length" class="list">
         <li
           v-for="r in rows"
           :key="r.item.id"
           :ref="(el) => setRowEl(r.item.id, el)"
           class="item"
-          :class="{ dragging: drag.id === r.item.id }"
+          :class="{ dragging: drag.id === r.item.id, away: !r.here }"
           :style="drag.id === r.item.id ? { transform: `translateY(${drag.dy}px)` } : undefined"
         >
           <button
@@ -344,10 +309,11 @@ const rows = computed(() =>
             <span class="amount money" :class="r.s.tone">{{ r.s.amount }}</span>
             <span class="detail muted small">{{ r.s.detail }}</span>
             <span v-if="r.s.linked" class="linked muted small"><Link2 class="link-ic" aria-label="Linked to Past" />{{ r.s.linked }}</span>
+            <span class="where muted small">{{ r.where }}</span>
           </button>
         </li>
       </ul>
-      <p v-else class="muted small">No projections yet. Tap <b>Add</b> for pay, rent, card spending and the like. The Past tab shows what past months looked like.</p>
+      <p v-else class="muted small">No projections yet. Tap <b>Add</b> for pay, rent, card spending and the like, then pick which forecasts add them up. The Past tab shows what past months looked like.</p>
     </section>
 
     <ForecastPanel
@@ -362,6 +328,7 @@ const rows = computed(() =>
     <ProjectionPanel
       v-if="itemEdit && selected"
       v-model="itemEdit.draft"
+      v-model:forecasts="itemEdit.forecasts"
       :result="future"
       :is-new="itemEdit.isNew"
       @save="saveItem"
@@ -376,26 +343,40 @@ const rows = computed(() =>
   margin-top: 1rem;
 }
 
-/* Phone: the picker takes its own row, Edit / New / Duplicate sit together below it.
+/* Phone: the picker takes its own row, Edit / New / Duplicate / On Present sit together below it.
    Wider: one row. */
-.forecast-bar {
+.forecast-box {
   display: grid;
-  grid-template-columns: repeat(3, max-content) minmax(0, 1fr);
+  gap: 0.9rem;
+}
+
+/* the dashed outline of a preview goes on the container (the chart inside is flat) */
+.forecast-box.previewing {
+  outline: 1px dashed var(--projection);
+  outline-offset: -1px;
+}
+
+.forecast-bar {
+  display: flex;
+  flex-wrap: wrap;
   align-items: end;
   gap: 0.4rem;
 }
 
 .forecast-bar .pick {
-  grid-column: 1 / -1;
+  flex: 1 0 100%;
 }
 
 @media (min-width: 560px) {
-  .forecast-bar {
-    grid-template-columns: minmax(0, 1fr) repeat(3, max-content);
-  }
-
   .forecast-bar .pick {
-    grid-column: auto;
+    flex: 1 1 12rem;
+  }
+}
+
+/* narrow phones: the four actions keep one row by dropping their icons (labels stay) */
+@media (max-width: 420px) {
+  .forecast-bar .btn :deep(svg) {
+    display: none;
   }
 }
 
@@ -426,62 +407,14 @@ const rows = computed(() =>
   stroke-width: 1.75;
 }
 
-.card.previewing {
-  outline: 1px dashed var(--projection);
-  outline-offset: -1px;
-}
 
-.finding {
-  font-size: clamp(1.1rem, 4.8vw, 1.45rem) !important;
-  line-height: 1.2;
-}
 
-.finding.neg {
-  color: var(--negative);
-}
 
-.from {
-  margin: -0.2rem 0 0.6rem;
-}
 
-.draft-tag {
-  margin-left: 0.3rem;
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  border: 1px solid var(--projection);
-  color: var(--projection);
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-}
 
-.horizon {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.3rem;
-  margin-top: 0.5rem;
-}
 
-.horizon button {
-  min-width: 3.2rem;
-  min-height: 34px;
-  border: 1px solid var(--btn-border);
-  background: var(--btn-bg);
-  color: var(--btn-text);
-  border-radius: var(--btn-radius);
-  font-weight: 550;
-  font-size: 0.8rem;
-}
 
-.horizon button.on {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-}
 
-.fine {
-  margin: 0.4rem 0 0;
-}
 
 .items-head {
   display: flex;
@@ -560,7 +493,8 @@ const rows = computed(() =>
     'sw kind kind'
     'sw name amount'
     'sw detail detail'
-    'sw linked linked';
+    'sw linked linked'
+    'sw where where';
   gap: 0 0.6rem;
   padding: 0.5rem 0.1rem;
   border: none;
@@ -612,6 +546,25 @@ const rows = computed(() =>
 
 .detail {
   grid-area: detail;
+}
+
+.where {
+  grid-area: where;
+  font-size: 0.75rem;
+}
+
+/* a projection the forecast on screen doesn't add up */
+.item.away .row {
+  opacity: 0.5;
+}
+
+.item.away .row:hover,
+.item.away .row.editing {
+  opacity: 1;
+}
+
+.lib-note {
+  margin: -0.2rem 0 0.4rem;
 }
 
 .linked {

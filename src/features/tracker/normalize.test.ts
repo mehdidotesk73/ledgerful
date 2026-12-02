@@ -26,7 +26,7 @@ const recs = [
 describe('projections (every old shape becomes plain amounts)', () => {
   it('converts the v0.2 settings: in/out → signed monthly amounts, the fixed everyday figure → a monthly amount', () => {
     const p = normalizeProjection(oldSettings, { id: 'everything' }, [])
-    expect(p.schema).toBe(4)
+    expect(p.schema).toBe(5)
     expect(p.id).toBe('everything')
     expect(p.horizonDays).toBe(180)
     expect(p.items).toEqual([
@@ -74,7 +74,18 @@ describe('projections (every old shape becomes plain amounts)', () => {
         { kind: 'oneTime', id: 'o', name: 'Refund', amount: 150, date: '2026-12-05' },
       ],
     }
-    expect(normalizeProjection(cur, {}, [])).toEqual(cur)
+    // Schema 4 held its projections inside: they come back in `items` (loading moves them to the library).
+    expect(normalizeProjection(cur, {}, [])).toEqual({ ...cur, schema: 5, itemIds: [] })
+  })
+
+  it('reads the stored shape (schema 4, empty items, itemIds) as picking from the library', () => {
+    const file = { schema: 4, id: 'f', name: 'F', start: { mode: 'all' }, horizonDays: 90, items: [], itemIds: ['a'] }
+    expect(normalizeProjection(file, {}, [])).toEqual({ schema: 5, id: 'f', name: 'F', start: { mode: 'all' }, horizonDays: 90, itemIds: ['a'], items: [] })
+  })
+
+  it('reads a schema 5 forecast: the projections it picks, by id', () => {
+    const cur = { schema: 5, id: 'f', name: 'F', start: { mode: 'all' }, horizonDays: 90, itemIds: ['a', 'b', 'a', 7] }
+    expect(normalizeProjection(cur, {}, [])).toEqual({ schema: 5, id: 'f', name: 'F', start: { mode: 'all' }, horizonDays: 90, itemIds: ['a', 'b'], items: [] })
   })
 
   it('keeps a projection linked to Past (and drops a link it can’t read)', () => {
@@ -93,6 +104,17 @@ describe('projections (every old shape becomes plain amounts)', () => {
     const out = normalizeProjection(cur, {}, [])
     expect(out.items[0]).toEqual(cur.items[0])
     expect(out.items[1]).not.toHaveProperty('link')
+  })
+})
+
+describe('recurring end date', () => {
+  it('keeps an end date on or after the start, drops one before it', () => {
+    const base = { schema: 4, id: 'e', name: 'E', start: { mode: 'all' }, horizonDays: 30 }
+    const rec = (end: unknown) => ({ kind: 'recurring', id: 'r', name: 'Gym', amount: -60, every: { n: 1, unit: 'month' }, start: '2026-12-01', end })
+    const out = normalizeProjection({ ...base, items: [rec('2027-06-01'), { ...rec('2026-11-01'), id: 's' }, { ...rec(7), id: 't' }] }, {}, [])
+    expect(out.items[0]).toMatchObject({ end: '2027-06-01' })
+    expect(out.items[1]).not.toHaveProperty('end')
+    expect(out.items[2]).not.toHaveProperty('end')
   })
 })
 

@@ -55,6 +55,12 @@ Track feature development, improvements, and known issues here. Move completed w
   `recordCategories` in `lib/analysis.ts`; Timeseries legend in Lines / Categories; a categories donut
   in Averages; tapping a past record opens `RecordView` (read only, Edit record); balance sheets
   end with Lines and Categories donuts (`chartColors.ts`).
+- **v0.25.0 — projection library + forecast on Present** — projections are their own files
+  (`items/<id>`, `lib/library.ts`), forecasts pick them one by one (schema 5 `itemIds`); old forecasts
+  split once (`splitForecasts`); transfer format 4. Future: the library list, Add to forecasts,
+  ticking in the forecast editor; `ForecastCard` shared with Present's `ForecastPeek` (small bare chart
+  under Net equity, expands in place) showing the forecast set On Present (toolbar toggle); Legend / Notes folds;
+  recurring end dates.
 
 ## Next (Current Sprint)
 
@@ -62,8 +68,12 @@ Track feature development, improvements, and known issues here. Move completed w
 - [x] By hand (v0.22.0)
 - [x] Category statistics (v0.23.0): categories in Timeseries and Averages, record view with donuts
 - [ ] Later: categories in Rates; **Project this** from a category average (phase 5 forecasts)
-- [ ] From a bank export: paste/upload a statement CSV, merchant phrases → category mapping (kept on
-      the device, no AI), totals per category become one line's breakdown
+- [ ] From a bank export (decided 2026-12-01: LLM-first, not hand-written rules): parse CSV / PDF text on
+      the device; mask digits; the model gets only the header + masked sample rows (layout, once per
+      layout) and each unique merchant once with its sign, the bank's label and the user's category list;
+      never amounts, dates, balances, account numbers or the card's name. Answers are cached on the device
+      as rules, so a merchant is sent once. Totals per category → one line's breakdown, reviewed as a diff.
+      Where the model runs: (a) the user's own API key on the device (recommended, to confirm).
 
 **Device sync over the same Wi-Fi** (no cloud copy; decided 2026-11-30):
 - [x] Step 1: merge foundation (v0.20.0)
@@ -71,7 +81,8 @@ Track feature development, improvements, and known issues here. Move completed w
       (`/api/mailbox`, Netlify Blobs, 2-minute notes), WebRTC with local candidates only, catch-up and
       live push. See system-design §3c.
 - [x] Checked on real devices (2026-12-01): iPhone + Mac on the same Wi-Fi, from the deploy preview; mailbox live on Netlify
-- [ ] Later, if wanted: QR pairing; more than one paired device; per-projection merge inside a forecast
+- [ ] Later, if wanted: QR pairing; more than one paired device (per-projection merge came with the
+      projection library, v0.25.0)
 
 One-time setup — tick these off as they're done:
 

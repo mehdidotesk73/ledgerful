@@ -1,7 +1,9 @@
 // App state: the stored files, and everything computed from them.
 //
 //   records/<YYYY-MM-DD>.json  one BalanceRecord per date (a same-day save is a new revision)
-//   projections/<id>.json      one ProjectionFile per projection the user builds
+//   projections/<id>.json      one forecast (ProjectionFile): its name, start lines, days ahead and
+//                              the ids of the projections it adds up (schema 5)
+//   items/<id>.json            one projection of the library (lib/library.ts), picked by forecasts
 //   template.json              TemplateFile: the rows every new record starts with
 //
 // Totals, averages and the projections' futures are computed in the app, never
@@ -34,7 +36,8 @@ import {
   project,
   upsertRecord,
 } from '../../lib/finance'
-import { resolveLinks } from '../../lib/analysis'
+import { linkedAmount, resolveLinks } from '../../lib/analysis'
+import { type ProjectionItemFile, resolveForecast, setMembership, splitForecasts, storedForecast } from '../../lib/library'
 import { isFormula } from '../../lib/formula'
 import { knownCategories, normalizeItems } from '../../lib/itemize'
 import { type LegacyItem, type LegacyRecurring, type RateStart, type RecurringValue, everydayItem, freezeItems } from '../../lib/legacy'
@@ -47,6 +50,9 @@ import { logDebug } from '../../debug'
 export const TEMPLATE_ID = 'template'
 export const projectionId = (id: string) => `projections/${id}`
 const PROJECTIONS_PREFIX = 'projections/'
+/** The projection library: one file per projection, picked by forecasts. */
+export const itemFileId = (id: string) => `items/${id}`
+const ITEMS_PREFIX = 'items/'
 /** v0.3–v0.5: one projection in a single file. */
 const LEGACY_PROJECTION_ID = 'projection'
 /** v0.2: projection items, template and horizon together. */
@@ -54,7 +60,14 @@ const LEGACY_SETTINGS_ID = 'settings'
 /** records/2026-11-26T14-05-33: one file per balance sheet, so a day can have several. */
 export const recordId = (at: string) => `records/${atKey(at)}`
 
-const projections = shallowRef<ProjectionFile[]>([defaultProjection()])
+/** The forecasts as stored (itemIds; items empty). */
+const forecastFiles = shallowRef<ProjectionFile[]>([defaultProjection()])
+/** The projection library, in its order. */
+const library = shallowRef<ProjectionItem[]>([])
+/** The forecasts with their projections filled in from the library, A–Z. */
+const projections = computed<ProjectionFile[]>(() =>
+  forecastFiles.value.map((f) => resolveForecast(f, library.value)).sort((a, b) => a.name.localeCompare(b.name)),
+)
 const template = shallowRef<TemplateFile>(defaultTemplate())
 const records = shallowRef<BalanceRecord[]>([])
 const loaded = ref(false)
@@ -180,7 +193,10 @@ function normalizeCurrentItem(x: Record<string, unknown>): ProjectionItem[] {
   const amount = roundMoney(num(x.amount))
   if (x.kind === 'oneTime') return isISODate(x.date) ? [{ kind: 'oneTime', id, name, amount, date: x.date }] : []
   if (x.kind !== 'recurring') return []
-  return [{ kind: 'recurring', id, name, amount, every: normalizeEvery(x.every), start: isISODate(x.start) ? x.start : monthlyStart(1), ...normalizeLink(x.link) }]
+  const start = isISODate(x.start) ? x.start : monthlyStart(1)
+  // An end date only counts if it's on or after the start.
+  const end = isISODate(x.end) && x.end >= start ? { end: x.end } : {}
+  return [{ kind: 'recurring', id, name, amount, every: normalizeEvery(x.every), start, ...end, ...normalizeLink(x.link) }]
 }
 
 /**
@@ -261,9 +277,17 @@ export function normalizeProjection(
   recs: BalanceRecord[] = records.value,
 ): ProjectionFile {
   const r = (raw ?? {}) as Record<string, unknown>
+  // Picks projections from the library (`itemIds`). Stored as schema 4 with an empty `items` (see forecastFile).
+  if (r.schema === 5 || Array.isArray(r.itemIds)) {
+    const { items: _old, ...base } = readLegacyProjection({ ...r, items: [] }, fallback)
+    const itemIds = Array.isArray(r.itemIds) ? [...new Set(r.itemIds.filter((x): x is string => typeof x === 'string' && !!x).map(safeId))] : []
+    // Anything still held inside (shouldn't be) is split into the library on load, like an older forecast.
+    return { ...base, schema: 5, itemIds, items: arr(r.items).flatMap(normalizeCurrentItem) }
+  }
+  // Schema ≤ 4 held its projections inside: they come back in `items`, and loading moves them to the library.
   if (r.schema === 4 && Array.isArray(r.items)) {
     const { items: _old, ...base } = readLegacyProjection({ ...r, items: [] }, fallback)
-    return { ...base, schema: 4, items: arr(r.items).flatMap(normalizeCurrentItem) }
+    return { ...base, schema: 5, itemIds: [], items: arr(r.items).flatMap(normalizeCurrentItem) }
   }
   const p = readLegacyProjection(r, fallback)
   const { items, frozen } = freezeItems(p.items, recs, p.start)
@@ -272,7 +296,25 @@ export function normalizeProjection(
   for (const f of frozen) {
     logDebug(f.amount ? `“${f.name}” is now a fixed ${f.amount} each time (it was worked out from records)` : `Dropped “${f.name}”: it was worked out from records and came to $0`, 'warn')
   }
-  return { ...p, schema: 4, items: kept }
+  return { ...p, schema: 5, itemIds: [], items: kept }
+}
+
+/** A projection file of the library; null if it isn't one. */
+export function normalizeLibraryItem(raw: unknown, id?: string): (ProjectionItem & { order: number }) | null {
+  const r = (raw ?? {}) as Record<string, unknown>
+  const [item] = normalizeCurrentItem({ ...r, id: id ?? r.id })
+  return item ? { ...item, order: num(r.order, 0) } : null
+}
+/**
+ * A forecast as written to its file: schema 4 with an empty `items`, plus `itemIds`. An older build
+ * reads that as a forecast with no projections and leaves the file alone; it would rewrite a
+ * schema it doesn't know (with a made-up default projection). This build tells the two apart by `itemIds`.
+ */
+const forecastFile = (f: ProjectionFile) => ({ ...storedForecast(f), schema: 4, items: [] })
+const itemFile = (item: ProjectionItem, order: number): ProjectionItemFile => ({ ...stripOrder(item), schema: 1, order })
+const stripOrder = (i: ProjectionItem & { order?: number }): ProjectionItem => {
+  const { order: _o, ...rest } = i
+  return rest as ProjectionItem
 }
 
 function readLegacyProjection(r: Record<string, unknown>, fallback: { id?: string; name?: string; horizonDays?: number }) {
@@ -282,6 +324,7 @@ function readLegacyProjection(r: Record<string, unknown>, fallback: { id?: strin
     name: str(r.name) || fallback.name || 'Everything',
     start: normalizeStart(r.start),
     horizonDays,
+    ...(r.onPresent === true ? { onPresent: true } : {}),
   }
   if (Array.isArray(r.items)) return { ...base, items: arr(r.items).flatMap((x) => normalizeItem(x)) }
 
@@ -414,7 +457,7 @@ async function loadFrom(store: Store) {
     if (legacy) {
       if (!hasProjections() && !store.has(LEGACY_PROJECTION_ID)) {
         const p = normalizeProjection(legacy, { id: 'everything', horizonDays: legacyHorizon })
-        await store.writeJSON(projectionId(p.id), p)
+        await store.writeJSON(projectionId(p.id), { ...p, schema: 4 }) // split into the library below
       }
       if (!store.has(TEMPLATE_ID)) await store.writeJSON(TEMPLATE_ID, normalizeTemplate(legacy))
       await store.remove(LEGACY_SETTINGS_ID, { marker: false })
@@ -426,28 +469,54 @@ async function loadFrom(store: Store) {
     const legacy = await readSafe(LEGACY_PROJECTION_ID)
     if (legacy && !hasProjections()) {
       const p = normalizeProjection(legacy, { id: 'everything', horizonDays: legacyHorizon })
-      await store.writeJSON(projectionId(p.id), p)
+      await store.writeJSON(projectionId(p.id), { ...p, schema: 4 }) // split into the library below
     }
     await store.remove(LEGACY_PROJECTION_ID, { marker: false })
     logDebug('Moved projection.json into projections/')
   }
 
+  // The projection library.
+  const lib: (ProjectionItem & { order: number })[] = []
+  for (const m of store.list(ITEMS_PREFIX)) {
+    const item = normalizeLibraryItem(await readSafe(m.id), m.id.slice(ITEMS_PREFIX.length))
+    if (item) lib.push(item)
+  }
+  lib.sort((a, b) => a.order - b.order)
+  const libItems = lib.map(stripOrder)
+
+  // Forecasts. Older ones (schema ≤ 4) hold their projections inside: those move to the library,
+  // identical ones across forecasts becoming one, and the forecast keeps their ids.
   const list: ProjectionFile[] = []
+  const old: { f: ProjectionFile; updatedAt: string }[] = []
   for (const m of store.list(PROJECTIONS_PREFIX)) {
     const raw = await readSafe(m.id)
     if (!raw) continue
     const p = normalizeProjection(raw, { id: m.id.slice(PROJECTIONS_PREFIX.length) })
-    // Older shapes are rewritten once as plain amounts.
-    if ((raw as { schema?: unknown }).schema !== 4) await store.writeJSON(m.id, p, { updatedAt: m.updatedAt })
-    list.push(p)
+    // Older forecasts (no itemIds) hold their projections: split them into the library.
+    if (p.items.length || !Array.isArray((raw as { itemIds?: unknown }).itemIds)) old.push({ f: p, updatedAt: m.updatedAt })
+    else list.push(p)
+  }
+  if (old.length) {
+    const { added, forecasts } = splitForecasts(old.map((o) => o.f), libItems, newId)
+    for (const [i, item] of added.entries()) {
+      const at = old.find((o) => o.f.items.some((x) => x.id === item.id))?.updatedAt ?? old[0].updatedAt
+      await store.writeJSON(itemFileId(item.id), itemFile(item, libItems.length + i), { updatedAt: at })
+    }
+    libItems.push(...added)
+    for (const [i, f] of forecasts.entries()) {
+      await store.writeJSON(projectionId(f.id), forecastFile(f), { updatedAt: old[i].updatedAt })
+      list.push(f)
+    }
+    logDebug(`Moved ${added.length} projection(s) from ${old.length} forecast(s) into the projection library`)
   }
   if (!list.length) {
     const p = defaultProjection()
-    await store.writeJSON(projectionId(p.id), p, { updatedAt: DEFAULT_TIME })
+    await store.writeJSON(projectionId(p.id), forecastFile(p), { updatedAt: DEFAULT_TIME })
     list.push(p)
   }
-  projections.value = list.sort((a, b) => a.name.localeCompare(b.name))
-  if (!list.some((p) => p.id === selectedId.value)) selectProjection(list[0].id)
+  library.value = libItems
+  forecastFiles.value = list
+  if (!list.some((p) => p.id === selectedId.value)) selectProjection([...list].sort((a, b) => a.name.localeCompare(b.name))[0].id)
 
   const rawTemplate = await readSafe(TEMPLATE_ID)
   template.value = rawTemplate == null ? defaultTemplate() : normalizeTemplate(rawTemplate)
@@ -502,29 +571,70 @@ async function deleteRecord(at: string) {
   await getStore().remove(recordId(at))
 }
 
-/** Create or replace one projection file. */
+/** Create or replace a forecast (its name, start lines, days ahead and which projections it picks). */
 async function saveProjection(next: ProjectionFile) {
-  // Linked projections are stored with their amount as it is now (it's worked out again on load).
-  const p = normalizeProjection(resolveLinks(next, records.value), { id: next.id })
-  projections.value = [...projections.value.filter((x) => x.id !== p.id), p].sort((a, b) => a.name.localeCompare(b.name))
-  await getStore().writeJSON(projectionId(p.id), p)
+  const p = normalizeProjection(storedForecast(next), { id: next.id })
+  forecastFiles.value = [...forecastFiles.value.filter((x) => x.id !== p.id), p]
+  await getStore().writeJSON(projectionId(p.id), forecastFile(p))
+  // Only one forecast is on Present: picking this one takes it off the others.
+  if (p.onPresent) {
+    for (const other of forecastFiles.value.filter((x) => x.id !== p.id && x.onPresent)) {
+      const { onPresent: _off, ...rest } = other
+      await saveProjection(rest as ProjectionFile)
+    }
+  }
 }
 
-/** A new projection, empty or copied from another; selected straight away. */
+/** A new forecast, empty or picking the same projections as another; selected straight away. */
 async function createProjection(name: string, copyOf?: ProjectionFile): Promise<ProjectionFile> {
-  const base = copyOf ? (JSON.parse(JSON.stringify(copyOf)) as ProjectionFile) : { ...defaultProjection(), items: [] }
-  const p: ProjectionFile = { ...base, id: newId(), name: name.trim() || 'New projection' }
-  if (copyOf) p.items = p.items.map((i) => ({ ...i, id: newId() }))
+  const base = copyOf ? (JSON.parse(JSON.stringify(copyOf)) as ProjectionFile) : defaultProjection()
+  const p: ProjectionFile = { ...base, id: newId(), name: name.trim() || 'New forecast' }
   await saveProjection(p)
   selectProjection(p.id)
   return p
 }
 
 async function deleteProjection(id: string) {
-  if (projections.value.length <= 1) throw new Error('You need at least one projection.')
-  projections.value = projections.value.filter((p) => p.id !== id)
+  if (forecastFiles.value.length <= 1) throw new Error('You need at least one forecast.')
+  forecastFiles.value = forecastFiles.value.filter((p) => p.id !== id)
   if (selectedId.value === id) selectProjection(projections.value[0].id)
   await getStore().remove(projectionId(id))
+}
+
+// ---- the projection library
+
+/**
+ * Create or change a projection of the library. With `forecastIds`, it's put in
+ * exactly those forecasts (and taken out of the others).
+ */
+async function saveItem(item: ProjectionItem, forecastIds?: readonly string[]) {
+  const store = getStore()
+  // A linked projection is stored with its amount as it is now (worked out again whenever it's shown).
+  const it = item.kind === 'recurring' && item.link ? { ...item, amount: linkedAmount(item, records.value) } : item
+  const at = library.value.findIndex((x) => x.id === it.id)
+  const next = [...library.value]
+  if (at >= 0) next[at] = it
+  else next.push(it)
+  library.value = next
+  await store.writeJSON(itemFileId(it.id), itemFile(it, at >= 0 ? at : next.length - 1))
+  if (forecastIds) for (const f of setMembership(it.id, forecastIds, forecastFiles.value)) await saveProjection(f)
+}
+
+/** Delete a projection from the library and from every forecast that picks it. */
+async function deleteItem(id: string) {
+  for (const f of setMembership(id, [], forecastFiles.value)) await saveProjection(f)
+  library.value = library.value.filter((x) => x.id !== id)
+  await getStore().remove(itemFileId(id))
+}
+
+/** The library in a new order (also the order in each forecast's chart and list). */
+async function reorderItems(ids: readonly string[]) {
+  const byId = new Map(library.value.map((i) => [i.id, i]))
+  const next = ids.map((id) => byId.get(id)).filter((i): i is ProjectionItem => !!i)
+  for (const i of library.value) if (!ids.includes(i.id)) next.push(i)
+  const before = library.value.map((i) => i.id)
+  library.value = next
+  for (const [n, item] of next.entries()) if (before[n] !== item.id) await getStore().writeJSON(itemFileId(item.id), itemFile(item, n))
 }
 
 /** Save rows as the template every new record starts from. */
@@ -565,8 +675,11 @@ export function describeBundle(b: ImportBundle): string {
 /** Written into clipboard / JSON exports. Older exports say 'pocket-master' (the app's first name); both import. */
 export const TRANSFER_APP = 'ledgerful'
 export const TRANSFER_APPS = [TRANSFER_APP, 'pocket-master']
-/** 3 adds `updated` (id → last change) and `deleted` (id → when), for merging item by item. */
-export const TRANSFER_FORMAT = 3
+/**
+ * 3 adds `updated` (id → last change) and `deleted` (id → when), for merging item by item.
+ * 4: projections are a library (`items`), and each forecast in `projections` lists the ones it picks (`itemIds`).
+ */
+export const TRANSFER_FORMAT = 4
 /** Clipboard copies above this size are refused (use the zip): big pastes stall phones. */
 export const CLIPBOARD_LIMIT_BYTES = 500 * 1024
 
@@ -579,6 +692,7 @@ export function buildTransferJSON(
   t: TemplateFile,
   recs: BalanceRecord[],
   sync: SyncState = { files: {}, deleted: {} },
+  lib: ProjectionItem[] = [],
 ): string {
   const updated: Record<string, string> = {}
   for (const [id, f] of Object.entries(sync.files)) updated[id] = f.updatedAt
@@ -586,7 +700,10 @@ export function buildTransferJSON(
     app: TRANSFER_APP,
     format: TRANSFER_FORMAT,
     exportedAt: new Date().toISOString(),
-    projections: ps,
+    /** The forecasts: each lists the projections it picks (`itemIds`). */
+    projections: ps.map(storedForecast),
+    /** The projection library, in its order. */
+    items: lib.map((i, n) => itemFile(i, n)),
     template: t,
     records: [...recs].sort((a, b) => byAt(b, a)),
     /** When each item (by file id) last changed, and what was deleted when: Merge keeps the newest. */
@@ -603,7 +720,8 @@ const bundle = (kind: ImportBundle['kind'], files: ImportBundle['files'], delete
   deletedCount: Object.keys(deleted).filter((id) => id.startsWith('records/')).length,
   recordCount: files.filter((f) => f.id.startsWith('records/')).length,
   forecastCount: files.filter((f) => f.id.startsWith(PROJECTIONS_PREFIX)).length,
-  projectionCount: files
+  // Library files, plus projections still held inside older forecasts.
+  projectionCount: files.filter((f) => f.id.startsWith(ITEMS_PREFIX)).length + files
     .filter((f) => f.id.startsWith(PROJECTIONS_PREFIX))
     .reduce((n, f) => {
       try {
@@ -633,7 +751,9 @@ export function parseImportText(text: string): ImportBundle {
   // The import's own records, so old computed projections freeze against them.
   const importedRecs = (Array.isArray(parsed.records) ? parsed.records : []).map((x: unknown) => normalizeRecord(x)).filter((x: BalanceRecord | null): x is BalanceRecord => !!x)
   const freezeWith = importedRecs.length ? importedRecs : records.value
-  const addProjection = (p: ProjectionFile) => add(projectionId(p.id), p)
+  // A forecast that still holds its projections goes in as schema 4: loading moves them to the library.
+  const addProjection = (p: ProjectionFile) =>
+    add(projectionId(p.id), p.items.length ? { ...storedForecast(p), schema: 4, items: p.items, itemIds: undefined } : forecastFile(p))
   let kind: ImportBundle['kind']
 
   if (TRANSFER_APPS.includes(String(parsed.app))) {
@@ -642,6 +762,10 @@ export function parseImportText(text: string): ImportBundle {
     }
     kind = 'json'
     for (const raw of arr(parsed.projections)) addProjection(normalizeProjection(raw, {}, freezeWith))
+    for (const raw of arr(parsed.items)) {
+      const item = normalizeLibraryItem(raw)
+      if (item) add(itemFileId(item.id), itemFile(item, item.order))
+    }
     if (parsed.projection) addProjection(normalizeProjection(parsed.projection, { id: 'everything' }, freezeWith)) // format 1
     if (parsed.template) add(TEMPLATE_ID, normalizeTemplate(parsed.template))
   } else if (parsed.settings || Array.isArray(parsed.records)) {
@@ -684,11 +808,11 @@ async function readImport(file: File): Promise<ImportBundle> {
     if (f.id === LEGACY_SETTINGS_ID) {
       const parsed = JSON.parse(f.text)
       const p = normalizeProjection(parsed, { id: 'everything' })
-      out.push({ id: projectionId(p.id), ext: 'json', text: JSON.stringify(p) })
+      out.push({ id: projectionId(p.id), ext: 'json', text: JSON.stringify({ ...storedForecast(p), schema: 4, items: p.items }) })
       out.push({ id: TEMPLATE_ID, ext: 'json', text: JSON.stringify(normalizeTemplate(parsed)) })
     } else if (f.id === LEGACY_PROJECTION_ID) {
       const p = normalizeProjection(JSON.parse(f.text), { id: 'everything' })
-      out.push({ id: projectionId(p.id), ext: 'json', text: JSON.stringify(p) })
+      out.push({ id: projectionId(p.id), ext: 'json', text: JSON.stringify({ ...storedForecast(p), schema: 4, items: p.items }) })
     } else {
       out.push(f)
     }
@@ -730,7 +854,7 @@ async function applyImport(b: ImportBundle, mode: 'merge' | 'replace'): Promise<
 
 /** The current data as clipboard JSON, with its size in bytes. */
 function exportText(): { text: string; bytes: number } {
-  const text = buildTransferJSON(projections.value, template.value, records.value, getStore().syncState())
+  const text = buildTransferJSON(projections.value, template.value, records.value, getStore().syncState(), library.value)
   return { text, bytes: new TextEncoder().encode(text).byteLength }
 }
 
@@ -743,6 +867,10 @@ const recordTimes = computed(() => new Set(records.value.map((r) => r.at)))
 const categories = computed(() => knownCategories(records.value))
 const knownLines = computed(() => lineNames(records.value))
 const selected = computed(() => projections.value.find((p) => p.id === selectedId.value) ?? projections.value[0])
+/** The forecast Present shows: the one marked Show on Present, else "Everything", else the first A–Z. */
+const presentForecast = computed(
+  () => projections.value.find((p) => p.onPresent) ?? projections.value.find((p) => p.id === 'everything') ?? projections.value[0],
+)
 
 function projectFor(p: ProjectionFile) {
   return project(resolveLinks(p, records.value), records.value)
@@ -754,7 +882,9 @@ const currentProjection = computed(() => (selected.value ? projectFor(selected.v
 export function useTracker() {
   return {
     projections,
+    library,
     selected,
+    presentForecast,
     selectedId,
     template,
     records,
@@ -774,6 +904,9 @@ export function useTracker() {
     createProjection,
     deleteProjection,
     selectProjection,
+    saveItem,
+    deleteItem,
+    reorderItems,
     saveTemplate,
     readImport,
     applyImport,

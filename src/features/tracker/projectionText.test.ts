@@ -3,7 +3,7 @@ import { type PastLink, type ProjectionFile, type ProjectionItem, type Recurring
 import { describeLink, describeMeasure, readBack, summarize } from './projectionText'
 
 const records = [makeRecord('2026-11-26T22:57:00', [{ id: 'c', name: 'Checking', amount: 6000 }])]
-const forecast = (items: ProjectionItem[], horizonDays = 365): ProjectionFile => ({ schema: 4, id: 'f', name: 'F', start: { mode: 'all' }, horizonDays, items })
+const forecast = (items: ProjectionItem[], horizonDays = 365): ProjectionFile => ({ schema: 5, id: 'f', name: 'F', start: { mode: 'all' }, horizonDays, itemIds: items.map((i) => i.id), items })
 const say = (item: ProjectionItem, horizonDays = 365) => readBack(item, project(forecast([item], horizonDays), records))
 const rent: Recurring = { kind: 'recurring', id: 'r', name: 'Rent', amount: -2030, every: { n: 1, unit: 'month' }, start: '2026-11-01' }
 

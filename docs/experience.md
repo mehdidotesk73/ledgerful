@@ -423,6 +423,30 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.25.0 — 2026-12-01
+- **Changed:** projections are a library (their own files, `items/<id>`); a forecast picks them one by
+  one (schema 5, `itemIds`). Future lists the whole library (dimmed when not in the forecast on screen,
+  "In …" under each); the projection editor has **Add to forecasts**; the forecast editor ticks
+  projections. Duplicate picks the same projections instead of copying them.
+- **Added:** Present shows the forecast set **On Present** (one at a time, a toggle in Future's toolbar)
+  as a small chart under Net equity (`ForecastPeek`, `ForecastChart` `bare`), at its own days ahead,
+  expanding in place into the full card (`ForecastCard`, shared with Future). The card's title is the
+  forecast's name; Legend (two rows, scrolls sideways) and Notes (the finding) are folds, closed at first.
+  Days ahead is set in the forecast editor only (no presets on the chart). The editor's Records and
+  Projections are separate boxes with select-all / select-none; Future's forecast picker, actions and
+  chart share one container.
+- **Added:** recurring projections can have an end date (`Recurring.end`).
+- **Fixed before merge:** the open legend's two-row grid widened the whole page on a phone (a grid
+  item's default `min-width: auto`); the card and the legend now have `min-width: 0`.
+- **Data:** old forecasts are split into the library once on load; identical projections across
+  forecasts become one. Backups are transfer format 4; older formats still import. Projections now merge
+  and sync one by one.
+- **Mixed versions:** forecast files are written as schema 4 with an empty `items` plus `itemIds`, so a
+  device still on an older build (synced before it updates) reads them as empty forecasts and leaves
+  the files alone. A real schema 5 there would have been rewritten with a made-up default projection,
+  losing the picks once that device updated. This build tells the shapes apart by `itemIds`. Lesson:
+  when a synced file's shape changes, check what the *previous* build does with the new shape.
+
 ### v0.24.0 — 2026-12-01
 - **Changed:** one button system (`styles/vars.css`): size (regular / `.btn-sm` / `.btn-lg`), shape
   (square / `.btn-pill`), look (tag / `.btn-prominent` / `.btn-ghost` / `.btn-plain`), width (fit /

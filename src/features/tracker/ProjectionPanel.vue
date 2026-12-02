@@ -5,6 +5,8 @@
 // on the Past tab): its amount is locked to that measure of your records, and
 // only its name, repeat and start can change here. To measure something else,
 // remove it and make a new one from Past.
+// A projection lives in the library: "Add to forecasts" picks which forecasts
+// add it up (several at once); the forecast editor ticks them one by one too.
 // Every change flows straight into the chart above (v-model); nothing is
 // stored until Save. Switching type and back keeps what was typed for each.
 import { computed, reactive, ref, watch } from 'vue'
@@ -20,6 +22,8 @@ import SignedMoneyInput from './SignedMoneyInput.vue'
 import { UI_INFO, UI_TYPES, type UiType, describeLink, describeMeasure, readBack, uiTypeOf } from './projectionText'
 
 const item = defineModel<ProjectionItem>({ required: true })
+/** The forecasts this projection is in (ids). */
+const inForecasts = defineModel<string[]>('forecasts', { required: true })
 /** `result` is the forecast worked out with this draft in it (drives the readback). */
 const props = defineProps<{ result: Projection | null; isNew: boolean }>()
 const emit = defineEmits<{ (e: 'save'): void; (e: 'remove'): void; (e: 'cancel'): void }>()
@@ -56,10 +60,23 @@ function setEvery(p: Partial<{ n: number; unit: EveryUnit }>) {
   const r = rec.value
   if (r) patch({ every: { ...r.every, ...p } })
 }
+/** The optional end date; empty clears it. */
+function setEnd(v: string) {
+  const r = rec.value
+  if (!r) return
+  const { end: _old, ...rest } = r
+  item.value = isISODate(v) ? { ...rest, end: v } : rest
+}
 const unitOptions = computed(() => UNITS.map((u) => ({ id: u.id, label: rec.value?.every.n === 1 ? u.one : u.many })))
 
 // ---- linked to Past: the amount is worked out from the records, not typed
-const { records } = useTracker()
+const { records, projections } = useTracker()
+const isIn = (id: string) => inForecasts.value.includes(id)
+/** Saved forecasts that use it now (what Delete would take it out of). */
+const usedIn = computed(() => projections.value.filter((f) => f.itemIds.includes(item.value.id)))
+function toggleForecast(id: string) {
+  inForecasts.value = isIn(id) ? inForecasts.value.filter((x) => x !== id) : [...inForecasts.value, id]
+}
 const link = computed(() => (item.value.kind === 'recurring' ? item.value.link : undefined))
 const locked = computed(() => (rec.value?.link ? linkedAmount(rec.value, records.value) : null))
 const how = computed(() => (rec.value?.link ? describeMeasure(rec.value.link, measurePast(records.value, rec.value.link), rec.value.every) : ''))
@@ -80,6 +97,7 @@ function save() {
   error.value = ''
   if (it.kind === 'oneTime' && !isISODate(it.date)) return void (error.value = 'Pick a date.')
   if (it.kind === 'recurring' && !isISODate(it.start)) return void (error.value = 'Pick a start date.')
+  if (it.kind === 'recurring' && it.end && it.end < it.start) return void (error.value = 'The end date is before the start.')
   if (!it.amount && !link.value) return void (error.value = 'Enter an amount.')
   if (!it.name.trim()) patch({ name: UI_INFO[type.value].label })
   emit('save')
@@ -123,6 +141,20 @@ function save() {
           <input class="input" type="date" :value="rec.start" @change="isISODate(($event.target as HTMLInputElement).value) && patch({ start: ($event.target as HTMLInputElement).value })" />
         </label>
       </div>
+      <div class="field">
+        <span>Ends (optional)</span>
+        <div class="end-row">
+          <input
+            class="input"
+            type="date"
+            :value="rec.end ?? ''"
+            :min="rec.start"
+            aria-label="Last day it happens (optional)"
+            @change="setEnd(($event.target as HTMLInputElement).value)"
+          />
+          <button v-if="rec.end" type="button" class="btn btn-sm btn-ghost" @click="setEnd('')">No end</button>
+        </div>
+      </div>
       <div v-if="rec.link" class="field">
         <span class="label-row">
           <span class="linked-label"><Link2 class="ic" aria-hidden="true" />Amount each time · linked to Past</span>
@@ -142,7 +174,29 @@ function save() {
       </label>
     </template>
 
+    <!-- which forecasts add it up -->
+    <div class="field">
+      <span>Add to forecasts</span>
+      <div class="forecast-chips" role="group" aria-label="Forecasts this projection is in">
+        <button
+          v-for="f in projections"
+          :key="f.id"
+          type="button"
+          class="btn btn-sm btn-pill btn-ghost"
+          :class="{ on: isIn(f.id) }"
+          :aria-pressed="isIn(f.id)"
+          @click="toggleForecast(f.id)"
+        >
+          {{ f.name }}
+        </button>
+      </div>
+      <span v-if="!inForecasts.length" class="muted small note">In no forecast yet: it stays in the library until you add it to one.</span>
+    </div>
+
     <p v-if="error" class="err small" role="alert">{{ error }}</p>
+    <p v-if="confirmRemove" class="err small" role="alert">
+      Deletes it from the library<template v-if="usedIn.length"> and from {{ usedIn.map((f) => f.name).join(', ') }}</template>. Tap again to delete.
+    </p>
 
     <!-- The readback: one sentence, tap for the rest. -->
     <template v-if="said" #summary>
@@ -160,7 +214,7 @@ function save() {
     </template>
 
     <template #footer>
-      <button v-if="!isNew" class="btn btn-tag danger remove" @click="remove">{{ confirmRemove ? 'Tap again' : 'Remove' }}</button>
+      <button v-if="!isNew" class="btn btn-tag danger remove" @click="remove">{{ confirmRemove ? 'Tap again' : 'Delete' }}</button>
       <button class="btn btn-ghost" @click="emit('cancel')">Cancel</button>
       <button class="btn btn-prominent" @click="save">{{ isNew ? 'Add' : 'Save' }}</button>
     </template>
@@ -172,6 +226,23 @@ function save() {
 :deep(.input),
 :deep(.select) {
   min-height: 38px;
+}
+
+.end-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.forecast-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.note {
+  font-weight: 400 !important;
 }
 
 .top {
