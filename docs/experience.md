@@ -437,6 +437,8 @@ on focus, and reject more than two decimals instead of rounding them away.
 ## Version History
 
 ### v0.30.0 — 2026-12-02
+- **Changed:** the tour's note and folded button stay at the bottom left; moving them to the top when
+  the ring was low made them jump between corners. The fold icon is SquareArrowDownLeftEnter.
 - **Added:** three more tutorials: Data Transfer & Backup (Export, the two ways to export, Import,
   Merge or Replace), Syncing Devices (pairing once, then automatic on the same Wi-Fi) and Past-driven
   Forecasts (Averages → Project this → a linked projection in Future; asks for two records first if

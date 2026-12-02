@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The tour on screen: a ring with a rotating gradient border around the part of
-// the page the step is about, and a small dialog at the bottom left (it moves to the
-// top when the ring would sit under it). The ring doesn't take taps, so the
+// the page the step is about, and a small dialog at the bottom left (always there:
+// the least used part of the screen). The ring doesn't take taps, so the
 // highlighted button works as usual. Every frame it finds the step's target
 // (first of its selectors on screen), follows it, and checks whether the step's
 // action has happened.
@@ -28,7 +28,7 @@
 // moves on with Next (not by doing something) shows a small Next under the
 // floating button once its line has been heard.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AudioLines, Route, SquareArrowUpRightEnter, Volume2, VolumeOff, X } from '@lucide/vue'
+import { AudioLines, Route, SquareArrowDownLeftEnter, Volume2, VolumeOff, X } from '@lucide/vue'
 import { VOICE_MODES, type VoiceMode, say, setVoiceMode, speaking, stop, voiceMode } from '../../lib/voice/voice'
 import { type TourWords, openTabWords, tab, useTutorial } from './useTutorial'
 
@@ -46,10 +46,6 @@ interface Ring {
 const ring = ref<Ring | null>(null)
 /** The part in focus, in page coordinates, and the page's size: the blur goes around it. */
 const hole = ref<{ x0: number; y0: number; x1: number; y1: number; w: number; h: number } | null>(null)
-/** The note sits at the bottom left; when the ring would be under it, at the top left. */
-/** Room kept under the note and the folded button for the footer (4.25rem, about 68px). */
-const BOTTOM_GAP = 68
-const atTop = ref(false)
 const hint = ref<TourWords | null>(null)
 /** The step's tab isn't open: point at the tab instead. */
 const wrongTab = ref(false)
@@ -134,7 +130,6 @@ function tick() {
   if (!el) {
     ring.value = null
     lastTarget = null
-    atTop.value = false
     return
   }
   // A new target: bring it into view if it's off screen.
@@ -167,12 +162,6 @@ function tick() {
     height: hgt,
     radius: `${radius + pad}px`,
     clip: Object.values(inset).some((v) => v > 0) ? `inset(${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px)` : 'none',
-  }
-  {
-    // Keep the note off the ring: it (or the folded button) goes to the top when the ring is anywhere in the
-    // bottom stretch it uses, down to the screen's edge (an editor's Save sits below it).
-    const noteH = box.value?.getBoundingClientRect().height ?? 48
-    atTop.value = r.bottom + pad > window.innerHeight - BOTTOM_GAP - noteH - 8
   }
 }
 
@@ -286,7 +275,7 @@ const isLast = computed(() => step.value?.id === 'end' || step.value?.id === 'mo
       </Transition>
 
       <!-- folded: a floating button with the same ring; tap to open the step again -->
-      <div v-if="folded" class="tour-float" :class="{ top: atTop }">
+      <div v-if="folded" class="tour-float">
         <button class="tour-fab" :aria-label="`Show the tour step: ${step.title}`" @click="folded = false">
           <AudioLines v-if="voiceMode === 'voice'" :class="{ talking: speaking }" aria-hidden="true" />
           <Route v-else aria-hidden="true" />
@@ -299,7 +288,7 @@ const isLast = computed(() => step.value?.id === 'end' || step.value?.id === 'mo
         </Transition>
       </div>
 
-      <section v-else ref="box" class="tour-box" :class="{ top: atTop }" role="dialog" aria-live="polite" :aria-label="`Tour: ${step.title}`">
+      <section v-else ref="box" class="tour-box" role="dialog" aria-live="polite" :aria-label="`Tour: ${step.title}`">
         <header class="head">
           <span v-if="part" class="count">{{ part.n }} of {{ part.of }}</span>
           <h2 class="title">{{ step.title }}</h2>
@@ -320,7 +309,7 @@ const isLast = computed(() => step.value?.id === 'end' || step.value?.id === 'mo
             title="Fold"
             @click="folded = true"
           >
-            <SquareArrowUpRightEnter aria-hidden="true" />
+            <SquareArrowDownLeftEnter aria-hidden="true" />
           </button>
           <button v-if="!isFirst && !isLast" class="btn btn-sm btn-plain btn-icon x" aria-label="Exit tutorial" title="Exit tutorial" @click="leave">
             <X aria-hidden="true" />
@@ -510,16 +499,7 @@ html.tour-holding [data-tour-hold] {
   color: var(--ink);
 }
 
-.tour-float.top {
-  bottom: auto;
-  top: calc(env(safe-area-inset-top, 0px) + 64px);
-  flex-direction: column; /* the small Next goes under the button */
-}
 
-.tour-box.top {
-  bottom: auto;
-  top: calc(env(safe-area-inset-top, 0px) + 64px);
-}
 
 .head {
   display: flex;
