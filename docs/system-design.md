@@ -245,9 +245,11 @@ began) and the open step in localStorage `pocket-master:tutorial` (a reload carr
 the target, draw a fixed ring over it — a `conic-gradient` from an animated `@property
 --tour-angle`, masked to a 3px border, `pointer-events: none` so the target still takes taps — and
 check `done`. A step whose tab isn't open points at that tab first. The ring is teleported to
-`<body>` and placed in page coordinates (`position: absolute`, rect + scroll), so it scrolls with the
-page in step with its target; a target inside something fixed or sticky (an editor, the top bar)
-gets a `position: fixed` ring instead. The dialog sits at the top right and drops to the bottom when
+`<body>` and placed in page coordinates (`position: absolute`), so it scrolls with the page in step
+with its target. Its top / left are the target's rect minus the rect of an invisible marker at the
+page's top left in the same containing block: right whatever the scroll, the pinch zoom or the
+engine (with a pinch zoom, iOS Safari's rects and `position: fixed` don't line up with
+`rect + scrollY`, which put the ring beside its target). The dialog sits at the top right and drops to the bottom when
 the ring is under it; its fold button (SquareArrowUpRightEnter) turns it into a floating "N of 7"
 button with the same ring as its border (gradient `border-box` under a `padding-box` fill), which
 opens it again. Started by the first-run

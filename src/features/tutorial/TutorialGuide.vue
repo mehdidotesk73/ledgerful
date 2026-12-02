@@ -7,8 +7,11 @@
 // action has happened.
 //
 // The ring sits in the page itself (absolute, in page coordinates), so it scrolls
-// with the page and stays glued to its target; only a target inside something
-// fixed or sticky (an editor, the top bar) gets a fixed ring, moved every frame.
+// with the page and stays glued to its target. Its place is measured against an
+// invisible marker at the page's top left, in the same containing block: the
+// difference of two getBoundingClientRect()s is right whatever the scroll, the
+// pinch zoom or the browser (iOS Safari and Chrome disagree on what a rect is
+// relative to once zoomed, and on where position: fixed sits).
 // Folded, the dialog becomes a small floating button at the top right with the
 // same gradient ring; tapping it opens the dialog again.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -25,8 +28,6 @@ interface Ring {
   width: number
   height: number
   radius: string
-  /** In something fixed or sticky: position the ring against the screen, not the page. */
-  fixed: boolean
 }
 const ring = ref<Ring | null>(null)
 const atBottom = ref(false)
@@ -39,17 +40,9 @@ const folded = ref(false)
 watch(index, () => (folded.value = false))
 
 let lastTarget: Element | null = null
-let lastFixed = false
 let frame = 0
-
-/** Is it (or something around it) fixed or sticky, i.e. not moving with the page's scroll? */
-function inFixed(el: HTMLElement): boolean {
-  for (let n: HTMLElement | null = el; n && n !== document.body; n = n.parentElement) {
-    const pos = getComputedStyle(n).position
-    if (pos === 'fixed' || pos === 'sticky') return true
-  }
-  return false
-}
+/** At the page's top left, where the ring's top / left are counted from. */
+const origin = ref<HTMLElement>()
 
 function visible(el: Element | null): el is HTMLElement {
   if (!(el instanceof HTMLElement)) return false
@@ -86,22 +79,19 @@ function tick() {
   // A new target: bring it into view if it's off screen.
   if (el !== lastTarget) {
     lastTarget = el
-    lastFixed = inFixed(el)
     const r0 = el.getBoundingClientRect()
     if (r0.top < 60 || r0.bottom > window.innerHeight - 60) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }
   const r = el.getBoundingClientRect()
   const pad = 4
   const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0
-  const dx = lastFixed ? 0 : window.scrollX
-  const dy = lastFixed ? 0 : window.scrollY
+  const o = origin.value?.getBoundingClientRect() ?? { top: -window.scrollY, left: -window.scrollX }
   ring.value = {
-    top: r.top + dy - pad,
-    left: r.left + dx - pad,
+    top: r.top - o.top - pad,
+    left: r.left - o.left - pad,
     width: r.width + pad * 2,
     height: r.height + pad * 2,
     radius: `${radius + pad}px`,
-    fixed: lastFixed,
   }
   // Keep the dialog off the ring: if they'd overlap at the top, the dialog goes to the bottom.
   const b = box.value?.getBoundingClientRect()
@@ -137,10 +127,10 @@ const isLast = computed(() => index.value === STEPS.length - 1)
 <template>
   <Teleport to="body">
     <template v-if="active && step">
+      <div ref="origin" class="tour-origin" aria-hidden="true"></div>
       <div
         v-if="ring"
         class="tour-ring"
-        :class="{ fixed: ring.fixed }"
         aria-hidden="true"
         :style="{ top: `${ring.top}px`, left: `${ring.left}px`, width: `${ring.width}px`, height: `${ring.height}px`, borderRadius: ring.radius }"
       ></div>
@@ -226,8 +216,13 @@ const isLast = computed(() => index.value === STEPS.length - 1)
   animation: tour-spin 2.5s linear infinite;
 }
 
-.tour-ring.fixed {
-  position: fixed;
+.tour-origin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
 }
 
 /* The folded dialog: a pill at the top right with the same rotating ring as its border. */
