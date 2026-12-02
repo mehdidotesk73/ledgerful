@@ -278,15 +278,19 @@ Date — with type and Unit as `WheelPicker`s (ported from the bitcoin-explorer 
 panel: one row at rest, a 3D drum overlay while touched, native scroll-snap; it changes only on
 the user's own gesture, so layout scrolls can't flip it);
 and a pinned, collapsed readback (one line plus a "N to check" pill; tap for the rest) from
-`readBack()` in `projectionText.ts`: the projection as one sentence, what it adds up to by the
-forecast's end, and a warning for a one-time date outside the forecast); `FutureView` passes the
+`readBack()` in `projectionText.ts`: the projection as one sentence; for a recurring one, how many
+times it lands and what that adds up to, from the forecast's first day (the day after the latest
+record) through its last, both counted; and a warning for a one-time date outside the forecast. A
+one-time amount has no second line, so its readback doesn't open); `FutureView` passes the
 draft's `project()` result in as `result`. Both panels are `DockPanel`s (mid-height, bottom, page stays
 visible; set apart by a grab handle and a light dim over the page that doesn't take taps;
 compact 36px footer buttons) editing drafts that drive the chart live; Save writes, Cancel discards. The header's ☰ (top left) opens `SideMenu`, a drawer from the left with collapsible
 sections (start collapsed); Records holds the Import / Export tag buttons. Backup (export/import + storage health) is `BackupModal`, opened from the side menu
 and from Present's backup nudge. The New record sheet (`RecordModal`) is a compact list: name · ±
 toggle · amount · ✕, with a drag grip on the left (pointer events; a row swaps with its neighbour
-once the gap it leaves exceeds the neighbour's still-visible height, i.e. past its midpoint). New
+once the gap it leaves exceeds the neighbour's still-visible height, i.e. past its midpoint; the
+finger is followed at the window with `followPointer` (`lib/followPointer.ts`), not by pointer
+capture on the grip, because the rows move under it — Future's library list does the same). New
 records take the latest record's row order. Negative money displays as ($1.00) everywhere
 (`fmtMoney`, `fmtPlain`; fields show it only when not focused). **Enter** in an amount blurs it
 (`enterkeyhint="done"`), which places the value. **Unit:** `fmtMoney` and `fmtAxis` (chart

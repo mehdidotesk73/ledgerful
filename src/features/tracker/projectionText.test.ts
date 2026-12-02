@@ -11,7 +11,7 @@ describe('projection readback', () => {
   it('reads a recurring amount back, with what it adds up to', () => {
     const r = say(rent, 90)
     expect(r.sentence).toBe('Every month on the 1st: ($2,030.00).')
-    expect(r.total).toBe('3 times, ($6,090.00) in all by Feb 24, 2027.')
+    expect(r.total).toBe('3 times from Nov 27, 2026 through Feb 24, 2027, ($6,090.00) in all.')
     expect(r.warnings).toEqual([])
     expect(r.tone).toBe('neg')
   })
@@ -20,14 +20,21 @@ describe('projection readback', () => {
     expect(say({ ...rent, amount: 1600, every: { n: 2, unit: 'week' }, start: '2026-12-04' }, 30).sentence).toBe('Every 2 weeks from Dec 4: +$1,600.00.')
     const once = say({ kind: 'oneTime', id: 'o', name: 'Trip', amount: -800, date: '2027-03-03' })
     expect(once.sentence).toBe('($800.00) on Mar 3, 2027.')
-    expect(once.total).toBe('($800.00) by Nov 26, 2027.')
+    expect(once.total).toBe('') // a one-time amount has no total line: it would repeat the amount
   })
 
   it('says when a one-time date is outside the forecast', () => {
     const r = say({ kind: 'oneTime', id: 'o', name: 'o', amount: 0, date: '2030-01-01' }, 30)
-    expect(r.total).toBe('Nothing by Dec 26, 2026.')
+    expect(r.total).toBe('')
     expect(r.warnings).toEqual(['That date is outside this forecast (Nov 26 – Dec 26, 2026).'])
     expect(r.tone).toBe('warn')
+  })
+
+  it('a recurring total counts both the first and the last day of the forecast', () => {
+    const daily: Recurring = { ...rent, amount: -5, every: { n: 1, unit: 'day' }, start: '2026-11-26' }
+    expect(say(daily, 30).total).toBe('30 times from Nov 27, 2026 through Dec 26, 2026, ($150.00) in all.')
+    expect(say({ ...rent, start: '2027-06-01' }, 30).total).toBe('Not once from Nov 27, 2026 through Dec 26, 2026.')
+    expect(say({ ...rent, start: '2026-12-26' }, 30).total).toBe('Once from Nov 27, 2026 through Dec 26, 2026, ($2,030.00) in all.')
   })
 
   it('list summary: the amount, then when', () => {

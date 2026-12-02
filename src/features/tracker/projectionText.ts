@@ -95,7 +95,11 @@ const toneOf = (v: number): Tone => (v > 0 ? 'pos' : v < 0 ? 'neg' : '')
 export interface ReadBack {
   /** The projection as one sentence. */
   sentence: string
-  /** What it adds up to by the end of the forecast. */
+  /**
+   * For a recurring projection, how often it lands in the forecast and what that
+   * adds up to, with the forecast's first and last day (both counted). Empty for a
+   * one-time amount: it would only repeat the amount.
+   */
   total: string
   warnings: string[]
   tone: Tone
@@ -119,8 +123,14 @@ export function readBack(item: ProjectionItem, f: Projection): ReadBack {
     sentence = `${capital(describeRecurring(item))}: ${amount}.`
     if (item.end && item.end <= f.start.date) warnings.push(`It ends before this forecast starts (${fmtDate(f.start.date, { short: true })}).`)
   }
+  // The forecast counts from the day after the latest record through its last day.
+  const span = `from ${fmtDate(f.series[0]?.date ?? f.start.date)} through ${end}`
   const totalText =
-    times === 0 ? `Nothing by ${end}.` : times === 1 ? `${fmtMoney(total, { sign: true })} by ${end}.` : `${times} times, ${fmtMoney(total, { sign: true })} in all by ${end}.`
+    item.kind === 'oneTime'
+      ? ''
+      : times === 0
+        ? `Not once ${span}.`
+        : `${times === 1 ? 'Once' : `${times} times`} ${span}, ${fmtMoney(total, { sign: true })} in all.`
   return { sentence, total: totalText, warnings, tone: warnings.length ? 'warn' : toneOf(item.amount) }
 }
 

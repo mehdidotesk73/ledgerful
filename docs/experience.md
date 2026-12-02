@@ -206,6 +206,12 @@ was closed unmerged for the same reason: it needed every projection tied to a li
 month-end card balances kept building with no payoff, so they didn't match how the user reads a
 month. With plain amounts, the forecast total on any day is on the Future chart.
 
+- **Pointer capture doesn't survive moving the element (Safari).** Drag-to-reorder captured the
+  pointer on the grip and listened there. Each swap moves rows in the DOM, and on iPhone a drag up
+  and down without lifting sometimes froze mid-air: the grip stopped getting the finger's events
+  (Chromium keeps capture through the move, so it never showed here). Now the drag listens at the
+  window (`followPointer`), filtered by pointer id, and ends on up, cancel, blur or the page hiding.
+
 ## Patterns Worth Reusing
 
 - **Signaling through a polled mailbox needs offers that can be retired.** A note outlives the
@@ -422,6 +428,13 @@ text, so typing appends ("300.00650") and rounding hides it as 300.01. Select th
 on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
+
+### v0.25.1 — 2026-12-02
+- **Changed:** a recurring projection's readback names the forecast's days, both counted ("365 times
+  from Nov 30, 2026 through Nov 29, 2027, ($1,825.00) in all"). A one-time projection has no second line
+  (it only repeated the amount); its out-of-range warning stays.
+- **Fixed:** dragging a projection (or a record row) up and down without lifting could freeze the row
+  mid-air on iPhone. The drag now follows the finger at the window (`lib/followPointer.ts`).
 
 ### v0.25.0 — 2026-12-01
 - **Changed:** projections are a library (their own files, `items/<id>`); a forecast picks them one by
