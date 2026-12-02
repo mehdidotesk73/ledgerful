@@ -436,6 +436,15 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.29.0 — 2026-12-02
+- **Changed:** the tour is split into tutorials. Help's "Take the tour" is now **Tutorials**, a list:
+  Welcome to Ledgerful (the three 101s in a row, as before), Present 101, Past 101 and Forecast 101 on
+  their own (each ends with a short "that's the end of this tutorial"), and Data Transfer & Backup,
+  Syncing Devices and Past-driven Forecasts as coming soon. "N of M" counts within the running
+  tutorial, leaving out steps it passes over.
+- **Changed:** Get started starts the welcome tour in Voice (the tap lets the phone play sound); the
+  tour's note and folded button sit at the bottom left, moving to the top left when the ring is down there.
+
 ### v0.28.0 — 2026-12-02
 - **Added:** the tour reads itself aloud. A speaker button on the note switches Text ↔ Voice (note
   folded; a middle "text and voice" mode was dropped as one choice too many). Each step has a spoken script beside its on-screen text (`tour-text.json`),

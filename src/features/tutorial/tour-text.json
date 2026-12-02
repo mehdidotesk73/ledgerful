@@ -1,5 +1,35 @@
 {
   "_about": "The tour's words. `body` is shown in the note; `speech` is read aloud: written to be heard, with | for a deliberate pause. Each speech has a recorded clip in public/tour-voice/, named by a hash of the text (npm run voice records missing ones). Edit freely: a changed speech gets a new clip.",
+  "tutorials": {
+    "welcome": {
+      "title": "Welcome to Ledgerful",
+      "about": "The whole tour: Present 101, Past 101 and Forecast 101, one after another."
+    },
+    "present-101": {
+      "title": "Present 101",
+      "about": "Save a record and read your balance sheet."
+    },
+    "past-101": {
+      "title": "Past 101",
+      "about": "Your history: the charts, and opening and editing a record."
+    },
+    "forecast-101": {
+      "title": "Forecast 101",
+      "about": "Add projections and add them up in a forecast."
+    },
+    "data": {
+      "title": "Data Transfer & Backup",
+      "about": "Export a backup, and import one on this or another device."
+    },
+    "sync": {
+      "title": "Syncing Devices",
+      "about": "Pair two devices so they keep each other up to date."
+    },
+    "past-forecasts": {
+      "title": "Past-driven Forecasts",
+      "about": "A projection whose amount follows what your records show."
+    }
+  },
   "steps": {
     "welcome": {
       "title": "A quick tour",
@@ -114,11 +144,25 @@
       "title": "That’s the tour",
       "body": "The chart shows where things are heading, and it’s on Present too. Start the tour again any time from Help (?).",
       "speech": "That's the tour! The chart shows where things are heading, and you'll find it on the Present tab too. | You can take this tour again, any time, from the Help button."
+    },
+    "module-end": {
+      "title": "That's it",
+      "body": "That's the end of this tutorial. More are under Help (?) → Tutorials.",
+      "speech": "That's the end of this tutorial. | You'll find more, under the Help button, in Tutorials."
     }
   },
   "openTab": {
-    "past": { "body": "Open Past to carry on.", "speech": "Open the Past tab, to carry on." },
-    "present": { "body": "Open Present to carry on.", "speech": "Open the Present tab, to carry on." },
-    "future": { "body": "Open Future to carry on.", "speech": "Open the Future tab, to carry on." }
+    "past": {
+      "body": "Open Past to carry on.",
+      "speech": "Open the Past tab, to carry on."
+    },
+    "present": {
+      "body": "Open Present to carry on.",
+      "speech": "Open the Present tab, to carry on."
+    },
+    "future": {
+      "body": "Open Future to carry on.",
+      "speech": "Open the Future tab, to carry on."
+    }
   }
 }

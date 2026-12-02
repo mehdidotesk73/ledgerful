@@ -1,6 +1,8 @@
-// The guided tour: a list of steps, each pointing at one part of the screen
-// (found by its data-tour attribute) with a short line of text. TutorialGuide.vue
-// draws the rotating ring around it and the dialog at the top right.
+// The guided tours: steps, each pointing at one part of the screen (found by its
+// data-tour attribute) with a short line of text, grouped into tutorials
+// (TUTORIALS: Present 101, Past 101, …; "Welcome to Ledgerful" plays the three 101s
+// in a row). TutorialGuide.vue draws the rotating ring around the target and the
+// dialog at the top right; Help → Tutorials lists them.
 //
 // A step moves on by itself when the thing it asks for happens (a record saved,
 // a tab opened, two projections added), checked every frame against the app's
@@ -28,8 +30,8 @@ export interface TourWords {
 
 export interface TourStep extends TourWords {
   id: string
-  /** Which of the 7 parts it belongs to (shown as "3 of 7"); none for the welcome and the end. */
-  part?: number
+  /** Steps with the same group count as one part ("3 of 8", counted in the running tutorial); none for intros and ends. */
+  group?: string
   title: string
   /** The tab it happens on: elsewhere, the tour points at that tab first. */
   tab?: TourTab
@@ -48,7 +50,6 @@ export interface TourStep extends TourWords {
   skip?: (now: TourContext) => boolean
 }
 
-export const TOUR_PARTS = 8
 const t = (name: string) => `[data-tour="${name}"]`
 const on = (sel: string) => {
   const el = document.querySelector(sel)
@@ -73,11 +74,11 @@ function hint(id: string, name: string, when: string): TourWords & { when: strin
 /** "Open Past to carry on" and its spoken version. */
 export const openTabWords = (tab: TourTab): TourWords => TEXT.openTab[tab]
 
-export const STEPS: TourStep[] = [
+const STEP_LIST: TourStep[] = [
   words('welcome'),
   {
     ...words('new-record'),
-    part: 1,
+    group: 'save',
     tab: 'present',
     targets: [t('record-save'), t('new-record')],
     focus: [t('record-editor')],
@@ -86,14 +87,14 @@ export const STEPS: TourStep[] = [
   },
   {
     ...words('balance-sheet'),
-    part: 2,
+    group: 'balance',
     tab: 'present',
     targets: [t('balance-sheet')],
   },
   {
     // Two records give Past a line to draw; already there, this step is passed over.
     ...words('second-record'),
-    part: 3,
+    group: 'second',
     tab: 'present',
     targets: [t('record-save'), t('new-record')],
     focus: [t('record-editor')],
@@ -103,27 +104,27 @@ export const STEPS: TourStep[] = [
   },
   {
     ...words('past-tab'),
-    part: 4,
+    group: 'past',
     targets: [t('tab-past')],
     focus: [t('tabs')],
     done: () => tab.value === 'past',
   },
   {
     ...words('past-charts'),
-    part: 4,
+    group: 'past',
     tab: 'past',
     targets: [t('past-charts')],
   },
   {
     ...words('records'),
-    part: 5,
+    group: 'records',
     tab: 'past',
     targets: [t('records')],
     done: () => on(t('record-view')),
   },
   {
     ...words('record-edit'),
-    part: 5,
+    group: 'records',
     tab: 'past',
     targets: [`${t('record-view')} ${t('record-edit')}`, t('records')],
     focus: [t('record-view')],
@@ -132,7 +133,7 @@ export const STEPS: TourStep[] = [
   },
   {
     ...words('record-save'),
-    part: 5,
+    group: 'records',
     tab: 'past',
     targets: [t('record-save')],
     focus: [t('record-editor')],
@@ -140,14 +141,14 @@ export const STEPS: TourStep[] = [
   },
   {
     ...words('future-tab'),
-    part: 6,
+    group: 'future',
     targets: [t('tab-future')],
     focus: [t('tabs')],
     done: () => tab.value === 'future',
   },
   {
     ...words('projections'),
-    part: 7,
+    group: 'projections',
     tab: 'future',
     targets: [t('projection-save'), t('projection-add')],
     focus: ['.dock', t('projections')],
@@ -157,7 +158,7 @@ export const STEPS: TourStep[] = [
   {
     // The second one: "That's one. Now, add one more."
     ...words('projections-more'),
-    part: 7,
+    group: 'projections',
     tab: 'future',
     targets: [t('projection-save'), t('projection-add')],
     focus: ['.dock', t('projections')],
@@ -166,7 +167,7 @@ export const STEPS: TourStep[] = [
   },
   {
     ...words('forecast'),
-    part: 8,
+    group: 'forecast',
     tab: 'future',
     targets: [t('forecast-projections'), t('forecast-edit'), t('forecast-new')],
     focus: ['.dock', t('forecasts')],
@@ -174,31 +175,93 @@ export const STEPS: TourStep[] = [
     done: (s, n) => n.picks > s.picks,
   },
   words('end'),
+  words('module-end'),
 ]
+const STEPS: Record<string, TourStep> = Object.fromEntries(STEP_LIST.map((s) => [s.id, s]))
+
+// ---- the tutorials: which steps each one plays, in order
+
+/** A step in a tutorial, sometimes passed over there (Past 101 asks for a first record only if there's none). */
+type RunEntry = string | { id: string; skip: (now: TourContext) => boolean }
+
+export interface Tutorial {
+  id: string
+  title: string
+  /** One line for the Tutorials list. */
+  about: string
+  /** Its steps. Empty: not written yet (listed as coming). */
+  run: RunEntry[]
+}
+
+const PRESENT_101: RunEntry[] = ['new-record', 'balance-sheet']
+const PAST_101: RunEntry[] = [
+  { id: 'new-record', skip: (n) => n.records >= 1 },
+  'second-record',
+  'past-tab',
+  'past-charts',
+  'records',
+  'record-edit',
+  'record-save',
+]
+const FORECAST_101: RunEntry[] = ['future-tab', 'projections', 'projections-more', 'forecast']
+
+const ABOUT = (TEXT as unknown as { tutorials: Record<string, { title: string; about: string }> }).tutorials
+const tutorial = (id: string, run: RunEntry[]): Tutorial => ({ id, title: ABOUT[id].title, about: ABOUT[id].about, run })
+
+export const TUTORIALS: Tutorial[] = [
+  tutorial('welcome', ['welcome', ...PRESENT_101, ...PAST_101.slice(1), ...FORECAST_101, 'end']),
+  tutorial('present-101', [...PRESENT_101, 'module-end']),
+  tutorial('past-101', [...PAST_101, 'module-end']),
+  tutorial('forecast-101', [...FORECAST_101, 'module-end']),
+  tutorial('data', []),
+  tutorial('sync', []),
+  tutorial('past-forecasts', []),
+]
+const byId = (id: string) => TUTORIALS.find((x) => x.id === id && x.run.length) ?? null
+
+interface RunStep {
+  step: TourStep
+  skip?: (now: TourContext) => boolean
+}
+function runOf(tut: Tutorial): RunStep[] {
+  return tut.run.map((e) => {
+    const id = typeof e === 'string' ? e : e.id
+    const step = STEPS[id]
+    if (!step) throw new Error(`No tour step "${id}"`)
+    return typeof e === 'string' ? { step } : { step, skip: e.skip }
+  })
+}
 
 const KEY = 'pocket-master:tutorial'
 
 /** The open tab, kept in step by App.vue. */
 export const tab = ref<TourTab>('present')
 
-const state = reactive<{ index: number | null; start: TourContext }>({
-  index: readSaved(),
+const state = reactive<{ tutorial: string; index: number | null; start: TourContext; first: TourContext }>({
+  ...readSaved(),
   start: { records: 0, projections: 0, picks: 0 },
+  /** The app as the tutorial began: which steps it passes over, for counting its parts. */
+  first: { records: 0, projections: 0, picks: 0 },
 })
 
-function readSaved(): number | null {
+/** Where the open tutorial is: { tutorial, index }. An older build stored just the welcome tour's index. */
+function readSaved(): { tutorial: string; index: number | null } {
+  const none = { tutorial: 'welcome', index: null }
   try {
     const v = localStorage.getItem(KEY)
-    const i = v == null ? NaN : Number(v)
-    return Number.isInteger(i) && i >= 0 && i < STEPS.length ? i : null
+    if (v == null) return none
+    const o = /^\d+$/.test(v) ? { t: 'welcome', i: Number(v) } : (JSON.parse(v) as { t?: string; i?: number })
+    const tut = byId(String(o.t))
+    if (!tut || !Number.isInteger(o.i) || o.i! < 0 || o.i! >= tut.run.length) return none
+    return { tutorial: tut.id, index: o.i! }
   } catch {
-    return null
+    return none
   }
 }
-function save(i: number | null) {
+function save() {
   try {
-    if (i == null) localStorage.removeItem(KEY)
-    else localStorage.setItem(KEY, String(i))
+    if (state.index == null) localStorage.removeItem(KEY)
+    else localStorage.setItem(KEY, JSON.stringify({ t: state.tutorial, i: state.index }))
   } catch {
     /* private mode: just this time */
   }
@@ -213,25 +276,51 @@ export function useTutorial() {
     picks: projections.value.reduce((n, f) => n + f.itemIds.length, 0),
   })
 
+  const run = computed(() => runOf(byId(state.tutorial) ?? TUTORIALS[0]))
+  /** The parts of the open tutorial, in order (for "3 of 8"), leaving out steps passed over as it started. */
+  const groups = computed(() => {
+    const at = state.first
+    return [...new Set(run.value.filter((r) => !(r.skip?.(at) || r.step.skip?.(at))).map((r) => r.step.group).filter((g): g is string => !!g))]
+  })
+
   function goTo(i: number | null, dir: 1 | -1 = 1) {
     // Pass over steps that don't apply (a second record when there are two already).
     const now = context()
-    while (i != null && i > 0 && i < STEPS.length - 1 && STEPS[i].skip?.(now)) i += dir
-    state.index = i != null && i >= 0 && i < STEPS.length ? i : null
+    const steps = run.value
+    const skipped = (k: number) => !!(steps[k].skip?.(now) || steps[k].step.skip?.(now))
+    while (i != null && i >= 0 && i < steps.length && skipped(i)) {
+      if (i + dir < 0 || i + dir >= steps.length) break
+      i += dir
+    }
+    state.index = i != null && i >= 0 && i < steps.length ? i : null
     state.start = context()
-    save(state.index)
+    save()
   }
 
-  const step = computed(() => (state.index == null ? null : STEPS[state.index]))
+  const step = computed(() => (state.index == null ? null : (run.value[state.index]?.step ?? null)))
 
   return {
     step,
     index: computed(() => state.index),
     active: computed(() => state.index != null),
+    /** The running tutorial and how many steps it has. */
+    tutorial: computed(() => byId(state.tutorial) ?? TUTORIALS[0]),
+    length: computed(() => run.value.length),
+    /** This step's part number in the running tutorial, and how many there are. */
+    part: computed(() => {
+      const g = step.value?.group
+      return g ? { n: groups.value.indexOf(g) + 1, of: groups.value.length } : null
+    }),
     context,
-    start: () => goTo(0),
+    /** Start a tutorial from its first step (the welcome tour unless named). */
+    start: (id = 'welcome') => {
+      if (!byId(id)) return
+      state.tutorial = id
+      state.first = context()
+      goTo(0)
+    },
     exit: () => goTo(null),
-    next: () => goTo(state.index == null || state.index >= STEPS.length - 1 ? null : state.index + 1),
+    next: () => goTo(state.index == null || state.index >= run.value.length - 1 ? null : state.index + 1),
     back: () => goTo(state.index == null ? null : Math.max(0, state.index - 1), -1),
     /** Has the open step's action happened? */
     isDone: () => {
@@ -240,7 +329,7 @@ export function useTutorial() {
     },
     /** The step's start snapshot (resumed after a reload: counted from then). */
     resume: () => {
-      if (state.index != null) state.start = context()
+      if (state.index != null) state.start = state.first = context()
     },
   }
 }

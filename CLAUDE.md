@@ -206,8 +206,9 @@ src/
     WelcomeScreen.vue      landing / welcome: what the app is + data privacy; first open, and ☰ → About
     ProjectFromPast        (in features/tracker) the Past → linked projection panel
   features/tutorial/
-    useTutorial.ts         the tour's steps (targets by data-tour attribute, done checks) + the open step
-    TutorialGuide.vue      the rotating-gradient ring + the top-right step dialog + the voice mode button; started by Get started and Help → Take the tour
+    useTutorial.ts         steps (targets by data-tour attribute, done checks), TUTORIALS (which steps each plays) + the open one
+    TutorialGuide.vue      the rotating-gradient ring + the bottom-left step dialog + the voice mode button
+    TutorialsPanel.vue     Help → Tutorials: the list to pick from (Welcome, Present / Past / Forecast 101, …)
     tour-text.json         the tour's words: shown body + spoken script per step and hint
   lib/voice/               key.ts (clip name = hash of the script), voice.ts (say / stop, text / voice mode)
 scripts/tour-voice.mjs     records missing tour voice clips (Kokoro, voice Heart) into public/tour-voice/ (npm run voice)
