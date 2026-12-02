@@ -5,9 +5,11 @@
 // A step moves on by itself when the thing it asks for happens (a record saved,
 // a tab opened, two projections added), checked every frame against the app's
 // state and the page; steps that only show something have Next. Where you are is
-// kept on this device, so a reload carries on from the same step.
+// kept on this device, so a reload carries on from the same step. The words,
+// shown and spoken, are in tour-text.json.
 import { computed, reactive, ref } from 'vue'
 import { useTracker } from '../tracker/useTracker'
+import tourText from './tour-text.json'
 
 export type TourTab = 'past' | 'present' | 'future'
 
@@ -18,19 +20,23 @@ export interface TourContext {
   picks: number
 }
 
-export interface TourStep {
+/** What a step says: on screen (`body`) and aloud (`speech`, written to be heard). */
+export interface TourWords {
+  body: string
+  speech: string
+}
+
+export interface TourStep extends TourWords {
   id: string
   /** Which of the 7 parts it belongs to (shown as "3 of 7"); none for the welcome and the end. */
   part?: number
   title: string
-  /** One or two short sentences; empty when the highlight says it all. */
-  body: string
   /** The tab it happens on: elsewhere, the tour points at that tab first. */
   tab?: TourTab
   /** Where to point, first one on screen wins (e.g. the editor's Save while it's open, else the button that opens it). */
   targets?: string[]
   /** Different words while something is on screen (the first match wins). */
-  hints?: { when: string; body: string }[]
+  hints?: (TourWords & { when: string })[]
   /** Moves on by itself once this is true. */
   done?: (start: TourContext, now: TourContext) => boolean
 }
@@ -44,113 +50,95 @@ const on = (sel: string) => {
   return r.width > 0 && r.height > 0
 }
 
+// The words live in tour-text.json (each spoken script has a recorded clip, see scripts/tour-voice.mjs).
+type TextStep = { title: string; body: string; speech: string; hints?: Record<string, TourWords> }
+const TEXT = tourText as unknown as { steps: Record<string, TextStep>; openTab: Record<TourTab, TourWords> }
+function words(id: string) {
+  const w = TEXT.steps[id]
+  if (!w) throw new Error(`tour-text.json has no step "${id}"`)
+  return { id, title: w.title, body: w.body, speech: w.speech }
+}
+function hint(id: string, name: string, when: string): TourWords & { when: string } {
+  const h = TEXT.steps[id]?.hints?.[name]
+  if (!h) throw new Error(`tour-text.json has no hint "${id}.${name}"`)
+  return { ...h, when }
+}
+/** "Open Past to carry on" and its spoken version. */
+export const openTabWords = (tab: TourTab): TourWords => TEXT.openTab[tab]
+
 export const STEPS: TourStep[] = [
+  words('welcome'),
   {
-    id: 'welcome',
-    title: 'A quick tour',
-    body: 'Seven short steps, from your first record to a forecast. Leave any time with Exit tutorial, and start it again from Help (?), top right.',
-  },
-  {
-    id: 'new-record',
+    ...words('new-record'),
     part: 1,
-    title: 'Save a record',
-    body: 'Tap + New record and list your accounts: what you have as positive amounts, what you owe as negative ones.',
     tab: 'present',
     targets: [t('record-save'), t('new-record')],
-    hints: [{ when: t('record-save'), body: 'Fill in a few lines, then save it.' }],
+    hints: [hint('new-record', 'editor', t('record-save'))],
     done: (s, n) => n.records > s.records,
   },
   {
-    id: 'balance-sheet',
+    ...words('balance-sheet'),
     part: 2,
-    title: 'Your balance sheet',
-    body: 'What you own, what you owe, and the difference: your net equity. The donuts below show how it splits.',
     tab: 'present',
     targets: [t('balance-sheet')],
   },
   {
-    id: 'past-tab',
+    ...words('past-tab'),
     part: 3,
-    title: 'The past',
-    body: 'Every record you save becomes your history.',
     targets: [t('tab-past')],
     done: () => tab.value === 'past',
   },
   {
-    id: 'past-charts',
+    ...words('past-charts'),
     part: 3,
-    title: 'Charts',
-    body: 'Switch between Totals, Timeseries, Averages and Rates. Tap ⓘ under a chart for how to read it.',
     tab: 'past',
     targets: [t('past-charts')],
   },
   {
-    id: 'records',
+    ...words('records'),
     part: 4,
-    title: 'Your records',
-    body: 'Tap a record to open it.',
     tab: 'past',
     targets: [t('records')],
     done: () => on(t('record-view')),
   },
   {
-    id: 'record-edit',
+    ...words('record-edit'),
     part: 4,
-    title: 'Edit a record',
-    body: 'This is that record as it was saved. Tap Edit to change it.',
     tab: 'past',
     targets: [`${t('record-view')} ${t('record-edit')}`, t('records')],
-    hints: [
-      { when: t('record-view'), body: 'This is that record as it was saved. Tap Edit to change it.' },
-      { when: t('records'), body: 'Open a record again, then tap Edit.' },
-    ],
+    hints: [hint('record-edit', 'view', t('record-view')), hint('record-edit', 'list', t('records'))],
     done: () => on(t('record-save')),
   },
   {
-    id: 'record-save',
+    ...words('record-save'),
     part: 4,
-    title: 'Change it',
-    body: 'Change an amount, the date or the time, then update it. Or close the editor to leave it as it was.',
     tab: 'past',
     targets: [t('record-save')],
     done: () => !on(t('record-save')),
   },
   {
-    id: 'future-tab',
+    ...words('future-tab'),
     part: 5,
-    title: 'The future',
-    body: 'Future looks ahead from your latest record.',
     targets: [t('tab-future')],
     done: () => tab.value === 'future',
   },
   {
-    id: 'projections',
+    ...words('projections'),
     part: 6,
-    title: 'Add two projections',
-    body: 'A projection is an amount you expect: pay, rent, card spending. Add two.',
     tab: 'future',
     targets: [t('projection-save'), t('projection-add')],
-    hints: [{ when: t('projection-save'), body: 'Name it, pick Recurring or One-time, set the amount and when, then save.' }],
+    hints: [hint('projections', 'editor', t('projection-save'))],
     done: (s, n) => n.projections >= s.projections + 2,
   },
   {
-    id: 'forecast',
+    ...words('forecast'),
     part: 7,
-    title: 'Put them in a forecast',
-    body: '',
     tab: 'future',
     targets: [t('forecast-projections'), t('forecast-edit'), t('forecast-new')],
-    hints: [
-      { when: t('forecast-projections'), body: 'Tick your projections, then save.' },
-      { when: t('forecast-edit'), body: 'Tap Edit and tick your projections.' },
-    ],
+    hints: [hint('forecast', 'editor', t('forecast-projections')), hint('forecast', 'edit', t('forecast-edit'))],
     done: (s, n) => n.picks > s.picks,
   },
-  {
-    id: 'end',
-    title: 'That’s the tour',
-    body: 'The chart shows where things are heading, and it’s on Present too. Start the tour again any time from Help (?).',
-  },
+  words('end'),
 ]
 
 const KEY = 'pocket-master:tutorial'

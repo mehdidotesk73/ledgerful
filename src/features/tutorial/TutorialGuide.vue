@@ -14,13 +14,16 @@
 // relative to once zoomed, and on where position: fixed sits).
 // Folded, the dialog becomes a small floating button at the top right with the
 // same gradient ring; tapping it opens the dialog again.
+//
+// The speaker button cycles Text → Text + voice → Voice. With voice on, each new
+// line (a step, a hint, "open Past to carry on") plays its recorded clip
+// (lib/voice); Voice keeps the dialog folded into the button.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Route, SquareArrowUpRightEnter, X } from '@lucide/vue'
-import { STEPS, TOUR_PARTS, tab, useTutorial } from './useTutorial'
+import { AudioLines, Route, SquareArrowUpRightEnter, Volume2, VolumeOff, X } from '@lucide/vue'
+import { VOICE_MODES, type VoiceMode, say, setVoiceMode, speaking, stop, voiceMode } from '../../lib/voice/voice'
+import { STEPS, TOUR_PARTS, type TourWords, openTabWords, tab, useTutorial } from './useTutorial'
 
 const { step, index, active, isDone, next, back, exit, resume } = useTutorial()
-
-const TAB_LABEL = { past: 'Past', present: 'Present', future: 'Future' } as const
 
 interface Ring {
   top: number
@@ -31,13 +34,13 @@ interface Ring {
 }
 const ring = ref<Ring | null>(null)
 const atBottom = ref(false)
-const hint = ref('')
+const hint = ref<TourWords | null>(null)
 /** The step's tab isn't open: point at the tab instead. */
 const wrongTab = ref(false)
 const box = ref<HTMLElement>()
-/** Folded into the floating button, to see what's under the dialog. Opens again on the next step. */
-const folded = ref(false)
-watch(index, () => (folded.value = false))
+/** Folded into the floating button, to see what's under the dialog. Opens again on the next step (unless voice only). */
+const folded = ref(voiceMode.value === 'voice')
+watch(index, () => (folded.value = voiceMode.value === 'voice'))
 
 let lastTarget: Element | null = null
 let frame = 0
@@ -68,7 +71,8 @@ function tick() {
       break
     }
   }
-  hint.value = wrongTab.value ? '' : (s.hints?.find((h) => visible(document.querySelector(h.when)))?.body ?? '')
+  const h = wrongTab.value ? null : (s.hints?.find((x) => visible(document.querySelector(x.when))) ?? null)
+  if (h?.speech !== hint.value?.speech) hint.value = h
 
   if (!el) {
     ring.value = null
@@ -114,12 +118,36 @@ watch(
 onMounted(resume)
 onBeforeUnmount(() => cancelAnimationFrame(frame))
 
-const body = computed(() => {
+/** What the tour says now, on screen and aloud. */
+const words = computed<TourWords>(() => {
   const s = step.value
-  if (!s) return ''
-  if (wrongTab.value && s.tab) return `Open ${TAB_LABEL[s.tab]} to carry on.`
-  return hint.value || s.body
+  if (!s) return { body: '', speech: '' }
+  if (wrongTab.value && s.tab) return openTabWords(s.tab)
+  return hint.value ?? s
 })
+const body = computed(() => words.value.body)
+
+// ---- voice: each new line is spoken while voice is on; leaving the tour stops it.
+watch(
+  () => (active.value ? words.value.speech : ''),
+  (line) => {
+    if (!line) stop()
+    else if (voiceMode.value !== 'text') void say(line)
+  },
+)
+const MODE_LABEL: Record<VoiceMode, string> = { text: 'Text only', both: 'Text and voice', voice: 'Voice only' }
+const nextMode = computed(() => VOICE_MODES[(VOICE_MODES.indexOf(voiceMode.value) + 1) % VOICE_MODES.length])
+/** Tap: the next mode. Turning voice on speaks the line now (the tap is what lets a phone play sound). */
+function cycleVoice() {
+  const m = nextMode.value
+  setVoiceMode(m)
+  folded.value = m === 'voice'
+  if (m !== 'text') void say(words.value.speech)
+}
+function leave() {
+  stop()
+  exit()
+}
 const isFirst = computed(() => index.value === 0)
 const isLast = computed(() => index.value === STEPS.length - 1)
 </script>
@@ -137,7 +165,8 @@ const isLast = computed(() => index.value === STEPS.length - 1)
 
       <!-- folded: a floating button with the same ring; tap to open the step again -->
       <button v-if="folded" class="tour-fab" :aria-label="`Show the tour step: ${step.title}`" @click="folded = false">
-        <Route aria-hidden="true" />
+        <AudioLines v-if="voiceMode === 'voice'" :class="{ talking: speaking }" aria-hidden="true" />
+        <Route v-else aria-hidden="true" />
         <span v-if="step.part">{{ step.part }} of {{ TOUR_PARTS }}</span>
       </button>
 
@@ -145,6 +174,17 @@ const isLast = computed(() => index.value === STEPS.length - 1)
         <header class="head">
           <span v-if="step.part" class="count">{{ step.part }} of {{ TOUR_PARTS }}</span>
           <h2 class="title">{{ step.title }}</h2>
+          <button
+            class="btn btn-sm btn-plain btn-icon voice"
+            :class="{ on: voiceMode !== 'text' }"
+            :aria-label="`${MODE_LABEL[voiceMode]}. Tap for ${MODE_LABEL[nextMode].toLowerCase()}`"
+            :title="MODE_LABEL[voiceMode]"
+            @click="cycleVoice"
+          >
+            <VolumeOff v-if="voiceMode === 'text'" aria-hidden="true" />
+            <Volume2 v-else-if="voiceMode === 'both'" aria-hidden="true" />
+            <AudioLines v-else aria-hidden="true" />
+          </button>
           <button
             v-if="!isFirst && !isLast"
             class="btn btn-sm btn-plain btn-icon fold"
@@ -154,18 +194,18 @@ const isLast = computed(() => index.value === STEPS.length - 1)
           >
             <SquareArrowUpRightEnter aria-hidden="true" />
           </button>
-          <button v-if="!isFirst && !isLast" class="btn btn-sm btn-plain btn-icon x" aria-label="Exit tutorial" title="Exit tutorial" @click="exit">
+          <button v-if="!isFirst && !isLast" class="btn btn-sm btn-plain btn-icon x" aria-label="Exit tutorial" title="Exit tutorial" @click="leave">
             <X aria-hidden="true" />
           </button>
         </header>
         <p v-if="body" class="text">{{ body }}</p>
         <div class="actions">
           <template v-if="isFirst">
-            <button class="btn btn-sm btn-ghost" @click="exit">Exit tutorial</button>
+            <button class="btn btn-sm btn-ghost" @click="leave">Exit tutorial</button>
             <button class="btn btn-sm btn-prominent" @click="next">Start</button>
           </template>
           <template v-else-if="isLast">
-            <button class="btn btn-sm btn-prominent" @click="exit">Done</button>
+            <button class="btn btn-sm btn-prominent" @click="leave">Done</button>
           </template>
           <template v-else>
             <button class="btn btn-sm btn-ghost" @click="back">Back</button>
@@ -319,7 +359,8 @@ const isLast = computed(() => index.value === STEPS.length - 1)
 }
 
 .x,
-.fold {
+.fold,
+.voice {
   align-self: center;
   margin: -0.3rem -0.2rem;
   color: var(--mute);
@@ -327,6 +368,21 @@ const isLast = computed(() => index.value === STEPS.length - 1)
 
 .x {
   margin-right: -0.4rem;
+}
+
+.voice.on {
+  color: var(--accent);
+}
+
+/* the folded button while a line is being spoken */
+.talking {
+  animation: tour-talk 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes tour-talk {
+  to {
+    transform: scaleY(0.6);
+  }
 }
 
 

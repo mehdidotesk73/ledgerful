@@ -1,0 +1,25 @@
+{
+  "voice": "en_US-ljspeech-high;pause=450;ls=1.08;mp3=32",
+  "clips": {
+    "0333376423cf2dfd": "Welcome to Ledgerful. | This quick tour takes a few minutes. | You can leave at any time, with Exit tutorial. | And you can start it again, whenever you like, from the Help button, at the top right.",
+    "63caa09cab9cd6e6": "First, let's save a record. | Tap New record, and list your accounts. | Money you have is positive. | Money you owe is negative.",
+    "78b4f9362d2d324b": "Fill in a few lines. | Then, save the record.",
+    "4d5b5001e82bc12c": "This is your balance sheet. | It shows what you own, what you owe, and the difference between the two. | That difference is your net equity. | The donuts below, show how it splits.",
+    "c6be7c2d8d743b62": "Every record you save becomes your history. | Tap Past, to see it.",
+    "e6a4a6b976c73fbc": "Each record adds a point to these charts. | Switch between Totals, Timeseries, Averages, and Rates. | The info button under each chart, explains how to read it.",
+    "8eb7bd341a0ed78c": "Here are all your records. | Tap one, to open it.",
+    "be6c0c7f438b9995": "This is the record, just as it was saved. | To change it, tap Edit.",
+    "6de8927d1c565145": "Open a record again. | Then, tap Edit.",
+    "725bc63f68b9b244": "Change an amount, or the date and time. | Then, update the record. | Or, close the editor, to leave it as it was.",
+    "9ff14578899cc44a": "Now, the future. | It looks ahead, from your latest record. | Tap Future.",
+    "43b0985e6ad8db55": "A projection is an amount you expect. | Like your pay, your rent, or your card spending. | Let's add two of them.",
+    "35cf7445194a243a": "Give it a name. | Choose recurring, or one time. | Set the amount, and when it happens. | Then, save it.",
+    "cea7b236b824476f": "Last step. | Put your projections into a forecast.",
+    "ee9052b8b04b6f3b": "Tick the projections you just made. | Then, save the forecast.",
+    "3549cc91b4b66325": "Tap Edit, | and tick your projections.",
+    "ca08f19f8019b6f1": "That's the tour! | The chart shows where things are heading, | and you'll find it on the Present tab too. | You can take this tour again, any time, from the Help button.",
+    "bfda5d07874d4f26": "Open the Past tab, to carry on.",
+    "214e9b00c6ebeea1": "Open the Present tab, to carry on.",
+    "21dabad16cfaf4dd": "Open the Future tab, to carry on."
+  }
+}

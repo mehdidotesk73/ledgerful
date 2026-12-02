@@ -255,6 +255,23 @@ button with the same ring as its border (gradient `border-box` under a `padding-
 opens it again. Started by the first-run
 welcome's Get started (`closeWelcome`) and Help → Take the tour. New targets: add a `data-tour`
 attribute where the element is rendered, not a class or text selector.
+
+**Tour voice.** The tour's words are in `features/tutorial/tour-text.json`: per step (and per hint,
+and "open <tab> to carry on") a `body` shown in the note and a `speech` script written to be heard,
+with `|` for a deliberate pause. Each script has a recorded MP3 in `public/tour-voice/<key>.mp3`,
+`<key>` = FNV-1a 64 of the voice settings + the script (`lib/voice/key.ts`, mirrored in
+`scripts/tour-voice.mjs`; `voice.test.ts` checks both agree via `voice-manifest.json`). So a changed
+script means a new clip, found by the app with no list to update. `scripts/tour-voice.mjs` (`npm run
+voice`) records missing clips with Piper (piper-tts 1.8, GPL, build-time only; its output isn't
+covered) and the LJSpeech voice (public domain), joining the `|` parts with 450 ms of silence and
+encoding 32 kbps mono MP3 in JS (lamejs, so no ffmpeg), and removes clips no script uses. Piper and
+the 114 MB model live in `.voice-cache/` (git-ignored). Clips are committed; the Netlify build plugin
+`netlify/plugins/tour-voice` only checks, and records any missing ones using `.voice-cache` from
+Netlify's build cache, never failing the deploy. In the app, `lib/voice/voice.ts` plays clips through
+one reused `<audio>` (the mode button's tap starts it, which phones require) with a mode in
+localStorage `pocket-master:voice`: text / both / voice (voice keeps the note folded). Clips are
+precached (`globPatterns` includes mp3). It's the place to add a live engine (speak any text on the
+device) and listening later, behind `say()`.
 Explanations (each Past chart's note, the linked-amount note) sit behind `components/InfoTip.vue`, an ⓘ
 button whose text takes its own line in a wrapping flex row. A linked item's type shows as a fixed
 "Recurring" tag; its amount label reads "Amount each time · linked to Past".

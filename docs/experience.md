@@ -436,6 +436,18 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.28.0 — 2026-12-02
+- **Added:** the tour reads itself aloud. A speaker button on the note cycles Text → Text + voice →
+  Voice (note folded). Each step has a spoken script beside its on-screen text (`tour-text.json`),
+  written to be heard, with `|` pauses; reading the on-screen text itself sounded stilted.
+- **How:** clips are recorded ahead with Piper and the LJSpeech voice (public domain; Lessac, Amy and
+  the HiFi-Captain / Ryan voices are research or non-commercial only), 32 kbps mono MP3, about 570 KB
+  for 20 lines, precached. A clip's name is a hash of its script, so new wording means a new clip;
+  `npm run voice` records only what's missing and Netlify's build plugin does it if one isn't
+  committed. 48 kbps came to 840 KB for no audible gain.
+- **Network:** Hugging Face serves models from `huggingface.co` but the bytes from `us.aws.cdn.hf.co`
+  (a redirect); a session needs both allowed. `www.huggingface.co` isn't used.
+
 ### v0.27.0 — 2026-12-02
 - **Added:** a guided tour (`features/tutorial/`). Seven parts: save a record, the balance sheet,
   Past and its charts, open and edit a record, Future, add two projections, put them in a forecast.

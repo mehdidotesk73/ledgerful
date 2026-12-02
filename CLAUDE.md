@@ -207,7 +207,11 @@ src/
     ProjectFromPast        (in features/tracker) the Past → linked projection panel
   features/tutorial/
     useTutorial.ts         the tour's steps (targets by data-tour attribute, done checks) + the open step
-    TutorialGuide.vue      the rotating-gradient ring + the top-right step dialog; started by Get started and Help → Take the tour
+    TutorialGuide.vue      the rotating-gradient ring + the top-right step dialog + the voice mode button; started by Get started and Help → Take the tour
+    tour-text.json         the tour's words: shown body + spoken script per step and hint
+  lib/voice/               key.ts (clip name = hash of the script), voice.ts (say / stop, text / both / voice mode)
+scripts/tour-voice.mjs     records missing tour voice clips (Piper + LJSpeech) into public/tour-voice/ (npm run voice)
+netlify/plugins/tour-voice records any clip not committed, at build time, with Piper kept in Netlify's cache
 .claude/skills/
   finish-setup/SKILL.md    scaffold personalization + one-time hosting setup
   ship-feature/SKILL.md    the change loop: branch → build → PR → links → doc gate
@@ -248,6 +252,11 @@ package-lock.json              committed — CI runs `npm ci` and needs it
 - **Projections are a guide, not advice.** Keep that wording in the UI.
 - **Never commit personal figures** (balances, pay) — they're entered in the app.
 - **Mobile-first:** the user is on a phone. Keep controls tappable.
+- **Tour words live in `features/tutorial/tour-text.json`** (shown `body` + spoken `speech`). After
+  changing any `speech`, run `npm run voice` and commit `public/tour-voice/` and `voice-manifest.json`
+  (it records only the changed lines with Piper; needs `huggingface.co` and `us.aws.cdn.hf.co` in the
+  session's allowed hosts the first time, for the voice model). If a clip is left out, Netlify records
+  it at build time instead.
 - **The tour points at `data-tour="…"` attributes** (`features/tutorial/useTutorial.ts`). Moving or
   renaming a button the tour uses means keeping its `data-tour`; a new step adds one where the element
   is rendered.

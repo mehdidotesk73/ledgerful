@@ -35,3 +35,6 @@ Thumbs.db
 .env
 .env.local
 .env.*.local
+
+# Tour voice: Piper + its voice model, only to record clips (scripts/tour-voice.mjs)
+.voice-cache
