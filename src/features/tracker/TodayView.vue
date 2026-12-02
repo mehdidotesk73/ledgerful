@@ -86,7 +86,7 @@ const exportNudge = computed(() => {
         </InfoTip>
       </div>
       <button class="btn btn-prominent" @click="openNew">+ New record</button>
-      <p class="muted small hint">Have a backup? Open the menu (☰, top left) → Records → Import.</p>
+      <p class="muted small hint">Have a backup? Open the menu (☰, top left) → Data → Import.</p>
     </section>
 
     <RecordModal v-if="showModal" :editing="editLatest && latest ? latest : undefined" @close="showModal = false" />

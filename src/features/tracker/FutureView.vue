@@ -232,7 +232,7 @@ const rows = computed(() =>
       type: UI_INFO[uiTypeOf(item)].label + (item.kind === 'recurring' && item.link ? ' · linked to Past' : ''),
       editing,
       // in the forecast on screen? (the others are dimmed)
-      here: !!shown.value?.items.some((i) => i.id === item.id),
+      here: !shown.value || shown.value.items.some((i) => i.id === item.id),
       where: names.length ? `In ${names.join(', ')}` : 'In no forecast',
     }
   }),
@@ -244,8 +244,12 @@ const rows = computed(() =>
     <!-- forecast -->
     <!-- the forecast: its picker and actions, then its chart, in one container -->
     <section class="card forecast-box" :class="{ previewing: forecastEdit || itemEdit }">
+      <p v-if="!shown" class="muted small empty">
+        No forecasts. The app works on records alone; a forecast adds up projections from your latest record
+        to show where things are heading. Tap <b>New</b> to make one.
+      </p>
       <div class="forecast-bar">
-        <label class="pick">
+        <label v-if="projections.length || forecastEdit" class="pick">
           <span class="label">Forecast</span>
           <select
             class="select"
@@ -257,10 +261,11 @@ const rows = computed(() =>
             <option v-if="forecastEdit?.isNew" :value="forecastEdit.draft.id">{{ forecastEdit.draft.name || 'New forecast' }}</option>
           </select>
         </label>
-        <button class="btn btn-sm btn-tag" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
+        <button v-if="selected" class="btn btn-sm btn-tag" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
         <button class="btn btn-sm btn-tag" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
-        <button class="btn btn-sm btn-tag" :disabled="!selected" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
+        <button v-if="selected" class="btn btn-sm btn-tag" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
         <button
+          v-if="selected"
           class="btn btn-sm btn-tag"
           :class="{ on: isOnPresent }"
           :aria-pressed="isOnPresent"
@@ -276,12 +281,13 @@ const rows = computed(() =>
     </section>
 
     <!-- projections -->
-    <section v-if="shown" class="card items">
+    <section class="card items">
       <div class="items-head">
         <h2>Projections</h2>
         <button class="btn btn-sm btn-tag" :disabled="!!forecastEdit" @click="addProjection"><Plus class="ic" aria-hidden="true" />Add</button>
       </div>
-      <p v-if="rows.length" class="muted small lib-note">
+      <p v-if="rows.length && !shown" class="muted small lib-note">All your projections. Tap one to edit it or add it to a forecast.</p>
+      <p v-else-if="rows.length && shown" class="muted small lib-note">
         All your projections. Dimmed ones aren’t in <b>{{ shown.name }}</b>; tap one to edit it or add it to forecasts.
       </p>
       <ul v-if="rows.length" class="list">
@@ -320,13 +326,12 @@ const rows = computed(() =>
       v-if="forecastEdit"
       v-model="forecastEdit.draft"
       :is-new="forecastEdit.isNew"
-      :can-delete="projections.length > 1"
       @save="saveForecast"
       @cancel="forecastEdit = null"
       @remove="deleteForecast"
     />
     <ProjectionPanel
-      v-if="itemEdit && selected"
+      v-if="itemEdit"
       v-model="itemEdit.draft"
       v-model:forecasts="itemEdit.forecasts"
       :result="future"
@@ -354,6 +359,10 @@ const rows = computed(() =>
 .forecast-box.previewing {
   outline: 1px dashed var(--projection);
   outline-offset: -1px;
+}
+
+.empty {
+  margin: 0 0 0.6rem;
 }
 
 .forecast-bar {

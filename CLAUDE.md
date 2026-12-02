@@ -50,7 +50,7 @@ Three tabs, **Past · Present · Future** (default Present):
   over a `WindowPicker` window, tap a line to leave it out), **Rates** (one candle per day, by date,
   from `dailyCandles`); categories from itemized lines join Timeseries and Averages. Then the records
   table; tap a record to see it (`RecordView`, read only), **Edit** there to change or delete it.
-- **Future** (`FutureView`) — pick a **forecast** (Edit / New / Duplicate; a stored `ProjectionFile`: name, which lines of
+- **Future** (`FutureView`) — pick a **forecast** (none is fine: the app runs on records alone; Edit / New / Duplicate; a stored `ProjectionFile`: name, which lines of
   the latest record it starts from, days ahead), see its chart (`ForecastChart`: a bar on each day
   something happens, the running total as a step line, past records leading in), and its
   **projections**: **Recurring** (amount, start date, every N days/weeks/months/years) or
@@ -59,7 +59,7 @@ Three tabs, **Past · Present · Future** (default Present):
   computed from records (old computed ones are frozen on load by `lib/legacy.ts`), except a
   recurring projection **linked to Past** ("Project this" on Averages / Rates → `ProjectFromPast`),
   whose amount is locked to a live measure (`measurePast` / `resolveLinks` in `lib/analysis.ts`).
-- **☰ menu** (`SideMenu`) → Records → **Export / Import** (`BackupModal`: zip or clipboard JSON,
+- **☰ menu** (`SideMenu`) → Data → **Export / Import** (`BackupModal`: zip or clipboard JSON,
   Merge or Replace). Merge is item by item: the newest change wins, and deletes carry over (delete
   markers in the store index, `lib/sync.ts`); this is the foundation for same-Wi-Fi device sync.
 
@@ -69,7 +69,7 @@ How the calculations, storage and update flow work is written up in `docs/system
 The entire app is wrapped in a compact top bar and a footer docked to the bottom of the screen. The
 **top bar** is one sticky row: ☰ (opens `SideMenu`, which closes on a tap outside it or Esc: its
 header has the name, an **Update** pill when a newer PWA build is live, and the look controls —
-dark/light and ▾ the looks; Records import/export, always open; Settings with the money unit; an App section with Install app in any browser tab; About), the Past · Present · Future
+dark/light and ▾ the looks; Data: import / export / erase (`eraseAll`, two taps, unpairs sync), always open; Settings with the money unit; an App section with Install app in any browser tab; About), the Past · Present · Future
 tabs, and Help (the conceptual-docs modal). A newer build shows as an accent dot on ☰. The app name is a visually hidden `h1` (it shows in the menu, the welcome
 screen and under the Home Screen icon). The **footer** is one row of two groups with thin dividers:
 left, the build commit · "Reload latest"; right, "View logs" (the debug log opens upward inside the
@@ -190,7 +190,7 @@ src/
   components/
     HelpModal.vue          renders docs/concepts/*.md into the Help modal (one tab per file)
     InstallHint.vue        install banner in every tab: Install (dialog or this browser's steps) / Not now
-    SideMenu.vue           ☰ drawer (header: Update pill + look controls; Records → Import / Export; Settings → Unit; App → Install app; About)
+    SideMenu.vue           ☰ drawer (header: Update pill + look controls; Data → Import / Export / Erase; Settings → Unit; App → Install app; About)
     InfoTip.vue            ⓘ button that shows / hides an explanation (chart notes, linked amounts)
     TapTip.vue             a tappable label with a small pop-up of details (footer build / save state)
     StatCard.vue           minimal figure card: optional title, the label (the figure, large), description in a right column; toggleable

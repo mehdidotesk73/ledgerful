@@ -16,7 +16,7 @@ const draft = defineModel<ProjectionFile>({ required: true })
 const emit = defineEmits<{ (e: 'save'): void; (e: 'cancel'): void; (e: 'remove'): void }>()
 
 const { latest, knownLines, library } = useTracker()
-defineProps<{ isNew: boolean; canDelete: boolean }>()
+defineProps<{ isNew: boolean }>()
 
 function patch(p: Partial<ProjectionFile>) {
   draft.value = { ...draft.value, ...p }
@@ -145,9 +145,8 @@ function remove() {
     </div>
 
     <div v-if="!isNew" class="more">
-      <button class="btn btn-tag danger" :disabled="!canDelete" @click="remove">{{ confirmDelete ? 'Tap again to delete' : 'Delete forecast' }}</button>
+      <button class="btn btn-tag danger" @click="remove">{{ confirmDelete ? 'Tap again to delete' : 'Delete forecast' }}</button>
     </div>
-    <p v-if="!isNew && !canDelete" class="muted small">This is your only forecast, so it can't be deleted.</p>
     <p v-if="error" class="err small" role="alert">{{ error }}</p>
 
     <template #footer>

@@ -12,7 +12,7 @@ Single user, everything stays on your device, no accounts. Install it to your Ho
   **Project this** to turn a measure of your records into a forecast projection that keeps up with them.
 - **Present**: your latest balance sheet and **+ New record**.
 - **Future**: forecasts built from projections, recurring or one-time amounts, some linked to Past.
-- **☰ menu**: Records → Export / Import (zip file or clipboard).
+- **☰ menu**: Data → Export / Import (zip file or clipboard), or Erase everything.
 
 ## Live site
 

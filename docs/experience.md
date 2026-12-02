@@ -429,6 +429,16 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.26.0 — 2026-12-02
+- **Changed:** forecasts are optional. The last one can be deleted, and a new install starts with none
+  (no default "Everything" is made). Future then says so and offers New; the projection library still
+  shows. Present's chart shows the records' net equity alone when there's no forecast (nothing to
+  expand), and doesn't show with no forecast and a single record.
+- **Changed:** ☰ → Records is now **Data**, with **Erase** next to Import / Export: two taps, removes
+  every file on this device without delete markers (so a later import or pairing brings data back
+  rather than erasing the other side), and unpairs sync first so a live sync can't refill it at once.
+  Settings (unit, look) stay.
+
 ### v0.25.1 — 2026-12-02
 - **Changed:** a recurring projection's readback names the forecast's days, both counted ("365 times
   from Nov 30, 2026 through Nov 29, 2027, ($1,825.00) in all"). A one-time projection has no second line

@@ -3,12 +3,13 @@
 // The header holds the name, an Update button when a newer build is ready, and
 // the look controls (dark / light, and ▾ for the list of looks). No close
 // button: tapping outside it (or Esc) closes it. Sections below are always
-// open: Records (Import / Export), Settings (the money unit), App (Install,
+// open: Data (Import / Export / Erase), Settings (the money unit), App (Install,
 // whenever this is a browser tab); About sits at the bottom.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowLeftRight, ChevronDown, Download, MonitorDown, Moon, RefreshCw, ShieldCheck, Sun, Upload } from '@lucide/vue'
+import { ArrowLeftRight, ChevronDown, Download, MonitorDown, Moon, RefreshCw, ShieldCheck, Sun, Trash2, Upload } from '@lucide/vue'
 import { inApp, runInstall, showSteps } from '../lib/install'
-import { syncInfo, syncState } from '../lib/peer/usePeerSync'
+import { syncInfo, syncState, unpair } from '../lib/peer/usePeerSync'
+import { useTracker } from '../features/tracker/useTracker'
 import { useTheme } from '../lib/useTheme'
 import { UNIT_PRESETS, presetOf, setUnit, unit } from '../lib/useUnit'
 import { fmtMoney } from '../lib/money'
@@ -56,6 +57,33 @@ function applyCustom() {
 }
 const example = computed(() => fmtMoney(1234.56))
 
+// ---- Data → Erase: two taps. Everything this device holds goes (records,
+// forecasts, projections, the record template); settings stay. A paired device is
+// forgotten first, so sync neither brings the data straight back nor erases the
+// other device too.
+const { eraseAll } = useTracker()
+const confirmErase = ref(false)
+const erasing = ref(false)
+const eraseMsg = ref('')
+async function erase() {
+  if (!confirmErase.value) {
+    confirmErase.value = true
+    eraseMsg.value = ''
+    return
+  }
+  erasing.value = true
+  try {
+    if (syncState.status !== 'unpaired') unpair()
+    await eraseAll()
+    eraseMsg.value = 'Erased. This device holds no records, forecasts or projections now.'
+  } catch (e) {
+    eraseMsg.value = `Couldn’t erase: ${(e as Error).message}`
+  } finally {
+    erasing.value = false
+    confirmErase.value = false
+  }
+}
+
 // ---- Sync: one line on where things stand.
 const syncLine = computed(() => {
   if (syncState.status === 'unpaired') return 'Keep this device and another in sync on the same Wi-Fi.'
@@ -77,6 +105,8 @@ watch(
   () => props.open,
   (o) => {
     showLooks.value = false
+    confirmErase.value = false
+    eraseMsg.value = ''
     if (o) requestAnimationFrame(() => panel.value?.querySelector<HTMLElement>('button')?.focus())
   },
 )
@@ -150,10 +180,18 @@ onBeforeUnmount(() => {
       </div>
 
       <section class="section">
-        <h2 class="section-head">Records</h2>
+        <h2 class="section-head">Data</h2>
         <div class="section-body">
           <button class="btn btn-sm btn-tag" @click="emit('import')"><Upload class="ic" aria-hidden="true" />Import</button>
           <button class="btn btn-sm btn-tag" @click="emit('export')"><Download class="ic" aria-hidden="true" />Export</button>
+          <button class="btn btn-sm btn-tag danger" :disabled="erasing" @click="erase">
+            <Trash2 class="ic" aria-hidden="true" />{{ confirmErase ? 'Tap again to erase' : 'Erase' }}
+          </button>
+          <p v-if="confirmErase" class="setting-note erase-note" role="alert">
+            Erases every record, forecast and projection on this device<template v-if="syncState.status !== 'unpaired'">, and unpairs sync</template>.
+            It can’t be undone: export first to keep a copy.
+          </p>
+          <p v-else-if="eraseMsg" class="setting-note erase-note" role="status">{{ eraseMsg }}</p>
         </div>
       </section>
 
@@ -464,6 +502,10 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 0.4rem;
   padding: 0 0.2rem 0.75rem;
+}
+
+.erase-note {
+  flex: 1 0 100%;
 }
 
 
