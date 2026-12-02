@@ -436,6 +436,18 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.30.0 — 2026-12-02
+- **Added:** three more tutorials: Data Transfer & Backup (Export, the two ways to export, Import,
+  Merge or Replace), Syncing Devices (pairing once, then automatic on the same Wi-Fi) and Past-driven
+  Forecasts (Averages → Project this → a linked projection in Future; asks for two records first if
+  needed). Scripts reviewed by ear before wiring.
+- **Added:** `[word](/IPA/)` in a spoken script, for words Kokoro says wrong: "live" (read as the
+  adjective), "Project" (read as the noun), "copied". Bug on the way: a global regex's `lastIndex`
+  survived a `.test()` and made `matchAll` skip the mark, so Kokoro read "slash l stress…" aloud; and
+  espeak trims spaces, so marked words ran into their neighbours. A wrong mark now fails the recording.
+- **Fixed:** Project this with no forecast said "Pick a forecast." and added nothing (forecasts became
+  optional in v0.26). It now adds the projection to Projections only.
+
 ### v0.29.0 — 2026-12-02
 - **Changed:** the tour is split into tutorials. Help's "Take the tour" is now **Tutorials**, a list:
   Welcome to Ledgerful (the three 101s in a row, as before), Present 101, Past 101 and Forecast 101 on

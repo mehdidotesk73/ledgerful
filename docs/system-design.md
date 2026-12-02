@@ -256,7 +256,8 @@ opens it again. Started by the first-run
 welcome's Get started (`closeWelcome`) and Help → Tutorials (`TutorialsPanel`). Steps are defined
 once and played by **tutorials** (`TUTORIALS` in `useTutorial.ts`: Welcome = welcome page + Present 101
 + Past 101 + Forecast 101 + end; each 101 alone ends with `module-end`; a tutorial with no steps is
-listed as coming). A run entry can carry its own `skip` (Past 101 asks for a first record only if there
+listed as coming; Data Transfer & Backup, Syncing Devices and Past-driven Forecasts point at the
+menu, Export / Import / Pair a device, the backup and sync panels, Averages and Project this). A run entry can carry its own `skip` (Past 101 asks for a first record only if there
 is none). "N of M" counts the step `group`s in the running tutorial, leaving out steps passed over as it
 started. Titles and one-line descriptions are under `tutorials` in tour-text.json. localStorage keeps
 `{t, i}` (an older plain index reads as the welcome tour). New targets: add a `data-tour`
@@ -268,7 +269,9 @@ with `|` for a deliberate pause. Each script has a recorded MP3 in `public/tour-
 `<key>` = FNV-1a 64 of the voice settings + the script (`lib/voice/key.ts`, mirrored in
 `scripts/tour-voice.mjs`; `voice.test.ts` checks both agree via `voice-manifest.json`). So a changed
 script means a new clip, found by the app with no list to update. `scripts/tour-voice.mjs` (`npm run
-voice`) records missing clips with Kokoro-82M (Apache-2.0; run with kokoro-js in Node, q8 model,
+voice`) records missing clips with Kokoro-82M (a `[word](/IPA/)` in a script says that word exactly so —
+Kokoro reads live, project, copied wrong by default; those parts go to Kokoro as phonemes;
+`--sample "text" out.mp3` records one line to listen to) (Apache-2.0; run with kokoro-js in Node, q8 model,
 voice `af_heart`; its phonemizer is GPL espeak-ng, build-time only, and the audio isn't covered),
 joining the `|` parts with 450 ms of silence and encoding 48 kbps mono MP3 in JS (lamejs, so no
 ffmpeg), and removes clips no script uses. kokoro-js is not a dependency of the app: the script

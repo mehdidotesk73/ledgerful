@@ -87,13 +87,12 @@ const error = ref('')
 async function add() {
   error.value = ''
   const f = target.value
-  if (!f) return void (error.value = 'Pick a forecast.')
   if (!isISODate(start.value)) return void (error.value = 'Pick a start date.')
   const item: Recurring = { ...JSON.parse(JSON.stringify(draft.value)), id: newId() }
-  // a new projection in the library, added to the chosen forecast
-  await saveItem(item, [f.id])
-  selectProjection(f.id)
-  emit('added', f.name)
+  // a new projection in the library, added to the chosen forecast (with none, just to the library)
+  await saveItem(item, f ? [f.id] : [])
+  if (f) selectProjection(f.id)
+  emit('added', f?.name ?? '')
 }
 </script>
 
@@ -103,6 +102,7 @@ async function add() {
     <label class="field forecast">
       <span>Add to forecast</span>
       <select v-model="forecastId" class="select">
+        <option v-if="!projections.length" value="">No forecast yet: just Projections</option>
         <option v-for="p in projections" :key="p.id" :value="p.id">{{ p.name }}</option>
       </select>
     </label>
@@ -172,7 +172,7 @@ async function add() {
 
     <template #footer>
       <button class="btn btn-ghost" @click="emit('cancel')">Cancel</button>
-      <button class="btn btn-prominent" @click="add">Add to forecast</button>
+      <button class="btn btn-prominent" data-tour="project-add" data-tour-hold @click="add">{{ projections.length ? 'Add to forecast' : 'Add' }}</button>
     </template>
   </DockPanel>
 </template>

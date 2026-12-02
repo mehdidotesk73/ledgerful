@@ -124,17 +124,18 @@ function editViewed() {
 // ---- "Project this": a recurring projection locked to what this chart shows
 const emit = defineEmits<{ (e: 'open-future'): void }>()
 const projecting = ref<{ measure: 'average' | 'rate'; lines: string[]; window: RecordWindow; direction?: 'both' | 'rising' | 'falling' } | null>(null)
-const added = ref('')
+/** After Project this: the forecast it went into ('' = none yet, just Projections), or null. */
+const added = ref<string | null>(null)
 /** Averages: the Total in the middle, i.e. the lines left in, over the window picked above. */
 function projectAverage() {
-  added.value = ''
+  added.value = null
   const lines = mixSlices.value.filter((s) => !s.off).map((s) => s.name)
   if (!lines.length) return
   projecting.value = { measure: 'average', lines, window: { ...mixWindow.value } }
 }
 /** Rates: the line and Rising / Falling picked above; the window is picked in the panel. */
 function projectRate() {
-  added.value = ''
+  added.value = null
   projecting.value = { measure: 'rate', lines: [rateLine.value], window: { mode: 'last', days: 90 }, direction: rateShow.value === 'up' ? 'rising' : rateShow.value === 'down' ? 'falling' : 'both' }
 }
 function onAdded(forecast: string) {
@@ -157,7 +158,7 @@ function onAdded(forecast: string) {
 
       <section class="card charts" data-tour="past-charts">
         <div class="tabs-row" role="tablist" aria-label="Chart">
-          <button v-for="v in VIEWS" :key="v.id" role="tab" class="btn btn-sm btn-pill btn-ghost" :aria-selected="view === v.id" :class="{ on: view === v.id }" @click="view = v.id">
+          <button v-for="v in VIEWS" :key="v.id" role="tab" class="btn btn-sm btn-pill btn-ghost" :aria-selected="view === v.id" :class="{ on: view === v.id }" :data-tour="`view-${v.id}`" data-tour-hold @click="view = v.id">
             {{ v.label }}
           </button>
         </div>
@@ -207,7 +208,7 @@ function onAdded(forecast: string) {
             <DonutChart title="Categories" :slices="catSlices" centre-label="Itemized" :centre-value="fmtMoney(catTotal, { whole: true })" @toggle="toggleCat" />
           </template>
           <div class="foot">
-            <button class="btn btn-sm btn-tag" :disabled="!mixSlices.some((s) => !s.off)" @click="projectAverage"><Link2 class="ic" aria-hidden="true" />Project this</button>
+            <button class="btn btn-sm btn-tag" data-tour="project-this" data-tour-hold :disabled="!mixSlices.some((s) => !s.off)" @click="projectAverage"><Link2 class="ic" aria-hidden="true" />Project this</button>
             <InfoTip label="About Averages">
               Each line's average across {{ mix.count }} record{{ mix.count === 1 ? '' : 's' }}<template v-if="mix.from">
                 ({{ fmtDate(mix.from, { short: true }) }} – {{ fmtDate(mix.to!, { short: true }) }})</template
@@ -242,8 +243,8 @@ function onAdded(forecast: string) {
             </InfoTip>
           </div>
         </template>
-        <p v-if="added" class="added small" role="status">
-          Added to <b>{{ added }}</b>. Its amount follows your records.
+        <p v-if="added != null" class="added small" role="status">
+          <template v-if="added">Added to <b>{{ added }}</b>.</template><template v-else>Added to Projections.</template> Its amount follows your records.
           <button class="btn btn-sm btn-tag" @click="emit('open-future')">See it in Future</button>
         </p>
       </section>

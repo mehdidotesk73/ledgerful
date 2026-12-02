@@ -171,10 +171,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
 <template>
   <div class="backdrop" @click.self="emit('close')">
-    <div class="panel" role="dialog" aria-modal="true" :aria-label="props.section === 'export' ? 'Export' : 'Import'">
+    <div class="panel" :data-tour="`backup-${props.section}`" role="dialog" aria-modal="true" :aria-label="props.section === 'export' ? 'Export' : 'Import'">
       <header class="head">
         <h2>{{ props.section === 'export' ? 'Export records' : 'Import records' }}</h2>
-        <button class="btn btn-plain btn-icon x" aria-label="Close" @click="emit('close')">✕</button>
+        <button class="btn btn-plain btn-icon x" data-tour="backup-close" aria-label="Close" @click="emit('close')">✕</button>
       </header>
 
       <div class="body">

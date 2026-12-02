@@ -131,7 +131,7 @@ onBeforeUnmount(() => {
     <div v-if="open" class="scrim" aria-hidden="true" @click="emit('close')"></div>
   </Transition>
   <Transition name="slide">
-    <nav v-if="open" ref="panel" class="drawer" aria-label="Menu">
+    <nav v-if="open" ref="panel" class="drawer" data-tour="menu-drawer" aria-label="Menu">
       <div class="top">
         <span class="title">Ledgerful</span>
         <button v-if="updateAvailable" class="btn btn-sm btn-pill btn-prominent update" title="A newer version is ready" @click="emit('update')">
@@ -182,8 +182,8 @@ onBeforeUnmount(() => {
       <section class="section">
         <h2 class="section-head">Data</h2>
         <div class="section-body">
-          <button class="btn btn-sm btn-tag" @click="emit('import')"><Upload class="ic" aria-hidden="true" />Import</button>
-          <button class="btn btn-sm btn-tag" @click="emit('export')"><Download class="ic" aria-hidden="true" />Export</button>
+          <button class="btn btn-sm btn-tag" data-tour="import" data-tour-hold @click="emit('import')"><Upload class="ic" aria-hidden="true" />Import</button>
+          <button class="btn btn-sm btn-tag" data-tour="export" data-tour-hold @click="emit('export')"><Download class="ic" aria-hidden="true" />Export</button>
           <button class="btn btn-sm btn-tag danger" :disabled="erasing" @click="erase">
             <Trash2 class="ic" aria-hidden="true" />{{ confirmErase ? 'Tap again to erase' : 'Erase' }}
           </button>
@@ -240,7 +240,7 @@ onBeforeUnmount(() => {
         <h2 class="section-head">Sync</h2>
         <div class="section-body sync-body">
           <p class="sync-note">{{ syncLine }}</p>
-          <button class="btn btn-sm btn-tag" @click="emit('sync')">
+          <button class="btn btn-sm btn-tag" data-tour="pair" data-tour-hold @click="emit('sync')">
             <ArrowLeftRight class="ic" aria-hidden="true" />{{ syncState.status === 'unpaired' ? 'Pair a device' : 'Sync' }}
           </button>
         </div>

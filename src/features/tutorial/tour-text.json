@@ -149,6 +149,86 @@
       "title": "That's it",
       "body": "That's the end of this tutorial. More are under Help (?) → Tutorials.",
       "speech": "That's the end of this tutorial. | You'll find more, under the Help button, in Tutorials."
+    },
+    "data-menu": {
+      "title": "Back up your records",
+      "body": "Your records live only on this device, so keep a backup. Tap ☰ at the top left.",
+      "speech": "Your records [live](/lˈɪv/) only on this device. So it's worth keeping a backup. Tap the menu button, at the top left."
+    },
+    "data-export": {
+      "title": "Export",
+      "body": "Under Data, tap Export.",
+      "speech": "Under Data, tap Export."
+    },
+    "data-export-panel": {
+      "title": "Two ways to export",
+      "body": "A zip file you can save to Files or send yourself, or a copy to paste into a note. Either is a full backup.",
+      "speech": "There are two ways to export. A zip file, which you can save to Files, or send to yourself. Or copy everything, and paste it into a note. | Either one is a full backup."
+    },
+    "data-import": {
+      "title": "Import",
+      "body": "To bring a backup back, open the menu again and tap Import.",
+      "speech": "To bring a backup back, open the menu again, and tap Import."
+    },
+    "data-import-panel": {
+      "title": "Merge or Replace",
+      "body": "Choose the zip file or paste what you copied, then pick Merge (keeps what’s here, adds what’s new) or Replace (this device matches the backup).",
+      "speech": "Choose the zip file, or paste what you [copied](/kˈɑːpid/). Then, pick Merge, or Replace. | Merge keeps what's here, and adds what's new. Replace makes this device match the backup."
+    },
+    "data-end": {
+      "title": "Moving devices",
+      "body": "To move to a new phone, or from your phone to your computer: export here, import there.",
+      "speech": "To move to a new phone or from your phone to your computer, export here, and import there."
+    },
+    "sync-menu": {
+      "title": "Sync two devices",
+      "body": "Two devices can keep each other up to date on the same Wi-Fi. Tap ☰ at the top left.",
+      "speech": "Two devices can keep each other up to date, when both are on the same Wi-Fi. | Tap the menu button, at the top left."
+    },
+    "sync-pair": {
+      "title": "Pair a device",
+      "body": "Under Sync, tap Pair a device.",
+      "speech": "Under Sync, tap Pair a device."
+    },
+    "sync-panel": {
+      "title": "Pair once",
+      "body": "Pair two devices once: Show a code on this one, then on the other open this screen, tap Enter a code and type it.",
+      "speech": "You pair two devices once. On this one, tap Show a code. On the other, open this same screen, tap Enter a code, and type it."
+    },
+    "sync-after": {
+      "title": "Then it’s automatic",
+      "body": "They sync by themselves whenever Ledgerful is open on both, on the same Wi-Fi. Records go straight between them; nothing is stored online.",
+      "speech": "After that, they sync by themselves, whenever Ledgerful is open on both and they are connected to the same Wi-Fi. Your records go straight from one device to the other. Nothing is stored online."
+    },
+    "pd-past": {
+      "title": "From your history",
+      "body": "Some amounts are best read from your own history, like daily card spending. Tap Past.",
+      "speech": "Some amounts are best read from your own history, like how much you spend on a card each day. | Tap Past."
+    },
+    "pd-averages": {
+      "title": "Averages",
+      "body": "Tap Averages.",
+      "speech": "Tap Averages."
+    },
+    "pd-donut": {
+      "title": "Each line’s average",
+      "body": "Each line’s average over the window you choose. Tap a line to leave it out.",
+      "speech": "This shows each line's average, over the window you choose. | Tap a line, to leave it out."
+    },
+    "pd-project": {
+      "title": "Project this",
+      "body": "Tap Project this to turn the total into a projection.",
+      "speech": "Tap [Project](/pɹədʒˈɛkt/) this, to turn the total into a projection."
+    },
+    "pd-panel": {
+      "title": "Linked to Past",
+      "body": "Its amount follows your records and updates as you save new ones. Choose how often it repeats and which forecast it goes in, then add it.",
+      "speech": "Its amount is linked to past records. As you save new records, it updates by itself. | Choose how often it repeats, and which forecast it goes in. Then, add it."
+    },
+    "pd-future": {
+      "title": "In Future",
+      "body": "A linked projection shows a link mark and what it’s measured from. Rates works the same way, for a line’s daily change.",
+      "speech": "In the Future tab, a linked projection shows a link mark, and says what it's measured from. Rates works the same way, for a line's daily change."
     }
   },
   "openTab": {
