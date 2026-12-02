@@ -155,7 +155,7 @@ function onAdded(forecast: string) {
     <template v-else>
       <FigureRow :figures="figures" />
 
-      <section class="card charts">
+      <section class="card charts" data-tour="past-charts">
         <div class="tabs-row" role="tablist" aria-label="Chart">
           <button v-for="v in VIEWS" :key="v.id" role="tab" class="btn btn-sm btn-pill btn-ghost" :aria-selected="view === v.id" :class="{ on: view === v.id }" @click="view = v.id">
             {{ v.label }}
@@ -248,7 +248,7 @@ function onAdded(forecast: string) {
         </p>
       </section>
 
-      <section class="card table-card">
+      <section class="card table-card" data-tour="records">
         <SectionHead title="Records">
           <template #info>
             <p>Every record you've saved, newest first. You can save several on the same day.</p>

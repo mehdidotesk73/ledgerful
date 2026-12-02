@@ -236,6 +236,18 @@ amount now and how it's worked out; adds a linked Recurring item and offers *See
 which `HistoryView` emits as `open-future` to `App.vue`). The **welcome screen** (`components/WelcomeScreen.vue`) is a full-screen overlay shown once on first
 open (localStorage `pocket-master:welcomed`) and from ☰ → About Ledgerful. Its privacy claims must
 stay true: the app's only network request is its own `version.json` / service-worker update.
+The **tour** (`features/tutorial/`): `useTutorial.ts` holds the steps (`STEPS`: title, a short body,
+the tab it happens on, `targets` — CSS selectors on `data-tour="…"` attributes, the first one on
+screen wins — `hints` that replace the body while something is on screen, and `done(start, now)` to
+move on by itself, given counts of records / projections / forecast picks taken when the step
+began) and the open step in localStorage `pocket-master:tutorial` (a reload carries on).
+`TutorialGuide.vue` (in `App.vue`) runs a requestAnimationFrame loop while the tour is on: find
+the target, draw a fixed ring over it — a `conic-gradient` from an animated `@property
+--tour-angle`, masked to a 3px border, `pointer-events: none` so the target still takes taps — and
+check `done`. A step whose tab isn't open points at that tab first. The dialog sits at the top right
+and drops to the bottom when the ring is under it; ⌄ folds it to "N of 7". Started by the first-run
+welcome's Get started (`closeWelcome`) and Help → Take the tour. New targets: add a `data-tour`
+attribute where the element is rendered, not a class or text selector.
 Explanations (each Past chart's note, the linked-amount note) sit behind `components/InfoTip.vue`, an ⓘ
 button whose text takes its own line in a wrapping flex row. A linked item's type shows as a fixed
 "Recurring" tag; its amount label reads "Amount each time · linked to Past".

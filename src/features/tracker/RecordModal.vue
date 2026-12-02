@@ -504,7 +504,7 @@ onBeforeUnmount(() => {
             {{ confirmDelete ? 'Tap again to delete' : 'Delete' }}
           </button>
           <button class="btn btn-ghost" @click="close">Cancel</button>
-          <button class="btn btn-prominent" :disabled="saving" @click="save">
+          <button class="btn btn-prominent" data-tour="record-save" :disabled="saving" @click="save">
             {{ saving ? 'Saving…' : isUpdate ? 'Update record' : 'Save record' }}
           </button>
         </div>

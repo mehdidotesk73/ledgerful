@@ -28,7 +28,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="backdrop" @click.self="emit('close')">
-    <div class="panel" role="dialog" aria-modal="true" :aria-label="`Record of ${fmtDateTime(record.at)}`">
+    <div class="panel" data-tour="record-view" role="dialog" aria-modal="true" :aria-label="`Record of ${fmtDateTime(record.at)}`">
       <header class="head">
         <h2>Record</h2>
         <button class="btn btn-plain btn-icon x" aria-label="Close" @click="emit('close')">✕</button>

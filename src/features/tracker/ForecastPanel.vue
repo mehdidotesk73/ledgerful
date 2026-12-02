@@ -116,7 +116,7 @@ function remove() {
     </section>
 
     <!-- Projections: which of the library it adds up -->
-    <section class="group" aria-label="Projections it adds up">
+    <section class="group" data-tour="forecast-projections" aria-label="Projections it adds up">
       <header class="group-head">
         <h3>Projections</h3>
         <span class="muted small count">{{ pickedCount }} of {{ library.length }}</span>
