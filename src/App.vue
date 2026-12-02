@@ -15,6 +15,7 @@ import WelcomeScreen from './components/WelcomeScreen.vue'
 import TutorialGuide from './features/tutorial/TutorialGuide.vue'
 import TutorialsPanel from './features/tutorial/TutorialsPanel.vue'
 import { tab as tourTab, useTutorial } from './features/tutorial/useTutorial'
+import { setVoiceMode } from './lib/voice/voice'
 import TapTip from './components/TapTip.vue'
 import TodayView from './features/tracker/TodayView.vue'
 import FutureView from './features/tracker/FutureView.vue'
@@ -91,8 +92,11 @@ function seenWelcome(): boolean {
 const welcome = ref<{ first: boolean } | null>(seenWelcome() ? null : { first: true })
 const tour = useTutorial()
 function closeWelcome() {
-  // Get started on the first open starts the tour.
-  if (welcome.value?.first) tour.start()
+  // Get started on the first open starts the welcome tour, read aloud (the tap lets the phone play sound).
+  if (welcome.value?.first) {
+    setVoiceMode('voice')
+    tour.start()
+  }
   welcome.value = null
   try {
     localStorage.setItem(WELCOMED_KEY, '1')

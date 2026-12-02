@@ -407,9 +407,9 @@ html.tour-holding [data-tour-hold] {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 4.25rem);
   left: max(0.75rem, env(safe-area-inset-left));
   display: flex;
-  flex-direction: column-reverse; /* the small Next sits above the button */
+  flex-direction: column-reverse; /* the small Next sits just above the button, almost touching */
   align-items: flex-start;
-  gap: 0.4rem;
+  gap: 3px;
 }
 
 .quick-next {
