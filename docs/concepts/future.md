@@ -27,9 +27,9 @@ Pick one from **Forecast** at the top. You can keep several, for example:
 - **Everything**: all lines of your latest record (net equity), with pay, rent and spending.
 - **Checking**: just checking (and maybe your cards), to see how checking swings during the month.
 
-**Edit** changes the forecast's name, which lines of your latest record it starts from, **which projections it adds up** (tick them one by one), whether it's the one **shown on Present**, and how many days ahead it runs. **Delete** is there too. **New** makes a new forecast and opens it for editing. **Duplicate** does the same with a copy of the forecast you're looking at, picking the same projections, named "… copy": change what you like, then **Create**. Both editors sit at the bottom of the screen, so you can watch the chart change as you go. Nothing is kept until you tap **Save** or **Create**.
+**Edit** changes the forecast's name, which lines of your latest record it starts from, **which projections it adds up** (tick them one by one), and how many **days ahead** it runs (the chart shows that span; it's set only here). **Delete** is there too. **New** makes a new forecast and opens it for editing. **Duplicate** does the same with a copy of the forecast you're looking at, picking the same projections, named "… copy": change what you like, then **Create**. Both editors sit at the bottom of the screen, so you can watch the chart change as you go. Nothing is kept until you tap **Save** or **Create**.
 
-**Show on Present**: one forecast is shown on the Present tab, at its own days ahead. Tick it in another forecast's editor to show that one instead; the picker marks the current one "· on Present".
+**On Present** (next to Duplicate): one forecast is shown on the Present tab, at its own days ahead. The button is lit for the forecast that's there now; open another forecast and tap it to show that one instead. The picker marks the current one "· on Present". A duplicate doesn't take its place.
 
 ## Projections
 

@@ -428,10 +428,11 @@ on focus, and reject more than two decimals instead of rounding them away.
   one (schema 5, `itemIds`). Future lists the whole library (dimmed when not in the forecast on screen,
   "In …" under each); the projection editor has **Add to forecasts**; the forecast editor ticks
   projections. Duplicate picks the same projections instead of copying them.
-- **Added:** Present shows the forecast marked **Show on Present** (one at a time, a forecast setting)
+- **Added:** Present shows the forecast set **On Present** (one at a time, a toggle in Future's toolbar)
   as a small chart under Net equity (`ForecastPeek`, `ForecastChart` `bare`), at its own days ahead,
   expanding in place into the full card (`ForecastCard`, shared with Future). The card's title is the
   forecast's name; Legend (two rows, scrolls sideways) and Notes (the finding) are folds, closed at first.
+  Days ahead is set in the forecast editor only (no presets on the chart).
 - **Added:** recurring projections can have an end date (`Recurring.end`).
 - **Fixed before merge:** the open legend's two-row grid widened the whole page on a phone (a grid
   item's default `min-width: auto`); the card and the legend now have `min-width: 0`.

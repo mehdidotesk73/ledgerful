@@ -8,7 +8,7 @@
 //   - a projection row / + Add → ProjectionPanel (type, fields, Add to forecasts)
 // New things are drafts until saved: Cancel leaves nothing behind.
 import { computed, nextTick, reactive, ref } from 'vue'
-import { Copy, GripVertical, Link2, Pencil, Plus } from '@lucide/vue'
+import { Copy, GripVertical, Link2, Pencil, Pin, Plus } from '@lucide/vue'
 import { type ProjectionFile, type ProjectionItem, defaultProjection, newId } from '../../lib/finance'
 import { resolveForecast } from '../../lib/library'
 import { today } from '../../lib/money'
@@ -95,6 +95,7 @@ function duplicateForecast() {
   const copy = JSON.parse(JSON.stringify(f)) as ProjectionFile
   copy.id = newId()
   copy.name = `${f.name.trim() || 'Forecast'} copy` // picks the same projections from the library
+  delete copy.onPresent // the copy doesn't take Present over
   forecastEdit.value = { draft: copy, isNew: true }
   showChart()
 }
@@ -135,10 +136,11 @@ async function removeItem() {
   itemEdit.value = null
 }
 
-async function setHorizon(h: number) {
+// ---- On Present: one forecast at a time; turning it on here takes it off the one there now
+const isOnPresent = computed(() => !!selected.value && presentForecast.value?.id === selected.value.id)
+async function putOnPresent() {
   const f = selected.value
-  if (f && f.horizonDays !== h && !forecastEdit.value) await saveProjection({ ...f, horizonDays: h })
-  else if (forecastEdit.value) forecastEdit.value.draft = { ...forecastEdit.value.draft, horizonDays: h }
+  if (f && !isOnPresent.value) await saveProjection({ ...f, onPresent: true })
 }
 
 // ---- drag to reorder (same feel as the record rows): the dragged row follows the
@@ -253,9 +255,19 @@ const rows = computed(() =>
       <button class="btn btn-sm btn-tag" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
       <button class="btn btn-sm btn-tag" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
       <button class="btn btn-sm btn-tag" :disabled="!selected" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
+      <button
+        class="btn btn-sm btn-tag"
+        :class="{ on: isOnPresent }"
+        :aria-pressed="isOnPresent"
+        :disabled="!selected || !!forecastEdit"
+        :title="isOnPresent ? 'This forecast is on Present. Open another and tap this to show that one instead.' : 'Show this forecast on Present'"
+        @click="putOnPresent"
+      >
+        <Pin class="ic" aria-hidden="true" />On Present
+      </button>
     </div>
 
-    <ForecastCard v-if="shown" :forecast="shown" :previewing="!!(forecastEdit || itemEdit)" @horizon="setHorizon" />
+    <ForecastCard v-if="shown" :forecast="shown" :previewing="!!(forecastEdit || itemEdit)" />
 
     <!-- projections -->
     <section v-if="shown" class="card items">
@@ -328,26 +340,22 @@ const rows = computed(() =>
   margin-top: 1rem;
 }
 
-/* Phone: the picker takes its own row, Edit / New / Duplicate sit together below it.
+/* Phone: the picker takes its own row, Edit / New / Duplicate / On Present sit together below it.
    Wider: one row. */
 .forecast-bar {
-  display: grid;
-  grid-template-columns: repeat(3, max-content) minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: end;
   gap: 0.4rem;
 }
 
 .forecast-bar .pick {
-  grid-column: 1 / -1;
+  flex: 1 0 100%;
 }
 
 @media (min-width: 560px) {
-  .forecast-bar {
-    grid-template-columns: minmax(0, 1fr) repeat(3, max-content);
-  }
-
   .forecast-bar .pick {
-    grid-column: auto;
+    flex: 1 1 12rem;
   }
 }
 

@@ -59,7 +59,7 @@ Track feature development, improvements, and known issues here. Move completed w
   (`items/<id>`, `lib/library.ts`), forecasts pick them one by one (schema 5 `itemIds`); old forecasts
   split once (`splitForecasts`); transfer format 4. Future: the library list, Add to forecasts,
   ticking in the forecast editor; `ForecastCard` shared with Present's `ForecastPeek` (small bare chart
-  under Net equity, expands in place) showing the forecast marked Show on Present; Legend / Notes folds;
+  under Net equity, expands in place) showing the forecast set On Present (toolbar toggle); Legend / Notes folds;
   recurring end dates.
 
 ## Next (Current Sprint)

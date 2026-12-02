@@ -54,7 +54,7 @@ const glance = computed(() => {
 
 <template>
   <template v-if="shown && glance">
-    <ForecastCard v-if="open" :forecast="shown" :presets="false">
+    <ForecastCard v-if="open" :forecast="shown">
       <template #corner>
         <button class="btn btn-sm btn-plain btn-icon corner" aria-label="Collapse the forecast" :aria-expanded="true" @click="open = false">
           <Minimize2 aria-hidden="true" />

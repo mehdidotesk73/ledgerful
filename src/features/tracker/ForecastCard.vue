@@ -1,21 +1,20 @@
 <script setup lang="ts">
 // One forecast as a card: its name, the chart (records leading in, then a bar
-// on each day something happens and the running total), the days-ahead presets
-// (Future only), then two folds, closed at first: Legend (a two-row strip that
+// on each day something happens and the running total; its days ahead are set
+// in the forecast editor), then two folds, closed at first: Legend (a two-row strip that
 // scrolls sideways) and Notes (the finding — reaches $X / dips below zero —,
 // where it starts from, and that it's a guide). Future shows it for the
 // selected forecast (or the one being edited); Present for the one on Present.
 import { computed, ref, watch } from 'vue'
 import { ChevronDown } from '@lucide/vue'
-import { HORIZON_PRESETS, type ProjectionFile, startValueCents } from '../../lib/finance'
+import { type ProjectionFile, startValueCents } from '../../lib/finance'
 import { atNum, dayNum, fmtDate, fmtDateTime, fmtMoney } from '../../lib/money'
 import ForecastChart, { type Segment } from './ForecastChart.vue'
 import { UI_INFO, colorFor, uiTypeOf } from './projectionText'
 import { useTracker } from './useTracker'
 
 /** `forecast` has its projections filled in (and linked amounts worked out). */
-const props = withDefaults(defineProps<{ forecast: ProjectionFile; previewing?: boolean; presets?: boolean }>(), { presets: true })
-const emit = defineEmits<{ (e: 'horizon', days: number): void }>()
+const props = defineProps<{ forecast: ProjectionFile; previewing?: boolean }>()
 
 const { records, latest, library, projectFor } = useTracker()
 
@@ -94,19 +93,6 @@ defineExpose({ future, chart })
       <span v-if="previewing" class="draft-tag">preview</span>
     </h2>
     <ForecastChart :past="chart.past" :start="chart.start" :days="chart.days" :segments="chart.segments" :values="chart.values" :legend="false" />
-    <div v-if="presets" class="horizon" role="radiogroup" aria-label="Days ahead">
-      <button
-        v-for="h in HORIZON_PRESETS"
-        :key="h"
-        role="radio"
-        class="btn btn-sm btn-pill btn-ghost"
-        :aria-checked="forecast.horizonDays === h"
-        :class="{ on: forecast.horizonDays === h }"
-        @click="emit('horizon', h)"
-      >
-        {{ h }}d
-      </button>
-    </div>
 
     <!-- Legend: closed at first; open, a two-row strip that scrolls sideways -->
     <button type="button" class="fold" :aria-expanded="legendOpen" @click="legendOpen = !legendOpen">
@@ -170,12 +156,6 @@ defineExpose({ future, chart })
   vertical-align: middle;
 }
 
-.horizon {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.3rem;
-  margin-top: 0.5rem;
-}
 
 /* a fold's header: a quiet full-width row with a chevron */
 .fold {
