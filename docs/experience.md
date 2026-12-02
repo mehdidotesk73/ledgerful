@@ -437,6 +437,11 @@ on focus, and reject more than two decimals instead of rounding them away.
 ## Version History
 
 ### v0.30.0 — 2026-12-02
+- **Fixed:** in the ☰ menu and the bottom sheets, the tour's ring slid off its target as the page
+  scrolled on iPhone (a page-placed ring over a fixed panel). Targets in a fixed panel now get a fixed
+  ring and blur. The Pair a device / Export / Import steps focus their whole menu section.
+- **Added:** the folded tour button drags up and down the left edge and stays where it's let go.
+  Pointer capture has to start on the press: a quick drag leaves the button before a 6px threshold.
 - **Changed:** the tour's note and folded button stay at the bottom left; moving them to the top when
   the ring was low made them jump between corners. The fold icon is SquareArrowDownLeftEnter.
 - **Added:** three more tutorials: Data Transfer & Backup (Export, the two ways to export, Import,

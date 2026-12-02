@@ -179,13 +179,14 @@ const STEP_LIST: TourStep[] = [
 
   // ---- Data Transfer & Backup
   { ...words('data-menu'), group: 'export', targets: [t('menu')], done: () => on(t('menu-drawer')) },
-  { ...words('data-export'), group: 'export', targets: [t('export'), t('menu')], done: () => on(t('backup-export')) },
+  { ...words('data-export'), group: 'export', targets: [t('export'), t('menu')], focus: [t('data-section')], done: () => on(t('backup-export')) },
   { ...words('data-export-panel'), group: 'export', targets: [t('backup-export')] },
   {
     // the export panel may still be open: point at its ✕, then the menu, then Import
     ...words('data-import'),
     group: 'import',
     targets: [t('import'), t('backup-close'), t('menu')],
+    focus: [t('data-section')],
     done: () => on(t('backup-import')),
   },
   { ...words('data-import-panel'), group: 'import', targets: [t('backup-import')] },
@@ -193,7 +194,7 @@ const STEP_LIST: TourStep[] = [
 
   // ---- Syncing Devices
   { ...words('sync-menu'), group: 'open', targets: [t('menu')], done: () => on(t('menu-drawer')) },
-  { ...words('sync-pair'), group: 'open', targets: [t('pair'), t('menu')], done: () => on(t('sync-panel')) },
+  { ...words('sync-pair'), group: 'open', targets: [t('pair'), t('menu')], focus: [t('sync-section')], done: () => on(t('sync-panel')) },
   { ...words('sync-panel'), group: 'pair', targets: [t('sync-panel')] },
   { ...words('sync-after'), group: 'after', targets: [t('footer')] },
 

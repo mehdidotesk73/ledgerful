@@ -179,7 +179,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <section class="section">
+      <section class="section" data-tour="data-section">
         <h2 class="section-head">Data</h2>
         <div class="section-body">
           <button class="btn btn-sm btn-tag" data-tour="import" data-tour-hold @click="emit('import')"><Upload class="ic" aria-hidden="true" />Import</button>
@@ -236,7 +236,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <section class="section">
+      <section class="section" data-tour="sync-section">
         <h2 class="section-head">Sync</h2>
         <div class="section-body sync-body">
           <p class="sync-note">{{ syncLine }}</p>

@@ -282,7 +282,7 @@ missing. Clips are committed; the Netlify build plugin
 Netlify's build cache, never failing the deploy. In the app, `lib/voice/voice.ts` plays clips through
 one reused `<audio>` (the mode button's tap starts it, which phones require) with a mode in
 localStorage `pocket-master:voice`: text / voice (voice keeps the note folded; an old stored `both` reads as voice). The ring is clipped
-(`clip-path: inset(…)`) to the boxes its target scrolls inside, and hidden when it's scrolled out of sight. While a line plays
+(`clip-path: inset(…)`) to the boxes its target scrolls inside, and hidden when it's scrolled out of sight. A target (or focus) inside a `position: fixed` panel (the ☰ menu, a bottom sheet) gets a fixed ring (and fixed blur panels) in screen coordinates instead, so it stays on the panel while the page scrolls under it. While a line plays
 (`speaking`), `TutorialGuide` blurs everything but the part in focus (the step's `focus` selectors,
 else the ring's target; the tab bar for "open <tab>"): four absolutely placed panels in page
 coordinates (z 149, under the ring and the tour's own controls; `backdrop-filter: blur(2px)` +
@@ -290,7 +290,10 @@ coordinates (z 149, under the ring and the tour's own controls; `backdrop-filter
 disables elements marked `data-tour-hold` (Save, Cancel, ✕, New record, Edit, the tabs, record
 rows, Add / New): typing and ± inside the focused editor still work. When the line ends the panels
 fade (0.45 s). New moving-on buttons a step points at need `data-tour-hold`. Folded, a step without `done`
-shows a small Next (Start / Done) under the floating button once its line is heard (`lineHeard`).
+shows a small Next (Start / Done) above the floating button once its line is heard (`lineHeard`). The
+floating button drags up and down the left edge (pointer capture from the press; a move under 6px is a
+tap) and stays where it's let go: its distance from the bottom is kept in localStorage
+`pocket-master:tour-fab`.
 Replacing a playing line doesn't count as finishing it (`replacing` in voice.ts). Clips are
 precached (`globPatterns` includes mp3). It's the place to add a live engine (speak any text on the
 device) and listening later, behind `say()`.

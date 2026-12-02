@@ -12,8 +12,12 @@
 // difference of two getBoundingClientRect()s is right whatever the scroll, the
 // pinch zoom or the browser (iOS Safari and Chrome disagree on what a rect is
 // relative to once zoomed, and on where position: fixed sits).
+// A target inside something fixed (a menu, a bottom sheet) doesn't move with the
+// page, so there the ring (and the blur) are fixed too, in screen coordinates:
+// otherwise they'd slide off it while the page scrolls under the panel.
 // Folded, the dialog becomes a small floating button at the bottom left with the
-// same gradient ring; tapping it opens the dialog again.
+// same gradient ring; tapping it opens the dialog again. Dragged, it slides up and
+// down the left edge and stays where it's let go (kept for next time).
 //
 // The speaker button switches Text ↔ Voice. With Voice, each new line (a step, a
 // hint, "open Past to carry on") plays its recorded clip (lib/voice) and the
@@ -35,6 +39,8 @@ import { type TourWords, openTabWords, tab, useTutorial } from './useTutorial'
 const { step, index, active, part, isDone, next, back, exit, resume } = useTutorial()
 
 interface Ring {
+  /** Fixed to the screen (its target is in a fixed panel), not to the page. */
+  fixed: boolean
   top: number
   left: number
   width: number
@@ -45,7 +51,7 @@ interface Ring {
 }
 const ring = ref<Ring | null>(null)
 /** The part in focus, in page coordinates, and the page's size: the blur goes around it. */
-const hole = ref<{ x0: number; y0: number; x1: number; y1: number; w: number; h: number } | null>(null)
+const hole = ref<{ fixed: boolean; x0: number; y0: number; x1: number; y1: number; w: number; h: number } | null>(null)
 const hint = ref<TourWords | null>(null)
 /** The step's tab isn't open: point at the tab instead. */
 const wrongTab = ref(false)
@@ -73,6 +79,14 @@ function seenIn(el: HTMLElement): { top: number; left: number; right: number; bo
     }
   }
   return c
+}
+
+/** Is the element, or something it sits in, position: fixed? */
+function inFixed(el: HTMLElement): boolean {
+  for (let n: HTMLElement | null = el; n && n !== document.body; n = n.parentElement) {
+    if (getComputedStyle(n).position === 'fixed') return true
+  }
+  return false
 }
 
 function visible(el: Element | null): el is HTMLElement {
@@ -103,7 +117,8 @@ function tick() {
   if (h?.speech !== hint.value?.speech) hint.value = h
 
   // The part to focus on while the line plays: the step's focus (an editor, the tab bar), else the target.
-  const o = origin.value?.getBoundingClientRect() ?? { top: -window.scrollY, left: -window.scrollX }
+  const page = origin.value?.getBoundingClientRect() ?? { top: -window.scrollY, left: -window.scrollX }
+  const screen = { top: 0, left: 0 }
   let focusEl: HTMLElement | null = null
   for (const sel of wrongTab.value ? ['[data-tour="tabs"]'] : (s.focus ?? [])) {
     const found = document.querySelector(sel)
@@ -117,13 +132,16 @@ function tick() {
     const f = focusEl.getBoundingClientRect()
     const fp = 6
     const root = document.documentElement
+    const fixed = inFixed(focusEl)
+    const o = fixed ? screen : page
     hole.value = {
+      fixed,
       x0: f.left - o.left - fp,
       y0: f.top - o.top - fp,
       x1: f.right - o.left + fp,
       y1: f.bottom - o.top + fp,
-      w: Math.max(root.clientWidth, root.scrollWidth),
-      h: Math.max(root.scrollHeight, window.innerHeight - o.top),
+      w: fixed ? root.clientWidth : Math.max(root.clientWidth, root.scrollWidth),
+      h: fixed ? window.innerHeight : Math.max(root.scrollHeight, window.innerHeight - o.top),
     }
   } else hole.value = null
 
@@ -155,7 +173,10 @@ function tick() {
     ring.value = null // scrolled right out of sight
     return
   }
+  const fixed = inFixed(el)
+  const o = fixed ? screen : page
   ring.value = {
+    fixed,
     top: r.top - o.top - pad,
     left: r.left - o.left - pad,
     width: w,
@@ -221,6 +242,7 @@ onBeforeUnmount(() => document.documentElement.classList.remove('tour-holding'))
 const veil = computed(() => {
   const v = hole.value
   if (!v) return []
+  const position = (v.fixed ? 'fixed' : 'absolute') as 'fixed' | 'absolute'
   const x0 = Math.max(0, v.x0)
   const y0 = Math.max(0, v.y0)
   return [
@@ -228,8 +250,60 @@ const veil = computed(() => {
     { left: 0, top: v.y1, width: v.w, height: Math.max(0, v.h - v.y1) },
     { left: 0, top: y0, width: x0, height: Math.max(0, v.y1 - y0) },
     { left: v.x1, top: y0, width: Math.max(0, v.w - v.x1), height: Math.max(0, v.y1 - y0) },
-  ].map((p) => ({ left: `${p.left}px`, top: `${p.top}px`, width: `${p.width}px`, height: `${p.height}px` }))
+  ].map((p) => ({ position, left: `${p.left}px`, top: `${p.top}px`, width: `${p.width}px`, height: `${p.height}px` }))
 })
+
+// ---- the folded button can be dragged up and down the left edge; where it's let go is kept
+const FAB_KEY = 'pocket-master:tour-fab'
+/** Its distance from the bottom of the screen, in px; null = the usual place. */
+const fabBottom = ref<number | null>(readFab())
+function readFab(): number | null {
+  try {
+    const v = Number(localStorage.getItem(FAB_KEY))
+    return localStorage.getItem(FAB_KEY) !== null && Number.isFinite(v) ? v : null
+  } catch {
+    return null
+  }
+}
+/** Keep the button (and the Next above it) on screen. */
+const clampFab = (b: number) => Math.min(Math.max(b, 8), window.innerHeight - 100)
+const floatStyle = computed(() => (fabBottom.value === null ? {} : { bottom: `${clampFab(fabBottom.value)}px` }))
+let drag: { id: number; y: number; from: number; moved: boolean } | null = null
+/** A drag just ended: the click that follows it doesn't open the step. */
+let dragged = false
+function onFabDown(e: PointerEvent) {
+  const float = (e.currentTarget as HTMLElement).parentElement!
+  drag = { id: e.pointerId, y: e.clientY, from: window.innerHeight - float.getBoundingClientRect().bottom, moved: false }
+  dragged = false
+  // follow the pointer even once it's off the button (a quick drag leaves it at once)
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+}
+function onFabMove(e: PointerEvent) {
+  if (!drag || e.pointerId !== drag.id) return
+  const dy = e.clientY - drag.y
+  if (!drag.moved && Math.abs(dy) < 6) return
+  drag.moved = true
+  fabBottom.value = clampFab(drag.from - dy)
+}
+function onFabUp(e: PointerEvent) {
+  if (!drag || e.pointerId !== drag.id) return
+  if (drag.moved && fabBottom.value !== null) {
+    dragged = true
+    try {
+      localStorage.setItem(FAB_KEY, String(Math.round(fabBottom.value)))
+    } catch {
+      /* private mode: just this time */
+    }
+  }
+  drag = null
+}
+function onFabClick() {
+  if (dragged) {
+    dragged = false
+    return
+  }
+  folded.value = false
+}
 
 /** Folded, on a step you move on from yourself: Next (Start / Done) under the button once the line is heard. */
 const quickNext = computed(() => !!step.value && !step.value.done && !speaking.value && lineHeard.value)
@@ -264,7 +338,7 @@ const isLast = computed(() => step.value?.id === 'end' || step.value?.id === 'mo
         v-if="ring"
         class="tour-ring"
         aria-hidden="true"
-        :style="{ top: `${ring.top}px`, left: `${ring.left}px`, width: `${ring.width}px`, height: `${ring.height}px`, borderRadius: ring.radius, clipPath: ring.clip }"
+        :style="{ position: ring.fixed ? 'fixed' : 'absolute', top: `${ring.top}px`, left: `${ring.left}px`, width: `${ring.width}px`, height: `${ring.height}px`, borderRadius: ring.radius, clipPath: ring.clip }"
       ></div>
 
       <!-- while a line plays: a light blur around the part in focus takes the taps -->
@@ -275,8 +349,17 @@ const isLast = computed(() => step.value?.id === 'end' || step.value?.id === 'mo
       </Transition>
 
       <!-- folded: a floating button with the same ring; tap to open the step again -->
-      <div v-if="folded" class="tour-float">
-        <button class="tour-fab" :aria-label="`Show the tour step: ${step.title}`" @click="folded = false">
+      <div v-if="folded" class="tour-float" :style="floatStyle">
+        <button
+          class="tour-fab"
+          :aria-label="`Show the tour step: ${step.title}`"
+          title="Tap to open, drag to move"
+          @pointerdown="onFabDown"
+          @pointermove="onFabMove"
+          @pointerup="onFabUp"
+          @pointercancel="onFabUp"
+          @click="onFabClick"
+        >
           <AudioLines v-if="voiceMode === 'voice'" :class="{ talking: speaking }" aria-hidden="true" />
           <Route v-else aria-hidden="true" />
           <span v-if="part">{{ part.n }} of {{ part.of }}</span>
@@ -465,7 +548,11 @@ html.tour-holding [data-tour-hold] {
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none; /* a drag moves the button, not the page */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   animation: tour-spin 2.5s linear infinite;
 }
 
