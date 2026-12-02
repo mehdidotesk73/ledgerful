@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The tour on screen: a ring with a rotating gradient border around the part of
-// the page the step is about, and a small dialog at the top right (it moves to the
-// bottom when the ring would sit under it). The ring doesn't take taps, so the
+// the page the step is about, and a small dialog at the bottom left (it moves to the
+// top when the ring would sit under it). The ring doesn't take taps, so the
 // highlighted button works as usual. Every frame it finds the step's target
 // (first of its selectors on screen), follows it, and checks whether the step's
 // action has happened.
@@ -12,7 +12,7 @@
 // difference of two getBoundingClientRect()s is right whatever the scroll, the
 // pinch zoom or the browser (iOS Safari and Chrome disagree on what a rect is
 // relative to once zoomed, and on where position: fixed sits).
-// Folded, the dialog becomes a small floating button at the top right with the
+// Folded, the dialog becomes a small floating button at the bottom left with the
 // same gradient ring; tapping it opens the dialog again.
 //
 // The speaker button switches Text ↔ Voice. With Voice, each new line (a step, a
@@ -46,7 +46,10 @@ interface Ring {
 const ring = ref<Ring | null>(null)
 /** The part in focus, in page coordinates, and the page's size: the blur goes around it. */
 const hole = ref<{ x0: number; y0: number; x1: number; y1: number; w: number; h: number } | null>(null)
-const atBottom = ref(false)
+/** The note sits at the bottom left; when the ring would be under it, at the top left. */
+/** Room kept under the note and the folded button for the footer (4.25rem, about 68px). */
+const BOTTOM_GAP = 68
+const atTop = ref(false)
 const hint = ref<TourWords | null>(null)
 /** The step's tab isn't open: point at the tab instead. */
 const wrongTab = ref(false)
@@ -131,7 +134,7 @@ function tick() {
   if (!el) {
     ring.value = null
     lastTarget = null
-    atBottom.value = false
+    atTop.value = false
     return
   }
   // A new target: bring it into view if it's off screen.
@@ -165,11 +168,11 @@ function tick() {
     radius: `${radius + pad}px`,
     clip: Object.values(inset).some((v) => v > 0) ? `inset(${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px)` : 'none',
   }
-  // Keep the dialog off the ring: if they'd overlap at the top, the dialog goes to the bottom.
-  const b = box.value?.getBoundingClientRect()
-  if (b) {
-    const topBox = { top: 64, bottom: 64 + b.height }
-    atBottom.value = r.top - pad < topBox.bottom + 8 && r.bottom + pad > topBox.top
+  {
+    // Keep the note off the ring: it (or the folded button) goes to the top when the ring is anywhere in the
+    // bottom stretch it uses, down to the screen's edge (an editor's Save sits below it).
+    const noteH = box.value?.getBoundingClientRect().height ?? 48
+    atTop.value = r.bottom + pad > window.innerHeight - BOTTOM_GAP - noteH - 8
   }
 }
 
@@ -283,7 +286,7 @@ const isLast = computed(() => step.value?.id === 'end' || step.value?.id === 'mo
       </Transition>
 
       <!-- folded: a floating button with the same ring; tap to open the step again -->
-      <div v-if="folded" class="tour-float">
+      <div v-if="folded" class="tour-float" :class="{ top: atTop }">
         <button class="tour-fab" :aria-label="`Show the tour step: ${step.title}`" @click="folded = false">
           <AudioLines v-if="voiceMode === 'voice'" :class="{ talking: speaking }" aria-hidden="true" />
           <Route v-else aria-hidden="true" />
@@ -296,7 +299,7 @@ const isLast = computed(() => step.value?.id === 'end' || step.value?.id === 'mo
         </Transition>
       </div>
 
-      <section v-else ref="box" class="tour-box" :class="{ bottom: atBottom }" role="dialog" aria-live="polite" :aria-label="`Tour: ${step.title}`">
+      <section v-else ref="box" class="tour-box" :class="{ top: atTop }" role="dialog" aria-live="polite" :aria-label="`Tour: ${step.title}`">
         <header class="head">
           <span v-if="part" class="count">{{ part.n }} of {{ part.of }}</span>
           <h2 class="title">{{ step.title }}</h2>
@@ -397,15 +400,15 @@ html.tour-holding [data-tour-hold] {
   pointer-events: none;
 }
 
-/* The folded dialog: a pill at the top right with the same rotating ring as its border. */
+/* The folded dialog: a pill at the bottom left with the same rotating ring as its border. */
 .tour-float {
   position: fixed;
   z-index: 151;
-  top: calc(env(safe-area-inset-top, 0px) + 64px);
-  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 4.25rem);
+  left: max(0.75rem, env(safe-area-inset-left));
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-direction: column-reverse; /* the small Next sits above the button */
+  align-items: flex-start;
   gap: 0.4rem;
 }
 
@@ -423,7 +426,7 @@ html.tour-holding [data-tour-hold] {
 .tour-quick-enter-from,
 .tour-quick-leave-to {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(4px);
 }
 
 /* While a line plays: blurred panels around the part in focus. They take the taps;
@@ -496,8 +499,8 @@ html.tour-holding [data-tour-hold] {
 .tour-box {
   position: fixed;
   z-index: 151;
-  top: calc(env(safe-area-inset-top, 0px) + 64px);
-  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 4.25rem);
+  left: max(0.75rem, env(safe-area-inset-left));
   width: min(320px, calc(100vw - 1.5rem));
   padding: 0.75rem 0.85rem 0.7rem;
   border: 1px solid var(--line);
@@ -507,9 +510,15 @@ html.tour-holding [data-tour-hold] {
   color: var(--ink);
 }
 
-.tour-box.bottom {
-  top: auto;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 4.25rem);
+.tour-float.top {
+  bottom: auto;
+  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  flex-direction: column; /* the small Next goes under the button */
+}
+
+.tour-box.top {
+  bottom: auto;
+  top: calc(env(safe-area-inset-top, 0px) + 64px);
 }
 
 .head {

@@ -249,8 +249,8 @@ check `done`. A step whose tab isn't open points at that tab first. The ring is 
 with its target. Its top / left are the target's rect minus the rect of an invisible marker at the
 page's top left in the same containing block: right whatever the scroll, the pinch zoom or the
 engine (with a pinch zoom, iOS Safari's rects and `position: fixed` don't line up with
-`rect + scrollY`, which put the ring beside its target). The dialog sits at the top right and drops to the bottom when
-the ring is under it; its fold button (SquareArrowUpRightEnter) turns it into a floating "N of 7"
+`rect + scrollY`, which put the ring beside its target). The dialog sits at the bottom left, above the footer, and moves to the top left when
+the ring is under it; its fold button (SquareArrowUpRightEnter) turns it into a floating "N of M"
 button with the same ring as its border (gradient `border-box` under a `padding-box` fill), which
 opens it again. Started by the first-run
 welcome's Get started (`closeWelcome`) and Help → Tutorials (`TutorialsPanel`). Steps are defined
