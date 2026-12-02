@@ -239,35 +239,38 @@ const rows = computed(() =>
 <template>
   <div ref="top" class="future">
     <!-- forecast -->
-    <div class="forecast-bar">
-      <label class="pick">
-        <span class="label">Forecast</span>
-        <select
-          class="select"
-          :value="selectedId"
-          :disabled="!!forecastEdit"
-          @change="selectProjection(($event.target as HTMLSelectElement).value)"
+    <!-- the forecast: its picker and actions, then its chart, in one container -->
+    <section class="card forecast-box" :class="{ previewing: forecastEdit || itemEdit }">
+      <div class="forecast-bar">
+        <label class="pick">
+          <span class="label">Forecast</span>
+          <select
+            class="select"
+            :value="selectedId"
+            :disabled="!!forecastEdit"
+            @change="selectProjection(($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="x in projections" :key="x.id" :value="x.id">{{ x.name }}{{ x.id === presentForecast?.id ? ' · on Present' : '' }}</option>
+            <option v-if="forecastEdit?.isNew" :value="forecastEdit.draft.id">{{ forecastEdit.draft.name || 'New forecast' }}</option>
+          </select>
+        </label>
+        <button class="btn btn-sm btn-tag" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
+        <button class="btn btn-sm btn-tag" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
+        <button class="btn btn-sm btn-tag" :disabled="!selected" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
+        <button
+          class="btn btn-sm btn-tag"
+          :class="{ on: isOnPresent }"
+          :aria-pressed="isOnPresent"
+          :disabled="!selected || !!forecastEdit"
+          :title="isOnPresent ? 'This forecast is on Present. Open another and tap this to show that one instead.' : 'Show this forecast on Present'"
+          @click="putOnPresent"
         >
-          <option v-for="x in projections" :key="x.id" :value="x.id">{{ x.name }}{{ x.id === presentForecast?.id ? ' · on Present' : '' }}</option>
-          <option v-if="forecastEdit?.isNew" :value="forecastEdit.draft.id">{{ forecastEdit.draft.name || 'New forecast' }}</option>
-        </select>
-      </label>
-      <button class="btn btn-sm btn-tag" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
-      <button class="btn btn-sm btn-tag" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
-      <button class="btn btn-sm btn-tag" :disabled="!selected" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
-      <button
-        class="btn btn-sm btn-tag"
-        :class="{ on: isOnPresent }"
-        :aria-pressed="isOnPresent"
-        :disabled="!selected || !!forecastEdit"
-        :title="isOnPresent ? 'This forecast is on Present. Open another and tap this to show that one instead.' : 'Show this forecast on Present'"
-        @click="putOnPresent"
-      >
-        <Pin class="ic" aria-hidden="true" />On Present
-      </button>
-    </div>
+          <Pin class="ic" aria-hidden="true" />On Present
+        </button>
+      </div>
 
-    <ForecastCard v-if="shown" :forecast="shown" :previewing="!!(forecastEdit || itemEdit)" />
+      <ForecastCard v-if="shown" :forecast="shown" :previewing="!!(forecastEdit || itemEdit)" flat />
+    </section>
 
     <!-- projections -->
     <section v-if="shown" class="card items">
@@ -342,6 +345,17 @@ const rows = computed(() =>
 
 /* Phone: the picker takes its own row, Edit / New / Duplicate / On Present sit together below it.
    Wider: one row. */
+.forecast-box {
+  display: grid;
+  gap: 0.9rem;
+}
+
+/* the dashed outline of a preview goes on the container (the chart inside is flat) */
+.forecast-box.previewing {
+  outline: 1px dashed var(--projection);
+  outline-offset: -1px;
+}
+
 .forecast-bar {
   display: flex;
   flex-wrap: wrap;
@@ -356,6 +370,13 @@ const rows = computed(() =>
 @media (min-width: 560px) {
   .forecast-bar .pick {
     flex: 1 1 12rem;
+  }
+}
+
+/* narrow phones: the four actions keep one row by dropping their icons (labels stay) */
+@media (max-width: 420px) {
+  .forecast-bar .btn :deep(svg) {
+    display: none;
   }
 }
 

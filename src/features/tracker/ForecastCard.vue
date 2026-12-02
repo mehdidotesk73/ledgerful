@@ -14,7 +14,8 @@ import { UI_INFO, colorFor, uiTypeOf } from './projectionText'
 import { useTracker } from './useTracker'
 
 /** `forecast` has its projections filled in (and linked amounts worked out). */
-const props = defineProps<{ forecast: ProjectionFile; previewing?: boolean }>()
+/** `flat`: no card border or padding of its own (Future puts it in a container with the forecast toolbar). */
+const props = defineProps<{ forecast: ProjectionFile; previewing?: boolean; flat?: boolean }>()
 
 const { records, latest, library, projectFor } = useTracker()
 
@@ -86,7 +87,7 @@ defineExpose({ future, chart })
 </script>
 
 <template>
-  <section class="card forecast-card" :class="{ previewing }">
+  <section class="card forecast-card" :class="{ previewing, flat }">
     <slot name="corner" />
     <h2 class="title">
       {{ forecast.name }}
@@ -131,9 +132,22 @@ defineExpose({ future, chart })
   min-width: 0; /* inside a grid (Present's stats): never wider than its column */
 }
 
+.card.flat {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
 .card.previewing {
   outline: 1px dashed var(--projection);
   outline-offset: -1px;
+}
+
+/* flat inside a container: the container shows the preview outline */
+.card.flat.previewing {
+  outline: none;
 }
 
 .title {

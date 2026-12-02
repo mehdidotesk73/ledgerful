@@ -432,7 +432,9 @@ on focus, and reject more than two decimals instead of rounding them away.
   as a small chart under Net equity (`ForecastPeek`, `ForecastChart` `bare`), at its own days ahead,
   expanding in place into the full card (`ForecastCard`, shared with Future). The card's title is the
   forecast's name; Legend (two rows, scrolls sideways) and Notes (the finding) are folds, closed at first.
-  Days ahead is set in the forecast editor only (no presets on the chart).
+  Days ahead is set in the forecast editor only (no presets on the chart). The editor's Records and
+  Projections are separate boxes with select-all / select-none; Future's forecast picker, actions and
+  chart share one container.
 - **Added:** recurring projections can have an end date (`Recurring.end`).
 - **Fixed before merge:** the open legend's two-row grid widened the whole page on a phone (a grid
   item's default `min-width: auto`); the card and the legend now have `min-width: 0`.

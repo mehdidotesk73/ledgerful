@@ -254,8 +254,10 @@ either opens `ItemizePanel`, and Save in the panel only changes the draft row. E
 keeps its rows' `items`; `fill` for a new record drops them (each statement is its own breakdown).
 Future's list marks linked items
 "Recurring · linked to Past" with a `describeLink` line; `ProjectionPanel` shows their amount locked.
-Future = forecast picker + **Edit** / **New** / **Duplicate** → `ForecastPanel` (name, start lines, **projections ticked one by one
-from the library**, days ahead; Duplicate opens a new draft picking the same projections, "… copy"; stored on Create);
+Future = one container (`.forecast-box`) holding the forecast picker + **Edit** / **New** / **Duplicate** / **On Present**
+(icons dropped under 420px so they keep one row) and the chart (`ForecastCard` `flat`: no border of its own) →
+`ForecastPanel` (name; a **Records** box and a **Projections** box, each a checklist with select-all / select-none
+(`SquareCheck` / `SquareDashed`); all lines = `{ mode: 'all' }`, unticking one from there picks the rest; days ahead; Duplicate opens a new draft picking the same projections, "… copy"; stored on Create);
 the forecast itself is `ForecastCard` (the name as title, `ForecastChart` with `legend` off — no day presets: days ahead is set in
 `ForecastPanel` only — then
 two folds closed by default and remembered in localStorage: **Legend**, a two-row grid flowing in columns that scrolls sideways
