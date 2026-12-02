@@ -281,8 +281,16 @@ missing. Clips are committed; the Netlify build plugin
 `netlify/plugins/tour-voice` only checks, and records any missing ones using `.voice-cache` from
 Netlify's build cache, never failing the deploy. In the app, `lib/voice/voice.ts` plays clips through
 one reused `<audio>` (the mode button's tap starts it, which phones require) with a mode in
-localStorage `pocket-master:voice`: text / voice (voice keeps the note folded; an old stored `both` reads as voice). The ring is clipped
-(`clip-path: inset(…)`) to the boxes its target scrolls inside, and hidden when it's scrolled out of sight. A target (or focus) inside a `position: fixed` panel (the ☰ menu, a bottom sheet) gets a fixed ring (and fixed blur panels) in screen coordinates instead, so it stays on the panel while the page scrolls under it. While a line plays
+localStorage `pocket-master:voice`: text / voice (voice keeps the note folded; an old stored `both` reads as voice). The ring is
+part of its target: `TutorialGuide` puts the class `tour-target` on it and the ring is the target's own
+`::after` (4px outside its edge, `--tour-r` = its corner radius + 4), so the browser carries it along
+with every scroll, stretched overscroll, sliding sheet and zoom, and boxes that clip the target clip
+the ring. A ring placed from script lagged on iPhone: iOS moves fixed panels itself while the screen
+stretches. A target that clips its own content (a sheet or dialog with `overflow`) gets
+`tour-target-edge` instead: its border becomes the ring (3px, a gradient border-box under its own
+background, `--tour-fill`). A static target also gets `tour-target-rel` (`position: relative`). Vue
+rewriting a target's `class` takes the ring off; the next frame puts it back. The blur panels are
+still placed from script (fixed, in screen coordinates, around a focus inside a fixed panel). While a line plays
 (`speaking`), `TutorialGuide` blurs everything but the part in focus (the step's `focus` selectors,
 else the ring's target; the tab bar for "open <tab>"): four absolutely placed panels in page
 coordinates (z 149, under the ring and the tour's own controls; `backdrop-filter: blur(2px)` +

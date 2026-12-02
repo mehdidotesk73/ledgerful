@@ -1,20 +1,23 @@
 <script setup lang="ts">
 // The tour on screen: a ring with a rotating gradient border around the part of
 // the page the step is about, and a small dialog at the bottom left (always there:
-// the least used part of the screen). The ring doesn't take taps, so the
-// highlighted button works as usual. Every frame it finds the step's target
-// (first of its selectors on screen), follows it, and checks whether the step's
-// action has happened.
+// the least used part of the screen). Every frame it finds the step's target
+// (first of its selectors on screen) and checks whether the step's action has happened.
 //
-// The ring sits in the page itself (absolute, in page coordinates), so it scrolls
-// with the page and stays glued to its target. Its place is measured against an
-// invisible marker at the page's top left, in the same containing block: the
-// difference of two getBoundingClientRect()s is right whatever the scroll, the
-// pinch zoom or the browser (iOS Safari and Chrome disagree on what a rect is
-// relative to once zoomed, and on where position: fixed sits).
-// A target inside something fixed (a menu, a bottom sheet) doesn't move with the
-// page, so there the ring (and the blur) are fixed too, in screen coordinates:
-// otherwise they'd slide off it while the page scrolls under the panel.
+// The ring is part of its target: a class on it (.tour-target) draws the ring as
+// the target's own ::after, just outside its edge, so the browser moves it with the
+// target in every case (scrolling, a stretched overscroll on iPhone, a sliding
+// panel, pinch zoom) and boxes that clip the target clip the ring too. A ring placed
+// from script always lagged a frame behind, and iOS moves fixed panels on its own
+// while the screen stretches. A target that clips its own content (a sheet, a
+// dialog) can't show an ::after outside itself, so there the ring is its border
+// instead (.tour-target-edge: a gradient border-box under its own background).
+// The ring takes no taps, so the highlighted button works as usual.
+//
+// The blur is placed from script, in page coordinates measured against an invisible
+// marker at the page's top left (the difference of two getBoundingClientRect()s is
+// right whatever the scroll or zoom); around something fixed (a menu, a sheet) it's
+// fixed too, in screen coordinates.
 // Folded, the dialog becomes a small floating button at the bottom left with the
 // same gradient ring; tapping it opens the dialog again. Dragged, it slides up and
 // down the left edge and stays where it's let go (kept for next time).
@@ -38,18 +41,6 @@ import { type TourWords, openTabWords, tab, useTutorial } from './useTutorial'
 
 const { step, index, active, part, isDone, next, back, exit, resume } = useTutorial()
 
-interface Ring {
-  /** Fixed to the screen (its target is in a fixed panel), not to the page. */
-  fixed: boolean
-  top: number
-  left: number
-  width: number
-  height: number
-  radius: string
-  /** Cut where the target scrolls out of sight inside a scrolling box (an editor, a record view). */
-  clip: string
-}
-const ring = ref<Ring | null>(null)
 /** The part in focus, in page coordinates, and the page's size: the blur goes around it. */
 const hole = ref<{ fixed: boolean; x0: number; y0: number; x1: number; y1: number; w: number; h: number } | null>(null)
 const hint = ref<TourWords | null>(null)
@@ -65,28 +56,39 @@ let frame = 0
 /** At the page's top left, where the ring's top / left are counted from. */
 const origin = ref<HTMLElement>()
 
-/** The part of the screen a target can be seen in: the overlap of every box around it that clips. */
-function seenIn(el: HTMLElement): { top: number; left: number; right: number; bottom: number } {
-  const c = { top: -Infinity, left: -Infinity, right: Infinity, bottom: Infinity }
-  for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
-    const st = getComputedStyle(n)
-    if (/(auto|scroll|hidden|clip)/.test(st.overflowY + st.overflowX)) {
-      const b = n.getBoundingClientRect()
-      c.top = Math.max(c.top, b.top)
-      c.left = Math.max(c.left, b.left)
-      c.right = Math.min(c.right, b.right)
-      c.bottom = Math.min(c.bottom, b.bottom)
-    }
-  }
-  return c
-}
-
 /** Is the element, or something it sits in, position: fixed? */
 function inFixed(el: HTMLElement): boolean {
   for (let n: HTMLElement | null = el; n && n !== document.body; n = n.parentElement) {
     if (getComputedStyle(n).position === 'fixed') return true
   }
   return false
+}
+
+/** Put the ring on a target (and take it off the last one). */
+function markTarget(el: HTMLElement | null) {
+  // Same target, still marked: nothing to do. (Vue rewrites class when a binding
+  // changes, which takes the ring off: then it's put back.)
+  if (el === lastTarget && (!el || el.classList.contains('tour-target'))) return
+  const isNew = el !== lastTarget
+  if (lastTarget instanceof HTMLElement) {
+    lastTarget.classList.remove('tour-target', 'tour-target-edge', 'tour-target-rel')
+    lastTarget.style.removeProperty('--tour-r')
+    lastTarget.style.removeProperty('--tour-fill')
+  }
+  lastTarget = el
+  if (!el) return
+  const st = getComputedStyle(el)
+  el.style.setProperty('--tour-r', st.borderTopLeftRadius || '0px')
+  if (st.overflowX !== 'visible' || st.overflowY !== 'visible') {
+    // clips its own content: the ring is its border, its own background stays inside
+    el.style.setProperty('--tour-fill', st.backgroundColor)
+    el.classList.add('tour-target-edge')
+  } else if (st.position === 'static') el.classList.add('tour-target-rel')
+  el.classList.add('tour-target')
+  if (!isNew) return
+  // A new target: bring it into view if it's off screen.
+  const r0 = el.getBoundingClientRect()
+  if (r0.top < 60 || r0.bottom > window.innerHeight - 60) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }
 
 function visible(el: Element | null): el is HTMLElement {
@@ -145,59 +147,23 @@ function tick() {
     }
   } else hole.value = null
 
-  if (!el) {
-    ring.value = null
-    lastTarget = null
-    return
-  }
-  // A new target: bring it into view if it's off screen.
-  if (el !== lastTarget) {
-    lastTarget = el
-    const r0 = el.getBoundingClientRect()
-    if (r0.top < 60 || r0.bottom > window.innerHeight - 60) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  }
-  const r = el.getBoundingClientRect()
-  const pad = 4
-  const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0
-  // Cut the ring where its target is scrolled out of sight (behind an editor's header, say).
-  const c = seenIn(el)
-  const inset = {
-    top: Math.max(0, c.top - (r.top - pad)),
-    right: Math.max(0, r.right + pad - c.right),
-    bottom: Math.max(0, r.bottom + pad - c.bottom),
-    left: Math.max(0, c.left - (r.left - pad)),
-  }
-  const w = r.width + pad * 2
-  const hgt = r.height + pad * 2
-  if (inset.top + inset.bottom >= hgt || inset.left + inset.right >= w) {
-    ring.value = null // scrolled right out of sight
-    return
-  }
-  const fixed = inFixed(el)
-  const o = fixed ? screen : page
-  ring.value = {
-    fixed,
-    top: r.top - o.top - pad,
-    left: r.left - o.left - pad,
-    width: w,
-    height: hgt,
-    radius: `${radius + pad}px`,
-    clip: Object.values(inset).some((v) => v > 0) ? `inset(${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px)` : 'none',
-  }
+  markTarget(el)
 }
 
 watch(
   active,
   (on) => {
     cancelAnimationFrame(frame)
-    lastTarget = null
-    ring.value = null
+    markTarget(null)
     if (on) frame = requestAnimationFrame(tick)
   },
   { immediate: true },
 )
 onMounted(resume)
-onBeforeUnmount(() => cancelAnimationFrame(frame))
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frame)
+  markTarget(null)
+})
 
 /** What the tour says now, on screen and aloud. */
 const words = computed<TourWords>(() => {
@@ -334,13 +300,6 @@ const isLast = computed(() => step.value?.id === 'end' || step.value?.id === 'mo
   <Teleport to="body">
     <template v-if="active && step">
       <div ref="origin" class="tour-origin" aria-hidden="true"></div>
-      <div
-        v-if="ring"
-        class="tour-ring"
-        aria-hidden="true"
-        :style="{ position: ring.fixed ? 'fixed' : 'absolute', top: `${ring.top}px`, left: `${ring.left}px`, width: `${ring.width}px`, height: `${ring.height}px`, borderRadius: ring.radius, clipPath: ring.clip }"
-      ></div>
-
       <!-- while a line plays: a light blur around the part in focus takes the taps -->
       <Transition name="tour-veil">
         <div v-if="holding && veil.length" class="tour-veil-group" aria-hidden="true">
@@ -437,14 +396,19 @@ html.tour-holding [data-tour-hold] {
     --tour-angle: 360deg;
   }
 }
-</style>
 
-<style scoped>
-/* The ring: a conic gradient clipped to a 3px border (the inside is see-through and lets taps through). */
-.tour-ring {
+/* The ring, drawn by the target itself (see the top of the script). Not scoped: it's on app elements. */
+.tour-target-rel {
+  position: relative;
+}
+
+.tour-target:not(.tour-target-edge)::after {
+  content: '';
   position: absolute;
-  z-index: 150;
-  padding: 3px;
+  z-index: 5;
+  inset: -4px;
+  padding: 3px; /* the ring's width: the inside is masked out, see-through */
+  border-radius: calc(var(--tour-r, 0px) + 4px);
   pointer-events: none;
   background: conic-gradient(
     from var(--tour-angle),
@@ -463,6 +427,39 @@ html.tour-holding [data-tour-hold] {
   animation: tour-spin 2.5s linear infinite;
 }
 
+.tour-target.tour-target-edge {
+  border: 3px solid transparent !important;
+  background:
+    linear-gradient(var(--tour-fill), var(--tour-fill)) padding-box,
+    conic-gradient(
+        from var(--tour-angle),
+        color-mix(in srgb, var(--accent) 30%, transparent) 0%,
+        color-mix(in srgb, var(--accent) 30%, transparent) 70%,
+        var(--accent) 82%,
+        color-mix(in srgb, var(--accent) 35%, #fff) 88%,
+        var(--accent) 94%,
+        color-mix(in srgb, var(--accent) 30%, transparent) 100%
+      )
+      border-box !important;
+  animation: tour-spin 2.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-target:not(.tour-target-edge)::after {
+    animation: none;
+    background: var(--accent);
+  }
+
+  .tour-target.tour-target-edge {
+    animation: none;
+    background:
+      linear-gradient(var(--tour-fill), var(--tour-fill)) padding-box,
+      linear-gradient(var(--accent), var(--accent)) border-box !important;
+  }
+}
+</style>
+
+<style scoped>
 .tour-origin {
   position: absolute;
   top: 0;
@@ -562,11 +559,6 @@ html.tour-holding [data-tour-hold] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tour-ring {
-    animation: none;
-    background: var(--accent);
-  }
-
   .tour-fab {
     animation: none;
   }
