@@ -86,8 +86,8 @@ const exportNudge = computed(() => {
             them up: <b>total owned</b>, <b>total owed</b>, and the difference, your <b>net equity</b>.
           </p>
           <p>
-            Save a new record whenever you check your accounts. The latest one is your live position, the
-            earlier ones are your past, and Future looks ahead from the latest one.
+            Save a new record whenever you check your accounts. The latest one is your Present live position, the
+            earlier ones are your Past, and Future looks ahead from the latest one.
           </p>
           <p>Have a backup? Open the menu (☰, top left) → Data → Import.</p>
         </template>
