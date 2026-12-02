@@ -54,11 +54,16 @@ const catsTotal = computed(() => catSlices.value.filter((s) => !s.off).reduce((t
         <button class="btn btn-sm btn-tag" @click="emit('edit')"><Pencil aria-hidden="true" />Edit</button>
       </template>
       <template #info>
-        A record is a snapshot of your money at one moment: what you have (positive amounts, like
+        <p>
+          A record is a snapshot of your money on one day: a list of what you have (positive amounts, like
           bank balances) and what you owe (negative amounts, like card balances and bills due). The app adds
           them up: <b>total owned</b>, <b>total owed</b>, and the difference, your <b>net equity</b>.
-          Save one whenever you check your accounts; the latest is your live position.
-        Tap a line marked with items to see its breakdown.
+        </p>
+        <p>
+          Save a new record whenever you check your accounts. The latest one is your live position, the
+          earlier ones are your past, and Future looks ahead from the latest one.
+        </p>
+        <p>A line marked with items has a breakdown by category: tap it to see it.</p>
       </template>
     </SectionHead>
 

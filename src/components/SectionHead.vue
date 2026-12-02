@@ -29,7 +29,8 @@ const open = ref(false)
       <div v-if="slots.action" class="action"><slot name="action" /></div>
     </div>
     <p v-if="slots.sub" class="sub muted small"><slot name="sub" /></p>
-    <p v-if="open && slots.info" class="info-text muted small"><slot name="info" /></p>
+    <!-- the explanation: put each paragraph in its own <p> -->
+    <div v-if="open && slots.info" class="info-text muted small"><slot name="info" /></div>
   </header>
 </template>
 
@@ -88,7 +89,15 @@ const open = ref(false)
 }
 
 .info-text {
-  margin: 0.3rem 0 0.2rem;
+  margin: 0.3rem 0 0.6rem;
   line-height: 1.45;
+}
+
+.info-text :deep(p) {
+  margin: 0 0 0.6rem;
+}
+
+.info-text :deep(p:last-child) {
+  margin-bottom: 0;
 }
 </style>

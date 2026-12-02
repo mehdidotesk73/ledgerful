@@ -238,7 +238,7 @@ package-lock.json              committed — CI runs `npm ci` and needs it
 - **Never commit personal figures** (balances, pay) — they're entered in the app.
 - **Mobile-first:** the user is on a phone. Keep controls tappable.
 - **Section headers:** a card section starts with `SectionHead` (title · ⓘ · action on the right). The
-  explanation goes in its `info` slot, hidden until ⓘ is tapped; an empty state shows only a short
+  explanation goes in its `info` slot as short `<p>` paragraphs, hidden until ⓘ is tapped; an empty state shows only a short
   "No … yet." line. Used by Present's Balance sheet, Past's Records, Future's Forecasts and Projections.
 - **Buttons:** one system in `styles/vars.css`: `.btn` plus one choice from each row. Pick the look by
   the button's job, not by taste:

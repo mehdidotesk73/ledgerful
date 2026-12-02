@@ -80,12 +80,16 @@ const exportNudge = computed(() => {
           <button class="btn btn-sm btn-prominent" @click="openNew">+ New record</button>
         </template>
         <template #info>
-          A record is a snapshot of your money at one moment: what you have (positive amounts, like
-          bank balances) and what you owe (negative amounts, like card balances and bills due). The app adds
-          them up: <b>total owned</b>, <b>total owed</b>, and the difference, your <b>net equity</b>.
-          Save one whenever you check your accounts; the latest is your live position.
-          Earlier ones are your past, and Future looks ahead from the latest. Have a backup? Open the menu
-          (☰, top left) → Data → Import.
+          <p>
+            A record is a snapshot of your money on one day: a list of what you have (positive amounts, like
+            bank balances) and what you owe (negative amounts, like card balances and bills due). The app adds
+            them up: <b>total owned</b>, <b>total owed</b>, and the difference, your <b>net equity</b>.
+          </p>
+          <p>
+            Save a new record whenever you check your accounts. The latest one is your live position, the
+            earlier ones are your past, and Future looks ahead from the latest one.
+          </p>
+          <p>Have a backup? Open the menu (☰, top left) → Data → Import.</p>
         </template>
       </SectionHead>
       <p class="muted small">No records yet.</p>

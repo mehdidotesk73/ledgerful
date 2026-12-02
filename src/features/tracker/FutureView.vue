@@ -250,9 +250,14 @@ const rows = computed(() =>
           <button class="btn btn-sm btn-tag" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
         </template>
         <template #info>
-          A forecast starts from your latest record (all lines, or the ones you pick) and adds up the projections
-          it picks, to show where things are heading. Keep several, or none: the app works on records alone.
-          <b>On Present</b> picks the one shown on the Present tab. A guide, not a promise.
+          <p>
+            A forecast starts from your latest record (all its lines, or the ones you pick) and adds up the
+            projections it picks, to show where things are heading. It's a guide, not a promise.
+          </p>
+          <p>
+            Keep several, or none: the app works on records alone. <b>On Present</b> picks the one shown on the
+            Present tab.
+          </p>
         </template>
       </SectionHead>
       <p v-if="!shown" class="muted small empty">No forecasts yet.</p>
@@ -294,9 +299,14 @@ const rows = computed(() =>
           <button class="btn btn-sm btn-tag" :disabled="!!forecastEdit" @click="addProjection"><Plus class="ic" aria-hidden="true" />Add</button>
         </template>
         <template #info>
-          Amounts you expect: pay, rent, card spending and the like, recurring or one-time. All of them are listed
-          here<template v-if="shown">; dimmed ones aren’t in <b>{{ shown.name }}</b></template>. Tap one to edit it
-          or pick which forecasts add it up; drag the grip to reorder. The Past tab shows what past months looked like.
+          <p>
+            Amounts you expect: pay, rent, card spending and the like, recurring or one-time. The Past tab shows
+            what past months looked like.
+          </p>
+          <p>
+            All your projections are listed here<template v-if="shown">; dimmed ones aren’t in <b>{{ shown.name }}</b></template>.
+            Tap one to edit it or pick which forecasts add it up; drag the grip to reorder.
+          </p>
         </template>
       </SectionHead>
       <ul v-if="rows.length" class="list">
@@ -368,6 +378,10 @@ const rows = computed(() =>
 .forecast-box.previewing {
   outline: 1px dashed var(--projection);
   outline-offset: -1px;
+}
+
+.forecast-box > :deep(.section-head) {
+  margin-bottom: -0.5rem; /* the box's gap is for the picker and chart; keep the header close */
 }
 
 .empty {

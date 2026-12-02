@@ -147,7 +147,7 @@ function onAdded(forecast: string) {
   <div class="history">
     <section v-if="!records.length" class="card">
       <SectionHead title="Records">
-        <template #info>Every record you save shows up here, so you can see how your position moves over time.</template>
+        <template #info><p>Every record you save shows up here, so you can see how your position moves over time.</p></template>
       </SectionHead>
       <p class="muted small">No records yet.</p>
     </section>
@@ -251,8 +251,8 @@ function onAdded(forecast: string) {
       <section class="card table-card">
         <SectionHead title="Records">
           <template #info>
-            Every record you've saved, newest first. Tap one to see its balance sheet; change it from there with
-            <b>Edit</b>. You can save several on the same day.
+            <p>Every record you've saved, newest first. You can save several on the same day.</p>
+            <p>Tap one to see its balance sheet, and change it from there with <b>Edit</b>.</p>
           </template>
         </SectionHead>
         <div class="table-wrap">
