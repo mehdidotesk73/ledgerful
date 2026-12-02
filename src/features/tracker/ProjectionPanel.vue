@@ -223,8 +223,8 @@ function save() {
 
     <template #footer>
       <button v-if="!isNew" class="btn btn-tag danger remove" @click="remove">{{ confirmRemove ? 'Tap again' : 'Delete' }}</button>
-      <button class="btn btn-ghost" @click="emit('cancel')">Cancel</button>
-      <button class="btn btn-prominent" data-tour="projection-save" @click="save">{{ isNew ? 'Add' : 'Save' }}</button>
+      <button class="btn btn-ghost" data-tour-hold @click="emit('cancel')">Cancel</button>
+      <button class="btn btn-prominent" data-tour="projection-save" data-tour-hold @click="save">{{ isNew ? 'Add' : 'Save' }}</button>
     </template>
   </DockPanel>
 </template>

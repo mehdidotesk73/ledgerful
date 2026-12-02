@@ -73,8 +73,8 @@ export default defineConfig({
       },
       workbox: {
         cleanupOutdatedCaches: true,
-        // woff2 so the bundled fonts work offline; .json stays out (version.json must hit the network).
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // woff2 so the bundled fonts work offline, mp3 for the tour's voice; .json stays out (version.json must hit the network).
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,mp3}'],
       },
     }),
   ],

@@ -386,10 +386,10 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="backdrop">
-    <div class="sheet" role="dialog" aria-modal="true" :aria-label="isUpdate ? 'Update record' : 'New record'">
+    <div class="sheet" data-tour="record-editor" role="dialog" aria-modal="true" :aria-label="isUpdate ? 'Update record' : 'New record'">
       <header class="head">
         <h2>{{ isUpdate ? 'Update record' : 'New record' }}</h2>
-        <button class="btn btn-plain btn-icon x" aria-label="Close" @click="close">✕</button>
+        <button class="btn btn-plain btn-icon x" data-tour-hold aria-label="Close" @click="close">✕</button>
       </header>
 
       <!-- Focus hops here for a moment when ƒ switches keyboards (see toggleFormula). -->
@@ -503,8 +503,8 @@ onBeforeUnmount(() => {
           <button v-if="isUpdate" class="btn btn-tag danger del" @click="remove">
             {{ confirmDelete ? 'Tap again to delete' : 'Delete' }}
           </button>
-          <button class="btn btn-ghost" @click="close">Cancel</button>
-          <button class="btn btn-prominent" data-tour="record-save" :disabled="saving" @click="save">
+          <button class="btn btn-ghost" data-tour-hold @click="close">Cancel</button>
+          <button class="btn btn-prominent" data-tour="record-save" data-tour-hold :disabled="saving" @click="save">
             {{ saving ? 'Saving…' : isUpdate ? 'Update record' : 'Save record' }}
           </button>
         </div>

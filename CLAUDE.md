@@ -207,7 +207,11 @@ src/
     ProjectFromPast        (in features/tracker) the Past → linked projection panel
   features/tutorial/
     useTutorial.ts         the tour's steps (targets by data-tour attribute, done checks) + the open step
-    TutorialGuide.vue      the rotating-gradient ring + the top-right step dialog; started by Get started and Help → Take the tour
+    TutorialGuide.vue      the rotating-gradient ring + the top-right step dialog + the voice mode button; started by Get started and Help → Take the tour
+    tour-text.json         the tour's words: shown body + spoken script per step and hint
+  lib/voice/               key.ts (clip name = hash of the script), voice.ts (say / stop, text / voice mode)
+scripts/tour-voice.mjs     records missing tour voice clips (Kokoro, voice Heart) into public/tour-voice/ (npm run voice)
+netlify/plugins/tour-voice records any clip not committed, at build time, with Kokoro kept in Netlify's cache
 .claude/skills/
   finish-setup/SKILL.md    scaffold personalization + one-time hosting setup
   ship-feature/SKILL.md    the change loop: branch → build → PR → links → doc gate
@@ -248,9 +252,15 @@ package-lock.json              committed — CI runs `npm ci` and needs it
 - **Projections are a guide, not advice.** Keep that wording in the UI.
 - **Never commit personal figures** (balances, pay) — they're entered in the app.
 - **Mobile-first:** the user is on a phone. Keep controls tappable.
+- **Tour words live in `features/tutorial/tour-text.json`** (shown `body` + spoken `speech`). After
+  changing any `speech`, run `npm run voice` and commit `public/tour-voice/` and `voice-manifest.json`
+  (it records only the changed lines with Kokoro, installed into .voice-cache on first use; needs `huggingface.co` and `us.aws.cdn.hf.co` in the
+  session's allowed hosts the first time, for the voice model). If a clip is left out, Netlify records
+  it at build time instead.
 - **The tour points at `data-tour="…"` attributes** (`features/tutorial/useTutorial.ts`). Moving or
   renaming a button the tour uses means keeping its `data-tour`; a new step adds one where the element
-  is rendered.
+  is rendered. Buttons that move the user on (Save, Cancel, tabs, New record, Edit…) also carry
+  `data-tour-hold`, so they wait while a tour line is being read.
 - **Section headers:** a card section starts with `SectionHead` (title · ⓘ · action on the right). The
   explanation goes in its `info` slot as short `<p>` paragraphs, hidden until ⓘ is tapped; an empty state shows only a short
   "No … yet." line. Used by Present's Balance sheet, Past's Records, Future's Forecasts and Projections.

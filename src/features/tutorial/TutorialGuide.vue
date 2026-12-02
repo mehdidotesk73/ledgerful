@@ -14,13 +14,25 @@
 // relative to once zoomed, and on where position: fixed sits).
 // Folded, the dialog becomes a small floating button at the top right with the
 // same gradient ring; tapping it opens the dialog again.
+//
+// The speaker button switches Text ↔ Voice. With Voice, each new line (a step, a
+// hint, "open Past to carry on") plays its recorded clip (lib/voice) and the
+// dialog stays folded into the button.
+//
+// While a line plays, the tour holds the user's focus: everything but the part it's
+// about (the step's `focus`, else the ring's target) sits under a light blur that
+// takes the taps, while the page still scrolls and the focused part stays usable
+// (typing, ± in an editor). Buttons that move on (marked data-tour-hold: Save,
+// Cancel, New record, the tabs, Edit…) wait until the line ends; then the blur fades
+// and everything is free again. The tour's own controls stay on top. Folded, a step that
+// moves on with Next (not by doing something) shows a small Next under the
+// floating button once its line has been heard.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Route, SquareArrowUpRightEnter, X } from '@lucide/vue'
-import { STEPS, TOUR_PARTS, tab, useTutorial } from './useTutorial'
+import { AudioLines, Route, SquareArrowUpRightEnter, Volume2, VolumeOff, X } from '@lucide/vue'
+import { VOICE_MODES, type VoiceMode, say, setVoiceMode, speaking, stop, voiceMode } from '../../lib/voice/voice'
+import { STEPS, TOUR_PARTS, type TourWords, openTabWords, tab, useTutorial } from './useTutorial'
 
 const { step, index, active, isDone, next, back, exit, resume } = useTutorial()
-
-const TAB_LABEL = { past: 'Past', present: 'Present', future: 'Future' } as const
 
 interface Ring {
   top: number
@@ -28,21 +40,41 @@ interface Ring {
   width: number
   height: number
   radius: string
+  /** Cut where the target scrolls out of sight inside a scrolling box (an editor, a record view). */
+  clip: string
 }
 const ring = ref<Ring | null>(null)
+/** The part in focus, in page coordinates, and the page's size: the blur goes around it. */
+const hole = ref<{ x0: number; y0: number; x1: number; y1: number; w: number; h: number } | null>(null)
 const atBottom = ref(false)
-const hint = ref('')
+const hint = ref<TourWords | null>(null)
 /** The step's tab isn't open: point at the tab instead. */
 const wrongTab = ref(false)
 const box = ref<HTMLElement>()
-/** Folded into the floating button, to see what's under the dialog. Opens again on the next step. */
-const folded = ref(false)
-watch(index, () => (folded.value = false))
+/** Folded into the floating button, to see what's under the dialog. Opens again on the next step (unless voice only). */
+const folded = ref(voiceMode.value === 'voice')
+watch(index, () => (folded.value = voiceMode.value === 'voice'))
 
 let lastTarget: Element | null = null
 let frame = 0
 /** At the page's top left, where the ring's top / left are counted from. */
 const origin = ref<HTMLElement>()
+
+/** The part of the screen a target can be seen in: the overlap of every box around it that clips. */
+function seenIn(el: HTMLElement): { top: number; left: number; right: number; bottom: number } {
+  const c = { top: -Infinity, left: -Infinity, right: Infinity, bottom: Infinity }
+  for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+    const st = getComputedStyle(n)
+    if (/(auto|scroll|hidden|clip)/.test(st.overflowY + st.overflowX)) {
+      const b = n.getBoundingClientRect()
+      c.top = Math.max(c.top, b.top)
+      c.left = Math.max(c.left, b.left)
+      c.right = Math.min(c.right, b.right)
+      c.bottom = Math.min(c.bottom, b.bottom)
+    }
+  }
+  return c
+}
 
 function visible(el: Element | null): el is HTMLElement {
   if (!(el instanceof HTMLElement)) return false
@@ -68,7 +100,33 @@ function tick() {
       break
     }
   }
-  hint.value = wrongTab.value ? '' : (s.hints?.find((h) => visible(document.querySelector(h.when)))?.body ?? '')
+  const h = wrongTab.value ? null : (s.hints?.find((x) => visible(document.querySelector(x.when))) ?? null)
+  if (h?.speech !== hint.value?.speech) hint.value = h
+
+  // The part to focus on while the line plays: the step's focus (an editor, the tab bar), else the target.
+  const o = origin.value?.getBoundingClientRect() ?? { top: -window.scrollY, left: -window.scrollX }
+  let focusEl: HTMLElement | null = null
+  for (const sel of wrongTab.value ? ['[data-tour="tabs"]'] : (s.focus ?? [])) {
+    const found = document.querySelector(sel)
+    if (visible(found)) {
+      focusEl = found
+      break
+    }
+  }
+  focusEl ??= el
+  if (focusEl) {
+    const f = focusEl.getBoundingClientRect()
+    const fp = 6
+    const root = document.documentElement
+    hole.value = {
+      x0: f.left - o.left - fp,
+      y0: f.top - o.top - fp,
+      x1: f.right - o.left + fp,
+      y1: f.bottom - o.top + fp,
+      w: Math.max(root.clientWidth, root.scrollWidth),
+      h: Math.max(root.scrollHeight, window.innerHeight - o.top),
+    }
+  } else hole.value = null
 
   if (!el) {
     ring.value = null
@@ -85,13 +143,27 @@ function tick() {
   const r = el.getBoundingClientRect()
   const pad = 4
   const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0
-  const o = origin.value?.getBoundingClientRect() ?? { top: -window.scrollY, left: -window.scrollX }
+  // Cut the ring where its target is scrolled out of sight (behind an editor's header, say).
+  const c = seenIn(el)
+  const inset = {
+    top: Math.max(0, c.top - (r.top - pad)),
+    right: Math.max(0, r.right + pad - c.right),
+    bottom: Math.max(0, r.bottom + pad - c.bottom),
+    left: Math.max(0, c.left - (r.left - pad)),
+  }
+  const w = r.width + pad * 2
+  const hgt = r.height + pad * 2
+  if (inset.top + inset.bottom >= hgt || inset.left + inset.right >= w) {
+    ring.value = null // scrolled right out of sight
+    return
+  }
   ring.value = {
     top: r.top - o.top - pad,
     left: r.left - o.left - pad,
-    width: r.width + pad * 2,
-    height: r.height + pad * 2,
+    width: w,
+    height: hgt,
     radius: `${radius + pad}px`,
+    clip: Object.values(inset).some((v) => v > 0) ? `inset(${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px)` : 'none',
   }
   // Keep the dialog off the ring: if they'd overlap at the top, the dialog goes to the bottom.
   const b = box.value?.getBoundingClientRect()
@@ -114,12 +186,79 @@ watch(
 onMounted(resume)
 onBeforeUnmount(() => cancelAnimationFrame(frame))
 
-const body = computed(() => {
+/** What the tour says now, on screen and aloud. */
+const words = computed<TourWords>(() => {
   const s = step.value
-  if (!s) return ''
-  if (wrongTab.value && s.tab) return `Open ${TAB_LABEL[s.tab]} to carry on.`
-  return hint.value || s.body
+  if (!s) return { body: '', speech: '' }
+  if (wrongTab.value && s.tab) return openTabWords(s.tab)
+  return hint.value ?? s
 })
+const body = computed(() => words.value.body)
+
+// ---- voice: each new line is spoken while voice is on; leaving the tour stops it.
+/** Has the line now on screen been heard to the end (or isn't spoken at all)? */
+const lineHeard = ref(true)
+function speakLine(line: string) {
+  lineHeard.value = voiceMode.value === 'text' || !line
+  if (lineHeard.value) return
+  void say(line).then((ok) => {
+    if (!ok) lineHeard.value = true // no clip, or the browser blocked it
+  })
+}
+watch(
+  () => (active.value ? words.value.speech : ''),
+  (line) => {
+    if (!line) stop()
+    speakLine(line)
+  },
+)
+
+// ---- focus while a line plays: blur around the focused part, moving-on buttons held
+watch(speaking, (now, was) => {
+  if (was && !now) lineHeard.value = true
+})
+/** On while a line plays (and the tour is open). */
+const holding = computed(() => active.value && speaking.value)
+watch(
+  holding,
+  (on) => document.documentElement.classList.toggle('tour-holding', on),
+  { immediate: true },
+)
+onBeforeUnmount(() => document.documentElement.classList.remove('tour-holding'))
+/** The four blurred panels around the focused part, in page coordinates. */
+const veil = computed(() => {
+  const v = hole.value
+  if (!v) return []
+  const x0 = Math.max(0, v.x0)
+  const y0 = Math.max(0, v.y0)
+  return [
+    { left: 0, top: 0, width: v.w, height: y0 },
+    { left: 0, top: v.y1, width: v.w, height: Math.max(0, v.h - v.y1) },
+    { left: 0, top: y0, width: x0, height: Math.max(0, v.y1 - y0) },
+    { left: v.x1, top: y0, width: Math.max(0, v.w - v.x1), height: Math.max(0, v.y1 - y0) },
+  ].map((p) => ({ left: `${p.left}px`, top: `${p.top}px`, width: `${p.width}px`, height: `${p.height}px` }))
+})
+
+/** Folded, on a step you move on from yourself: Next (Start / Done) under the button once the line is heard. */
+const quickNext = computed(() => !!step.value && !step.value.done && !speaking.value && lineHeard.value)
+function onQuickNext() {
+  if (isLast.value) leave()
+  else next()
+}
+const MODE_LABEL: Record<VoiceMode, string> = { text: 'Text', voice: 'Voice' }
+const nextMode = computed(() => VOICE_MODES[(VOICE_MODES.indexOf(voiceMode.value) + 1) % VOICE_MODES.length])
+/** Tap: the next mode. Turning voice on speaks the line now (the tap is what lets a phone play sound). */
+function cycleVoice() {
+  const m = nextMode.value
+  setVoiceMode(m)
+  folded.value = m === 'voice'
+  if (m === 'text') lineHeard.value = true
+  else speakLine(words.value.speech)
+}
+function leave() {
+  stop()
+  exit()
+}
 const isFirst = computed(() => index.value === 0)
 const isLast = computed(() => index.value === STEPS.length - 1)
 </script>
@@ -132,19 +271,44 @@ const isLast = computed(() => index.value === STEPS.length - 1)
         v-if="ring"
         class="tour-ring"
         aria-hidden="true"
-        :style="{ top: `${ring.top}px`, left: `${ring.left}px`, width: `${ring.width}px`, height: `${ring.height}px`, borderRadius: ring.radius }"
+        :style="{ top: `${ring.top}px`, left: `${ring.left}px`, width: `${ring.width}px`, height: `${ring.height}px`, borderRadius: ring.radius, clipPath: ring.clip }"
       ></div>
 
+      <!-- while a line plays: a light blur around the part in focus takes the taps -->
+      <Transition name="tour-veil">
+        <div v-if="holding && veil.length" class="tour-veil-group" aria-hidden="true">
+          <div v-for="(p, i) in veil" :key="i" class="tour-veil" :style="p"></div>
+        </div>
+      </Transition>
+
       <!-- folded: a floating button with the same ring; tap to open the step again -->
-      <button v-if="folded" class="tour-fab" :aria-label="`Show the tour step: ${step.title}`" @click="folded = false">
-        <Route aria-hidden="true" />
-        <span v-if="step.part">{{ step.part }} of {{ TOUR_PARTS }}</span>
-      </button>
+      <div v-if="folded" class="tour-float">
+        <button class="tour-fab" :aria-label="`Show the tour step: ${step.title}`" @click="folded = false">
+          <AudioLines v-if="voiceMode === 'voice'" :class="{ talking: speaking }" aria-hidden="true" />
+          <Route v-else aria-hidden="true" />
+          <span v-if="step.part">{{ step.part }} of {{ TOUR_PARTS }}</span>
+        </button>
+        <Transition name="tour-quick">
+          <button v-if="quickNext" class="btn btn-sm btn-pill btn-prominent quick-next" @click="onQuickNext">
+            {{ isFirst ? 'Start' : isLast ? 'Done' : 'Next' }}
+          </button>
+        </Transition>
+      </div>
 
       <section v-else ref="box" class="tour-box" :class="{ bottom: atBottom }" role="dialog" aria-live="polite" :aria-label="`Tour: ${step.title}`">
         <header class="head">
           <span v-if="step.part" class="count">{{ step.part }} of {{ TOUR_PARTS }}</span>
           <h2 class="title">{{ step.title }}</h2>
+          <button
+            class="btn btn-sm btn-plain btn-icon voice"
+            :class="{ lit: voiceMode !== 'text' }"
+            :aria-label="`${MODE_LABEL[voiceMode]}. Tap for ${MODE_LABEL[nextMode].toLowerCase()}`"
+            :title="MODE_LABEL[voiceMode]"
+            @click="cycleVoice"
+          >
+            <VolumeOff v-if="voiceMode === 'text'" aria-hidden="true" />
+            <Volume2 v-else aria-hidden="true" />
+          </button>
           <button
             v-if="!isFirst && !isLast"
             class="btn btn-sm btn-plain btn-icon fold"
@@ -154,18 +318,18 @@ const isLast = computed(() => index.value === STEPS.length - 1)
           >
             <SquareArrowUpRightEnter aria-hidden="true" />
           </button>
-          <button v-if="!isFirst && !isLast" class="btn btn-sm btn-plain btn-icon x" aria-label="Exit tutorial" title="Exit tutorial" @click="exit">
+          <button v-if="!isFirst && !isLast" class="btn btn-sm btn-plain btn-icon x" aria-label="Exit tutorial" title="Exit tutorial" @click="leave">
             <X aria-hidden="true" />
           </button>
         </header>
         <p v-if="body" class="text">{{ body }}</p>
         <div class="actions">
           <template v-if="isFirst">
-            <button class="btn btn-sm btn-ghost" @click="exit">Exit tutorial</button>
+            <button class="btn btn-sm btn-ghost" @click="leave">Exit tutorial</button>
             <button class="btn btn-sm btn-prominent" @click="next">Start</button>
           </template>
           <template v-else-if="isLast">
-            <button class="btn btn-sm btn-prominent" @click="exit">Done</button>
+            <button class="btn btn-sm btn-prominent" @click="leave">Done</button>
           </template>
           <template v-else>
             <button class="btn btn-sm btn-ghost" @click="back">Back</button>
@@ -183,6 +347,13 @@ const isLast = computed(() => index.value === STEPS.length - 1)
   syntax: '<angle>';
   inherits: false;
   initial-value: 0deg;
+}
+
+/* Buttons that move the tour on wait while a line plays. */
+html.tour-holding [data-tour-hold] {
+  pointer-events: none;
+  opacity: 0.45;
+  transition: opacity 0.3s ease;
 }
 
 @keyframes tour-spin {
@@ -226,11 +397,55 @@ const isLast = computed(() => index.value === STEPS.length - 1)
 }
 
 /* The folded dialog: a pill at the top right with the same rotating ring as its border. */
-.tour-fab {
+.tour-float {
   position: fixed;
   z-index: 151;
   top: calc(env(safe-area-inset-top, 0px) + 64px);
   right: max(0.75rem, env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+.quick-next {
+  box-shadow: var(--shadow);
+}
+
+.tour-quick-enter-active,
+.tour-quick-leave-active {
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+
+.tour-quick-enter-from,
+.tour-quick-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* While a line plays: blurred panels around the part in focus. They take the taps;
+   a drag on them still scrolls the page underneath. Strength picked by eye: 2px, 15%. */
+.tour-veil {
+  position: absolute;
+  z-index: 149;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  background: color-mix(in srgb, var(--bg) 15%, transparent);
+}
+
+.tour-veil-enter-active,
+.tour-veil-leave-active {
+  transition: opacity 0.45s ease;
+}
+
+.tour-veil-enter-from,
+.tour-veil-leave-to {
+  opacity: 0;
+}
+
+.tour-fab {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -319,7 +534,8 @@ const isLast = computed(() => index.value === STEPS.length - 1)
 }
 
 .x,
-.fold {
+.fold,
+.voice {
   align-self: center;
   margin: -0.3rem -0.2rem;
   color: var(--mute);
@@ -327,6 +543,21 @@ const isLast = computed(() => index.value === STEPS.length - 1)
 
 .x {
   margin-right: -0.4rem;
+}
+
+.voice.lit {
+  color: var(--accent); /* not .on: that's the selected-tab fill */
+}
+
+/* the folded button while a line is being spoken */
+.talking {
+  animation: tour-talk 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes tour-talk {
+  to {
+    transform: scaleY(0.6);
+  }
 }
 
 

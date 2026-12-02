@@ -255,6 +255,36 @@ button with the same ring as its border (gradient `border-box` under a `padding-
 opens it again. Started by the first-run
 welcome's Get started (`closeWelcome`) and Help → Take the tour. New targets: add a `data-tour`
 attribute where the element is rendered, not a class or text selector.
+
+**Tour voice.** The tour's words are in `features/tutorial/tour-text.json`: per step (and per hint,
+and "open <tab> to carry on") a `body` shown in the note and a `speech` script written to be heard,
+with `|` for a deliberate pause. Each script has a recorded MP3 in `public/tour-voice/<key>.mp3`,
+`<key>` = FNV-1a 64 of the voice settings + the script (`lib/voice/key.ts`, mirrored in
+`scripts/tour-voice.mjs`; `voice.test.ts` checks both agree via `voice-manifest.json`). So a changed
+script means a new clip, found by the app with no list to update. `scripts/tour-voice.mjs` (`npm run
+voice`) records missing clips with Kokoro-82M (Apache-2.0; run with kokoro-js in Node, q8 model,
+voice `af_heart`; its phonemizer is GPL espeak-ng, build-time only, and the audio isn't covered),
+joining the `|` parts with 450 ms of silence and encoding 48 kbps mono MP3 in JS (lamejs, so no
+ffmpeg), and removes clips no script uses. kokoro-js is not a dependency of the app: the script
+installs it into `.voice-cache/kokoro` (git-ignored, with `--onnxruntime-node-install-cuda=skip`) and
+fetches the 92 MB model with curl (Node's own fetch ignores the session proxy), only when a clip is
+missing. Clips are committed; the Netlify build plugin
+`netlify/plugins/tour-voice` only checks, and records any missing ones using `.voice-cache` from
+Netlify's build cache, never failing the deploy. In the app, `lib/voice/voice.ts` plays clips through
+one reused `<audio>` (the mode button's tap starts it, which phones require) with a mode in
+localStorage `pocket-master:voice`: text / voice (voice keeps the note folded; an old stored `both` reads as voice). The ring is clipped
+(`clip-path: inset(…)`) to the boxes its target scrolls inside, and hidden when it's scrolled out of sight. While a line plays
+(`speaking`), `TutorialGuide` blurs everything but the part in focus (the step's `focus` selectors,
+else the ring's target; the tab bar for "open <tab>"): four absolutely placed panels in page
+coordinates (z 149, under the ring and the tour's own controls; `backdrop-filter: blur(2px)` +
+15% of `--bg`, picked by eye) that take taps while drags still scroll the page. `html.tour-holding`
+disables elements marked `data-tour-hold` (Save, Cancel, ✕, New record, Edit, the tabs, record
+rows, Add / New): typing and ± inside the focused editor still work. When the line ends the panels
+fade (0.45 s). New moving-on buttons a step points at need `data-tour-hold`. Folded, a step without `done`
+shows a small Next (Start / Done) under the floating button once its line is heard (`lineHeard`).
+Replacing a playing line doesn't count as finishing it (`replacing` in voice.ts). Clips are
+precached (`globPatterns` includes mp3). It's the place to add a live engine (speak any text on the
+device) and listening later, behind `say()`.
 Explanations (each Past chart's note, the linked-amount note) sit behind `components/InfoTip.vue`, an ⓘ
 button whose text takes its own line in a wrapping flex row. A linked item's type shows as a fixed
 "Recurring" tag; its amount label reads "Amount each time · linked to Past".

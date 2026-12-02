@@ -51,7 +51,7 @@ const catsTotal = computed(() => catSlices.value.filter((s) => !s.off).reduce((t
     <SectionHead title="Balance sheet" info-label="What is a record?">
       <template #sub>{{ fmtDateTime(record.at) }}</template>
       <template v-if="editable" #action>
-        <button class="btn btn-sm btn-tag" data-tour="record-edit" @click="emit('edit')"><Pencil aria-hidden="true" />Edit</button>
+        <button class="btn btn-sm btn-tag" data-tour="record-edit" data-tour-hold @click="emit('edit')"><Pencil aria-hidden="true" />Edit</button>
       </template>
       <template #info>
         <p>

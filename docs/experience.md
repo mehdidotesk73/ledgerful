@@ -436,6 +436,34 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.28.0 — 2026-12-02
+- **Added:** the tour reads itself aloud. A speaker button on the note switches Text ↔ Voice (note
+  folded; a middle "text and voice" mode was dropped as one choice too many). Each step has a spoken script beside its on-screen text (`tour-text.json`),
+  written to be heard, with `|` pauses; reading the on-screen text itself sounded stilted.
+- **How:** clips are recorded ahead with Kokoro-82M, voice Heart (Apache-2.0), 48 kbps mono MP3,
+  about 1.1 MB for 23 lines, precached. A clip's name is a hash of its script, so new wording means a
+  new clip; `npm run voice` records only what's missing and Netlify's build plugin does it if one
+  isn't committed.
+- **Tried first:** Piper with LJSpeech (public domain) at 32 kbps: smaller (570 KB) but scratchy and
+  robotic on the phone. Kokoro Heart was clearly better by ear. Piper voices Lessac, Amy, HiFi-Captain
+  and Ryan are research or non-commercial only.
+- **Also:** the tour gained a part (8): a second record before Past, so its charts have a line to
+  draw (passed over, forward and back, with two records already; a step's `skip`), and adding
+  projections is two steps, so the second says "That's one. Now, add one more." 
+- **Added:** while a line plays, everything but the part it's about is under a light blur (2px, 15%
+  darken, picked with a slider page) that takes taps, and the buttons that move on are held, so a
+  hurried user can't click ahead of the voice; scrolling and typing in the focused editor still work.
+  A first try with a full-screen pause sign read as a pause button and blocked even the part being
+  explained. Folded,
+  a look-only step gets a small Next under the floating button once its line ends.
+- **Testing gotcha:** Playwright's `locator.innerText()` waits up to 30 s for the element, so a "state
+  snapshot" read the lock now and the Next button ~14 s later, after the clip ended. Read state in one
+  `page.evaluate` instead.
+- **Network:** Hugging Face serves models from `huggingface.co` but the bytes from a CDN host by
+  redirect (`us.aws.cdn.hf.co` here); a session needs both allowed. `www.huggingface.co` isn't used.
+  Node's fetch doesn't use the session proxy (it resolved the CDN host itself and failed), so the
+  model is fetched with curl and loaded from disk.
+
 ### v0.27.0 — 2026-12-02
 - **Added:** a guided tour (`features/tutorial/`). Seven parts: save a record, the balance sheet,
   Past and its charts, open and edit a record, Future, add two projections, put them in a forecast.

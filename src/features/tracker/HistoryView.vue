@@ -267,7 +267,7 @@ function onAdded(forecast: string) {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="r in newestFirst" :key="r.at" class="rec" @click="viewing = r">
+              <tr v-for="r in newestFirst" :key="r.at" class="rec" data-tour-hold @click="viewing = r">
                 <td class="date">
                   <button class="open" :aria-label="`Open the record of ${fmtDateTime(r.at)}`" @click.stop="viewing = r">
                     <span>{{ fmtDate(r.date, { short: true }) }} <span class="yr">’{{ r.date.slice(2, 4) }}</span></span>
