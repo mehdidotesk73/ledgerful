@@ -93,8 +93,9 @@ async function kokoro() {
   return KokoroTTS.from_pretrained(MODEL, { dtype: 'q8', device: 'cpu' })
 }
 
-// [word](/IPA/): a word said exactly as written in IPA.
-const SAY_AS = /\[([^\]]+)\]\(\/([^/]+)\/\)/g
+// [word](/IPA/): a word said exactly as written in IPA. Not global: a global regex
+// keeps lastIndex between uses, and matchAll starts from it (that skipped every mark).
+const SAY_AS = /\[([^\]]+)\]\(\/([^/]+)\/\)/
 
 /**
  * A part with [word](/IPA/) in it: phonemize the plain text the way kokoro-js does
@@ -113,16 +114,18 @@ async function phonemes(text) {
       at = m.index + m[0].length
     }
     if (at < t.length) out.push((await phonemize(t.slice(at), 'en-us')).join(' '))
-    return out.join('')
+    // phonemize drops the spaces at either end; keep them, or a marked word runs into its neighbours
+    return (/^\s/.test(t) ? ' ' : '') + out.join('') + (/\s$/.test(t) ? ' ' : '')
   }
   let ph = ''
   let at = 0
-  for (const m of text.matchAll(SAY_AS)) {
+  for (const m of text.matchAll(new RegExp(SAY_AS.source, 'g'))) {
     ph += await plain(text.slice(at, m.index))
     ph += m[2]
     at = m.index + m[0].length
   }
   ph += await plain(text.slice(at))
+  if (/[[\]/]/.test(ph)) throw new Error(`a [word](/IPA/) mark wasn't read: ${text}`)
   return ph
     .replace(/ʲ/g, 'j')
     .replace(/r/g, 'ɹ')
@@ -141,7 +144,6 @@ async function record(tts, script) {
   let rate = 24000
   const pieces = []
   for (const [n, part] of parts.entries()) {
-    SAY_AS.lastIndex = 0
     const audio = SAY_AS.test(part)
       ? await tts.generate_from_ids(tts.tokenizer(await phonemes(part), { truncation: true }).input_ids, { voice: VOICE, speed: SPEED })
       : await tts.generate(part, { voice: VOICE, speed: SPEED })
