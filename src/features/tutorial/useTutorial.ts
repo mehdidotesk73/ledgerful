@@ -176,6 +176,62 @@ const STEP_LIST: TourStep[] = [
   },
   words('end'),
   words('module-end'),
+
+  // ---- Data Transfer & Backup
+  { ...words('data-menu'), group: 'export', targets: [t('menu')], done: () => on(t('menu-drawer')) },
+  { ...words('data-export'), group: 'export', targets: [t('export'), t('menu')], focus: [t('data-section')], done: () => on(t('backup-export')) },
+  { ...words('data-export-panel'), group: 'export', targets: [t('backup-export')] },
+  {
+    // the export panel may still be open: point at its ✕, then the menu, then Import
+    ...words('data-import'),
+    group: 'import',
+    targets: [t('import'), t('backup-close'), t('menu')],
+    focus: [t('data-section')],
+    done: () => on(t('backup-import')),
+  },
+  { ...words('data-import-panel'), group: 'import', targets: [t('backup-import')] },
+  { ...words('data-end'), group: 'move' },
+
+  // ---- Syncing Devices
+  { ...words('sync-menu'), group: 'open', targets: [t('menu')], done: () => on(t('menu-drawer')) },
+  { ...words('sync-pair'), group: 'open', targets: [t('pair'), t('menu')], focus: [t('sync-section')], done: () => on(t('sync-panel')) },
+  { ...words('sync-panel'), group: 'pair', targets: [t('sync-panel')] },
+  { ...words('sync-after'), group: 'after', targets: [t('footer')] },
+
+  // ---- Past-driven Forecasts
+  { ...words('pd-past'), group: 'averages', targets: [t('tab-past')], focus: [t('tabs')], done: () => tab.value === 'past' },
+  {
+    ...words('pd-averages'),
+    group: 'averages',
+    tab: 'past',
+    targets: [t('view-mix')],
+    focus: [t('past-charts')],
+    done: () => on(`${t('view-mix')}[aria-selected="true"]`),
+  },
+  { ...words('pd-donut'), group: 'averages', tab: 'past', targets: [t('past-charts')] },
+  {
+    ...words('pd-project'),
+    group: 'link',
+    tab: 'past',
+    targets: [t('project-this')],
+    focus: [t('past-charts')],
+    done: () => on('.dock[aria-label="Project this"]'),
+  },
+  {
+    ...words('pd-panel'),
+    group: 'link',
+    tab: 'past',
+    targets: [t('project-add')],
+    focus: ['.dock'],
+    done: (s, n) => n.projections > s.projections,
+  },
+  {
+    ...words('pd-future'),
+    group: 'see',
+    tab: 'future',
+    targets: [`${t('projections')} .item:has(.linked)`, t('projections')],
+    focus: [t('projections')],
+  },
 ]
 const STEPS: Record<string, TourStep> = Object.fromEntries(STEP_LIST.map((s) => [s.id, s]))
 
@@ -213,9 +269,20 @@ export const TUTORIALS: Tutorial[] = [
   tutorial('present-101', [...PRESENT_101, 'module-end']),
   tutorial('past-101', [...PAST_101, 'module-end']),
   tutorial('forecast-101', [...FORECAST_101, 'module-end']),
-  tutorial('data', []),
-  tutorial('sync', []),
-  tutorial('past-forecasts', []),
+  tutorial('data', ['data-menu', 'data-export', 'data-export-panel', 'data-import', 'data-import-panel', 'data-end', 'module-end']),
+  tutorial('sync', ['sync-menu', 'sync-pair', 'sync-panel', 'sync-after', 'module-end']),
+  tutorial('past-forecasts', [
+    // Averages need records: ask for one, then a second, only if they're missing
+    { id: 'new-record', skip: (n) => n.records >= 1 },
+    'second-record',
+    'pd-past',
+    'pd-averages',
+    'pd-donut',
+    'pd-project',
+    'pd-panel',
+    'pd-future',
+    'module-end',
+  ]),
 ]
 const byId = (id: string) => TUTORIALS.find((x) => x.id === id && x.run.length) ?? null
 

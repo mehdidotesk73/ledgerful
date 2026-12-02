@@ -1,19 +1,26 @@
 <script setup lang="ts">
 // The tour on screen: a ring with a rotating gradient border around the part of
-// the page the step is about, and a small dialog at the bottom left (it moves to the
-// top when the ring would sit under it). The ring doesn't take taps, so the
-// highlighted button works as usual. Every frame it finds the step's target
-// (first of its selectors on screen), follows it, and checks whether the step's
-// action has happened.
+// the page the step is about, and a small dialog at the bottom left (always there:
+// the least used part of the screen). Every frame it finds the step's target
+// (first of its selectors on screen) and checks whether the step's action has happened.
 //
-// The ring sits in the page itself (absolute, in page coordinates), so it scrolls
-// with the page and stays glued to its target. Its place is measured against an
-// invisible marker at the page's top left, in the same containing block: the
-// difference of two getBoundingClientRect()s is right whatever the scroll, the
-// pinch zoom or the browser (iOS Safari and Chrome disagree on what a rect is
-// relative to once zoomed, and on where position: fixed sits).
+// The ring is part of its target: a class on it (.tour-target) draws the ring as
+// the target's own ::after, just outside its edge, so the browser moves it with the
+// target in every case (scrolling, a stretched overscroll on iPhone, a sliding
+// panel, pinch zoom) and boxes that clip the target clip the ring too. A ring placed
+// from script always lagged a frame behind, and iOS moves fixed panels on its own
+// while the screen stretches. A target that clips its own content (a sheet, a
+// dialog) can't show an ::after outside itself, so there the ring is its border
+// instead (.tour-target-edge: a gradient border-box under its own background).
+// The ring takes no taps, so the highlighted button works as usual.
+//
+// The blur is placed from script, in page coordinates measured against an invisible
+// marker at the page's top left (the difference of two getBoundingClientRect()s is
+// right whatever the scroll or zoom); around something fixed (a menu, a sheet) it's
+// fixed too, in screen coordinates.
 // Folded, the dialog becomes a small floating button at the bottom left with the
-// same gradient ring; tapping it opens the dialog again.
+// same gradient ring; tapping it opens the dialog again. Dragged, it slides up and
+// down the left edge and stays where it's let go (kept for next time).
 //
 // The speaker button switches Text ↔ Voice. With Voice, each new line (a step, a
 // hint, "open Past to carry on") plays its recorded clip (lib/voice) and the
@@ -28,28 +35,14 @@
 // moves on with Next (not by doing something) shows a small Next under the
 // floating button once its line has been heard.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AudioLines, Route, SquareArrowUpRightEnter, Volume2, VolumeOff, X } from '@lucide/vue'
+import { AudioLines, Route, SquareArrowDownLeftEnter, Volume2, VolumeOff, X } from '@lucide/vue'
 import { VOICE_MODES, type VoiceMode, say, setVoiceMode, speaking, stop, voiceMode } from '../../lib/voice/voice'
 import { type TourWords, openTabWords, tab, useTutorial } from './useTutorial'
 
 const { step, index, active, part, isDone, next, back, exit, resume } = useTutorial()
 
-interface Ring {
-  top: number
-  left: number
-  width: number
-  height: number
-  radius: string
-  /** Cut where the target scrolls out of sight inside a scrolling box (an editor, a record view). */
-  clip: string
-}
-const ring = ref<Ring | null>(null)
 /** The part in focus, in page coordinates, and the page's size: the blur goes around it. */
-const hole = ref<{ x0: number; y0: number; x1: number; y1: number; w: number; h: number } | null>(null)
-/** The note sits at the bottom left; when the ring would be under it, at the top left. */
-/** Room kept under the note and the folded button for the footer (4.25rem, about 68px). */
-const BOTTOM_GAP = 68
-const atTop = ref(false)
+const hole = ref<{ fixed: boolean; x0: number; y0: number; x1: number; y1: number; w: number; h: number } | null>(null)
 const hint = ref<TourWords | null>(null)
 /** The step's tab isn't open: point at the tab instead. */
 const wrongTab = ref(false)
@@ -63,20 +56,39 @@ let frame = 0
 /** At the page's top left, where the ring's top / left are counted from. */
 const origin = ref<HTMLElement>()
 
-/** The part of the screen a target can be seen in: the overlap of every box around it that clips. */
-function seenIn(el: HTMLElement): { top: number; left: number; right: number; bottom: number } {
-  const c = { top: -Infinity, left: -Infinity, right: Infinity, bottom: Infinity }
-  for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
-    const st = getComputedStyle(n)
-    if (/(auto|scroll|hidden|clip)/.test(st.overflowY + st.overflowX)) {
-      const b = n.getBoundingClientRect()
-      c.top = Math.max(c.top, b.top)
-      c.left = Math.max(c.left, b.left)
-      c.right = Math.min(c.right, b.right)
-      c.bottom = Math.min(c.bottom, b.bottom)
-    }
+/** Is the element, or something it sits in, position: fixed? */
+function inFixed(el: HTMLElement): boolean {
+  for (let n: HTMLElement | null = el; n && n !== document.body; n = n.parentElement) {
+    if (getComputedStyle(n).position === 'fixed') return true
   }
-  return c
+  return false
+}
+
+/** Put the ring on a target (and take it off the last one). */
+function markTarget(el: HTMLElement | null) {
+  // Same target, still marked: nothing to do. (Vue rewrites class when a binding
+  // changes, which takes the ring off: then it's put back.)
+  if (el === lastTarget && (!el || el.classList.contains('tour-target'))) return
+  const isNew = el !== lastTarget
+  if (lastTarget instanceof HTMLElement) {
+    lastTarget.classList.remove('tour-target', 'tour-target-edge', 'tour-target-rel')
+    lastTarget.style.removeProperty('--tour-r')
+    lastTarget.style.removeProperty('--tour-fill')
+  }
+  lastTarget = el
+  if (!el) return
+  const st = getComputedStyle(el)
+  el.style.setProperty('--tour-r', st.borderTopLeftRadius || '0px')
+  if (st.overflowX !== 'visible' || st.overflowY !== 'visible') {
+    // clips its own content: the ring is its border, its own background stays inside
+    el.style.setProperty('--tour-fill', st.backgroundColor)
+    el.classList.add('tour-target-edge')
+  } else if (st.position === 'static') el.classList.add('tour-target-rel')
+  el.classList.add('tour-target')
+  if (!isNew) return
+  // A new target: bring it into view if it's off screen.
+  const r0 = el.getBoundingClientRect()
+  if (r0.top < 60 || r0.bottom > window.innerHeight - 60) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }
 
 function visible(el: Element | null): el is HTMLElement {
@@ -107,7 +119,8 @@ function tick() {
   if (h?.speech !== hint.value?.speech) hint.value = h
 
   // The part to focus on while the line plays: the step's focus (an editor, the tab bar), else the target.
-  const o = origin.value?.getBoundingClientRect() ?? { top: -window.scrollY, left: -window.scrollX }
+  const page = origin.value?.getBoundingClientRect() ?? { top: -window.scrollY, left: -window.scrollX }
+  const screen = { top: 0, left: 0 }
   let focusEl: HTMLElement | null = null
   for (const sel of wrongTab.value ? ['[data-tour="tabs"]'] : (s.focus ?? [])) {
     const found = document.querySelector(sel)
@@ -121,73 +134,36 @@ function tick() {
     const f = focusEl.getBoundingClientRect()
     const fp = 6
     const root = document.documentElement
+    const fixed = inFixed(focusEl)
+    const o = fixed ? screen : page
     hole.value = {
+      fixed,
       x0: f.left - o.left - fp,
       y0: f.top - o.top - fp,
       x1: f.right - o.left + fp,
       y1: f.bottom - o.top + fp,
-      w: Math.max(root.clientWidth, root.scrollWidth),
-      h: Math.max(root.scrollHeight, window.innerHeight - o.top),
+      w: fixed ? root.clientWidth : Math.max(root.clientWidth, root.scrollWidth),
+      h: fixed ? window.innerHeight : Math.max(root.scrollHeight, window.innerHeight - o.top),
     }
   } else hole.value = null
 
-  if (!el) {
-    ring.value = null
-    lastTarget = null
-    atTop.value = false
-    return
-  }
-  // A new target: bring it into view if it's off screen.
-  if (el !== lastTarget) {
-    lastTarget = el
-    const r0 = el.getBoundingClientRect()
-    if (r0.top < 60 || r0.bottom > window.innerHeight - 60) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  }
-  const r = el.getBoundingClientRect()
-  const pad = 4
-  const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0
-  // Cut the ring where its target is scrolled out of sight (behind an editor's header, say).
-  const c = seenIn(el)
-  const inset = {
-    top: Math.max(0, c.top - (r.top - pad)),
-    right: Math.max(0, r.right + pad - c.right),
-    bottom: Math.max(0, r.bottom + pad - c.bottom),
-    left: Math.max(0, c.left - (r.left - pad)),
-  }
-  const w = r.width + pad * 2
-  const hgt = r.height + pad * 2
-  if (inset.top + inset.bottom >= hgt || inset.left + inset.right >= w) {
-    ring.value = null // scrolled right out of sight
-    return
-  }
-  ring.value = {
-    top: r.top - o.top - pad,
-    left: r.left - o.left - pad,
-    width: w,
-    height: hgt,
-    radius: `${radius + pad}px`,
-    clip: Object.values(inset).some((v) => v > 0) ? `inset(${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px)` : 'none',
-  }
-  {
-    // Keep the note off the ring: it (or the folded button) goes to the top when the ring is anywhere in the
-    // bottom stretch it uses, down to the screen's edge (an editor's Save sits below it).
-    const noteH = box.value?.getBoundingClientRect().height ?? 48
-    atTop.value = r.bottom + pad > window.innerHeight - BOTTOM_GAP - noteH - 8
-  }
+  markTarget(el)
 }
 
 watch(
   active,
   (on) => {
     cancelAnimationFrame(frame)
-    lastTarget = null
-    ring.value = null
+    markTarget(null)
     if (on) frame = requestAnimationFrame(tick)
   },
   { immediate: true },
 )
 onMounted(resume)
-onBeforeUnmount(() => cancelAnimationFrame(frame))
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frame)
+  markTarget(null)
+})
 
 /** What the tour says now, on screen and aloud. */
 const words = computed<TourWords>(() => {
@@ -232,6 +208,7 @@ onBeforeUnmount(() => document.documentElement.classList.remove('tour-holding'))
 const veil = computed(() => {
   const v = hole.value
   if (!v) return []
+  const position = (v.fixed ? 'fixed' : 'absolute') as 'fixed' | 'absolute'
   const x0 = Math.max(0, v.x0)
   const y0 = Math.max(0, v.y0)
   return [
@@ -239,8 +216,60 @@ const veil = computed(() => {
     { left: 0, top: v.y1, width: v.w, height: Math.max(0, v.h - v.y1) },
     { left: 0, top: y0, width: x0, height: Math.max(0, v.y1 - y0) },
     { left: v.x1, top: y0, width: Math.max(0, v.w - v.x1), height: Math.max(0, v.y1 - y0) },
-  ].map((p) => ({ left: `${p.left}px`, top: `${p.top}px`, width: `${p.width}px`, height: `${p.height}px` }))
+  ].map((p) => ({ position, left: `${p.left}px`, top: `${p.top}px`, width: `${p.width}px`, height: `${p.height}px` }))
 })
+
+// ---- the folded button can be dragged up and down the left edge; where it's let go is kept
+const FAB_KEY = 'pocket-master:tour-fab'
+/** Its distance from the bottom of the screen, in px; null = the usual place. */
+const fabBottom = ref<number | null>(readFab())
+function readFab(): number | null {
+  try {
+    const v = Number(localStorage.getItem(FAB_KEY))
+    return localStorage.getItem(FAB_KEY) !== null && Number.isFinite(v) ? v : null
+  } catch {
+    return null
+  }
+}
+/** Keep the button (and the Next above it) on screen. */
+const clampFab = (b: number) => Math.min(Math.max(b, 8), window.innerHeight - 100)
+const floatStyle = computed(() => (fabBottom.value === null ? {} : { bottom: `${clampFab(fabBottom.value)}px` }))
+let drag: { id: number; y: number; from: number; moved: boolean } | null = null
+/** A drag just ended: the click that follows it doesn't open the step. */
+let dragged = false
+function onFabDown(e: PointerEvent) {
+  const float = (e.currentTarget as HTMLElement).parentElement!
+  drag = { id: e.pointerId, y: e.clientY, from: window.innerHeight - float.getBoundingClientRect().bottom, moved: false }
+  dragged = false
+  // follow the pointer even once it's off the button (a quick drag leaves it at once)
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+}
+function onFabMove(e: PointerEvent) {
+  if (!drag || e.pointerId !== drag.id) return
+  const dy = e.clientY - drag.y
+  if (!drag.moved && Math.abs(dy) < 6) return
+  drag.moved = true
+  fabBottom.value = clampFab(drag.from - dy)
+}
+function onFabUp(e: PointerEvent) {
+  if (!drag || e.pointerId !== drag.id) return
+  if (drag.moved && fabBottom.value !== null) {
+    dragged = true
+    try {
+      localStorage.setItem(FAB_KEY, String(Math.round(fabBottom.value)))
+    } catch {
+      /* private mode: just this time */
+    }
+  }
+  drag = null
+}
+function onFabClick() {
+  if (dragged) {
+    dragged = false
+    return
+  }
+  folded.value = false
+}
 
 /** Folded, on a step you move on from yourself: Next (Start / Done) under the button once the line is heard. */
 const quickNext = computed(() => !!step.value && !step.value.done && !speaking.value && lineHeard.value)
@@ -271,13 +300,6 @@ const isLast = computed(() => step.value?.id === 'end' || step.value?.id === 'mo
   <Teleport to="body">
     <template v-if="active && step">
       <div ref="origin" class="tour-origin" aria-hidden="true"></div>
-      <div
-        v-if="ring"
-        class="tour-ring"
-        aria-hidden="true"
-        :style="{ top: `${ring.top}px`, left: `${ring.left}px`, width: `${ring.width}px`, height: `${ring.height}px`, borderRadius: ring.radius, clipPath: ring.clip }"
-      ></div>
-
       <!-- while a line plays: a light blur around the part in focus takes the taps -->
       <Transition name="tour-veil">
         <div v-if="holding && veil.length" class="tour-veil-group" aria-hidden="true">
@@ -286,8 +308,17 @@ const isLast = computed(() => step.value?.id === 'end' || step.value?.id === 'mo
       </Transition>
 
       <!-- folded: a floating button with the same ring; tap to open the step again -->
-      <div v-if="folded" class="tour-float" :class="{ top: atTop }">
-        <button class="tour-fab" :aria-label="`Show the tour step: ${step.title}`" @click="folded = false">
+      <div v-if="folded" class="tour-float" :style="floatStyle">
+        <button
+          class="tour-fab"
+          :aria-label="`Show the tour step: ${step.title}`"
+          title="Tap to open, drag to move"
+          @pointerdown="onFabDown"
+          @pointermove="onFabMove"
+          @pointerup="onFabUp"
+          @pointercancel="onFabUp"
+          @click="onFabClick"
+        >
           <AudioLines v-if="voiceMode === 'voice'" :class="{ talking: speaking }" aria-hidden="true" />
           <Route v-else aria-hidden="true" />
           <span v-if="part">{{ part.n }} of {{ part.of }}</span>
@@ -299,7 +330,7 @@ const isLast = computed(() => step.value?.id === 'end' || step.value?.id === 'mo
         </Transition>
       </div>
 
-      <section v-else ref="box" class="tour-box" :class="{ top: atTop }" role="dialog" aria-live="polite" :aria-label="`Tour: ${step.title}`">
+      <section v-else ref="box" class="tour-box" role="dialog" aria-live="polite" :aria-label="`Tour: ${step.title}`">
         <header class="head">
           <span v-if="part" class="count">{{ part.n }} of {{ part.of }}</span>
           <h2 class="title">{{ step.title }}</h2>
@@ -320,7 +351,7 @@ const isLast = computed(() => step.value?.id === 'end' || step.value?.id === 'mo
             title="Fold"
             @click="folded = true"
           >
-            <SquareArrowUpRightEnter aria-hidden="true" />
+            <SquareArrowDownLeftEnter aria-hidden="true" />
           </button>
           <button v-if="!isFirst && !isLast" class="btn btn-sm btn-plain btn-icon x" aria-label="Exit tutorial" title="Exit tutorial" @click="leave">
             <X aria-hidden="true" />
@@ -365,14 +396,19 @@ html.tour-holding [data-tour-hold] {
     --tour-angle: 360deg;
   }
 }
-</style>
 
-<style scoped>
-/* The ring: a conic gradient clipped to a 3px border (the inside is see-through and lets taps through). */
-.tour-ring {
+/* The ring, drawn by the target itself (see the top of the script). Not scoped: it's on app elements. */
+.tour-target-rel {
+  position: relative;
+}
+
+.tour-target:not(.tour-target-edge)::after {
+  content: '';
   position: absolute;
-  z-index: 150;
-  padding: 3px;
+  z-index: 5;
+  inset: -4px;
+  padding: 3px; /* the ring's width: the inside is masked out, see-through */
+  border-radius: calc(var(--tour-r, 0px) + 4px);
   pointer-events: none;
   background: conic-gradient(
     from var(--tour-angle),
@@ -391,6 +427,39 @@ html.tour-holding [data-tour-hold] {
   animation: tour-spin 2.5s linear infinite;
 }
 
+.tour-target.tour-target-edge {
+  border: 3px solid transparent !important;
+  background:
+    linear-gradient(var(--tour-fill), var(--tour-fill)) padding-box,
+    conic-gradient(
+        from var(--tour-angle),
+        color-mix(in srgb, var(--accent) 30%, transparent) 0%,
+        color-mix(in srgb, var(--accent) 30%, transparent) 70%,
+        var(--accent) 82%,
+        color-mix(in srgb, var(--accent) 35%, #fff) 88%,
+        var(--accent) 94%,
+        color-mix(in srgb, var(--accent) 30%, transparent) 100%
+      )
+      border-box !important;
+  animation: tour-spin 2.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-target:not(.tour-target-edge)::after {
+    animation: none;
+    background: var(--accent);
+  }
+
+  .tour-target.tour-target-edge {
+    animation: none;
+    background:
+      linear-gradient(var(--tour-fill), var(--tour-fill)) padding-box,
+      linear-gradient(var(--accent), var(--accent)) border-box !important;
+  }
+}
+</style>
+
+<style scoped>
 .tour-origin {
   position: absolute;
   top: 0;
@@ -476,7 +545,11 @@ html.tour-holding [data-tour-hold] {
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none; /* a drag moves the button, not the page */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   animation: tour-spin 2.5s linear infinite;
 }
 
@@ -486,11 +559,6 @@ html.tour-holding [data-tour-hold] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tour-ring {
-    animation: none;
-    background: var(--accent);
-  }
-
   .tour-fab {
     animation: none;
   }
@@ -510,16 +578,7 @@ html.tour-holding [data-tour-hold] {
   color: var(--ink);
 }
 
-.tour-float.top {
-  bottom: auto;
-  top: calc(env(safe-area-inset-top, 0px) + 64px);
-  flex-direction: column; /* the small Next goes under the button */
-}
 
-.tour-box.top {
-  bottom: auto;
-  top: calc(env(safe-area-inset-top, 0px) + 64px);
-}
 
 .head {
   display: flex;

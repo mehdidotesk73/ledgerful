@@ -105,7 +105,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="backdrop" @click.self="close">
-    <div class="panel" role="dialog" aria-modal="true" aria-label="Sync">
+    <div class="panel" data-tour="sync-panel" role="dialog" aria-modal="true" aria-label="Sync">
       <header class="head">
         <h2>Sync</h2>
         <button class="btn btn-plain btn-icon x" aria-label="Close" @click="close">✕</button>

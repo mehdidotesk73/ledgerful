@@ -257,7 +257,9 @@ package-lock.json              committed — CI runs `npm ci` and needs it
   changing any `speech`, run `npm run voice` and commit `public/tour-voice/` and `voice-manifest.json`
   (it records only the changed lines with Kokoro, installed into .voice-cache on first use; needs `huggingface.co` and `us.aws.cdn.hf.co` in the
   session's allowed hosts the first time, for the voice model). If a clip is left out, Netlify records
-  it at build time instead.
+  it at build time instead. A word Kokoro says wrong gets `[word](/IPA/)` in the script (e.g.
+  `[live](/lˈɪv/)`, `[Project](/pɹədʒˈɛkt/)`); try a line first with `node scripts/tour-voice.mjs
+  --sample "text" out.mp3`.
 - **The tour points at `data-tour="…"` attributes** (`features/tutorial/useTutorial.ts`). Moving or
   renaming a button the tour uses means keeping its `data-tour`; a new step adds one where the element
   is rendered. Buttons that move the user on (Save, Cancel, tabs, New record, Edit…) also carry

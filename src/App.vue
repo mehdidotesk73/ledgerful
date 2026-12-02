@@ -209,6 +209,8 @@ function openHelp() {
       <div class="bar-left">
         <button
           class="btn btn-plain btn-icon menu-btn"
+          data-tour="menu"
+          data-tour-hold
           :aria-label="updateAvailable ? 'Menu (an update is ready)' : 'Menu'"
           title="Menu"
           :aria-expanded="showMenu"
@@ -256,7 +258,7 @@ function openHelp() {
       </Transition>
     </div>
 
-    <footer class="debug">
+    <footer class="debug" data-tour="footer">
       <!-- One row. Left: this build (tap for details) and Reload latest. Right: View logs and
            where the app runs + save state (tap for details). Thin dividers between the items. -->
       <div class="status-row">

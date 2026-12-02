@@ -249,14 +249,15 @@ check `done`. A step whose tab isn't open points at that tab first. The ring is 
 with its target. Its top / left are the target's rect minus the rect of an invisible marker at the
 page's top left in the same containing block: right whatever the scroll, the pinch zoom or the
 engine (with a pinch zoom, iOS Safari's rects and `position: fixed` don't line up with
-`rect + scrollY`, which put the ring beside its target). The dialog sits at the bottom left, above the footer, and moves to the top left when
-the ring is under it; its fold button (SquareArrowUpRightEnter) turns it into a floating "N of M"
+`rect + scrollY`, which put the ring beside its target). The dialog sits at the bottom left, above the footer, always (the least used part of the screen;
+moving it out of the ring's way made it jump about); its fold button (SquareArrowDownLeftEnter) turns it into a floating "N of M"
 button with the same ring as its border (gradient `border-box` under a `padding-box` fill), which
 opens it again. Started by the first-run
 welcome's Get started (`closeWelcome`) and Help → Tutorials (`TutorialsPanel`). Steps are defined
 once and played by **tutorials** (`TUTORIALS` in `useTutorial.ts`: Welcome = welcome page + Present 101
 + Past 101 + Forecast 101 + end; each 101 alone ends with `module-end`; a tutorial with no steps is
-listed as coming). A run entry can carry its own `skip` (Past 101 asks for a first record only if there
+listed as coming; Data Transfer & Backup, Syncing Devices and Past-driven Forecasts point at the
+menu, Export / Import / Pair a device, the backup and sync panels, Averages and Project this). A run entry can carry its own `skip` (Past 101 asks for a first record only if there
 is none). "N of M" counts the step `group`s in the running tutorial, leaving out steps passed over as it
 started. Titles and one-line descriptions are under `tutorials` in tour-text.json. localStorage keeps
 `{t, i}` (an older plain index reads as the welcome tour). New targets: add a `data-tour`
@@ -268,7 +269,9 @@ with `|` for a deliberate pause. Each script has a recorded MP3 in `public/tour-
 `<key>` = FNV-1a 64 of the voice settings + the script (`lib/voice/key.ts`, mirrored in
 `scripts/tour-voice.mjs`; `voice.test.ts` checks both agree via `voice-manifest.json`). So a changed
 script means a new clip, found by the app with no list to update. `scripts/tour-voice.mjs` (`npm run
-voice`) records missing clips with Kokoro-82M (Apache-2.0; run with kokoro-js in Node, q8 model,
+voice`) records missing clips with Kokoro-82M (a `[word](/IPA/)` in a script says that word exactly so —
+Kokoro reads live, project, copied wrong by default; those parts go to Kokoro as phonemes;
+`--sample "text" out.mp3` records one line to listen to) (Apache-2.0; run with kokoro-js in Node, q8 model,
 voice `af_heart`; its phonemizer is GPL espeak-ng, build-time only, and the audio isn't covered),
 joining the `|` parts with 450 ms of silence and encoding 48 kbps mono MP3 in JS (lamejs, so no
 ffmpeg), and removes clips no script uses. kokoro-js is not a dependency of the app: the script
@@ -278,8 +281,16 @@ missing. Clips are committed; the Netlify build plugin
 `netlify/plugins/tour-voice` only checks, and records any missing ones using `.voice-cache` from
 Netlify's build cache, never failing the deploy. In the app, `lib/voice/voice.ts` plays clips through
 one reused `<audio>` (the mode button's tap starts it, which phones require) with a mode in
-localStorage `pocket-master:voice`: text / voice (voice keeps the note folded; an old stored `both` reads as voice). The ring is clipped
-(`clip-path: inset(…)`) to the boxes its target scrolls inside, and hidden when it's scrolled out of sight. While a line plays
+localStorage `pocket-master:voice`: text / voice (voice keeps the note folded; an old stored `both` reads as voice). The ring is
+part of its target: `TutorialGuide` puts the class `tour-target` on it and the ring is the target's own
+`::after` (4px outside its edge, `--tour-r` = its corner radius + 4), so the browser carries it along
+with every scroll, stretched overscroll, sliding sheet and zoom, and boxes that clip the target clip
+the ring. A ring placed from script lagged on iPhone: iOS moves fixed panels itself while the screen
+stretches. A target that clips its own content (a sheet or dialog with `overflow`) gets
+`tour-target-edge` instead: its border becomes the ring (3px, a gradient border-box under its own
+background, `--tour-fill`). A static target also gets `tour-target-rel` (`position: relative`). Vue
+rewriting a target's `class` takes the ring off; the next frame puts it back. The blur panels are
+still placed from script (fixed, in screen coordinates, around a focus inside a fixed panel). While a line plays
 (`speaking`), `TutorialGuide` blurs everything but the part in focus (the step's `focus` selectors,
 else the ring's target; the tab bar for "open <tab>"): four absolutely placed panels in page
 coordinates (z 149, under the ring and the tour's own controls; `backdrop-filter: blur(2px)` +
@@ -287,7 +298,10 @@ coordinates (z 149, under the ring and the tour's own controls; `backdrop-filter
 disables elements marked `data-tour-hold` (Save, Cancel, ✕, New record, Edit, the tabs, record
 rows, Add / New): typing and ± inside the focused editor still work. When the line ends the panels
 fade (0.45 s). New moving-on buttons a step points at need `data-tour-hold`. Folded, a step without `done`
-shows a small Next (Start / Done) under the floating button once its line is heard (`lineHeard`).
+shows a small Next (Start / Done) above the floating button once its line is heard (`lineHeard`). The
+floating button drags up and down the left edge (pointer capture from the press; a move under 6px is a
+tap) and stays where it's let go: its distance from the bottom is kept in localStorage
+`pocket-master:tour-fab`.
 Replacing a playing line doesn't count as finishing it (`replacing` in voice.ts). Clips are
 precached (`globPatterns` includes mp3). It's the place to add a live engine (speak any text on the
 device) and listening later, behind `say()`.
