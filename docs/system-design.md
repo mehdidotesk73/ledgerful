@@ -258,7 +258,7 @@ Future = one container (`.forecast-box`) holding the forecast picker + **Edit** 
 (icons dropped under 420px so they keep one row) and the chart (`ForecastCard` `flat`: no border of its own) →
 `ForecastPanel` (name; a **Records** box and a **Projections** box, each a checklist with select-all / select-none
 (`SquareCheck` / `SquareDashed`); all lines = `{ mode: 'all' }`, unticking one from there picks the rest; days ahead; Duplicate opens a new draft picking the same projections, "… copy"; stored on Create);
-the forecast itself is `ForecastCard` (the name as title, `ForecastChart` with `legend` off — no day presets: days ahead is set in
+the forecast itself is `ForecastCard` (the name as title — not in `flat` mode on Future, under the **Forecasts** `SectionHead` and the picker —, `ForecastChart` with `legend` off — no day presets: days ahead is set in
 `ForecastPanel` only — then
 two folds closed by default and remembered in localStorage: **Legend**, a two-row grid flowing in columns that scrolls sideways
 (`grid-auto-flow: column`, `min-width: 0` on the card so it can't widen the page), and **Notes**: the finding — reaches / dips

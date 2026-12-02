@@ -22,7 +22,7 @@ Both stay open or closed the way you leave them.
 
 ## Forecasts
 
-Pick one from **Forecast** at the top. You can keep several, or none: the app works on records alone, and Future then just offers **New**. For example:
+The **Forecasts** box has **New** in its corner (ⓘ next to the title explains forecasts). Pick one from the list under it. You can keep several, or none: the app works on records alone, and Future then just offers **New**. For example:
 
 - **Everything**: all lines of your latest record (net equity), with pay, rent and spending.
 - **Checking**: just checking (and maybe your cards), to see how checking swings during the month.

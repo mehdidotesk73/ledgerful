@@ -438,6 +438,12 @@ on focus, and reject more than two decimals instead of rounding them away.
   every file on this device without delete markers (so a later import or pairing brings data back
   rather than erasing the other side), and unpairs sync first so a live sync can't refill it at once.
   Settings (unit, look) stay.
+- **Changed:** one section header everywhere (`SectionHead`): title, ⓘ just right of it, the action on
+  the right. Explanations sit behind ⓘ, empty states are one short line. Present with no record shows
+  a **Balance sheet** card with **+ New record** in the corner; the balance sheet's date moves under its
+  title. Future's forecast box is titled **Forecasts** with **New** in the corner (the chart no longer
+  repeats the forecast's name under the picker); Projections keeps **Add**. Past's "All records" is
+  **Records**.
 
 ### v0.25.1 — 2026-12-02
 - **Changed:** a recurring projection's readback names the forecast's days, both counted ("365 times

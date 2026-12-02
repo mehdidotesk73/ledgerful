@@ -89,7 +89,8 @@ defineExpose({ future, chart })
 <template>
   <section class="card forecast-card" :class="{ previewing, flat }">
     <slot name="corner" />
-    <h2 class="title">
+    <!-- flat (Future): the picker above already names it -->
+    <h2 v-if="!flat" class="title">
       {{ forecast.name }}
       <span v-if="previewing" class="draft-tag">preview</span>
     </h2>

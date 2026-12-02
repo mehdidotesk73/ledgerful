@@ -13,6 +13,7 @@ import { type ProjectionFile, type ProjectionItem, defaultProjection, newId } fr
 import { followPointer } from '../../lib/followPointer'
 import { resolveForecast } from '../../lib/library'
 import { today } from '../../lib/money'
+import SectionHead from '../../components/SectionHead.vue'
 import ForecastCard from './ForecastCard.vue'
 import ForecastPanel from './ForecastPanel.vue'
 import ProjectionPanel from './ProjectionPanel.vue'
@@ -244,14 +245,21 @@ const rows = computed(() =>
     <!-- forecast -->
     <!-- the forecast: its picker and actions, then its chart, in one container -->
     <section class="card forecast-box" :class="{ previewing: forecastEdit || itemEdit }">
-      <p v-if="!shown" class="muted small empty">
-        No forecasts. The app works on records alone; a forecast adds up projections from your latest record
-        to show where things are heading. Tap <b>New</b> to make one.
-      </p>
-      <div class="forecast-bar">
-        <label v-if="projections.length || forecastEdit" class="pick">
-          <span class="label">Forecast</span>
+      <SectionHead title="Forecasts">
+        <template #action>
+          <button class="btn btn-sm btn-tag" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
+        </template>
+        <template #info>
+          A forecast starts from your latest record (all lines, or the ones you pick) and adds up the projections
+          it picks, to show where things are heading. Keep several, or none: the app works on records alone.
+          <b>On Present</b> picks the one shown on the Present tab. A guide, not a promise.
+        </template>
+      </SectionHead>
+      <p v-if="!shown" class="muted small empty">No forecasts yet.</p>
+      <div v-if="projections.length || forecastEdit" class="forecast-bar">
+        <label class="pick">
           <select
+            aria-label="Forecast"
             class="select"
             :value="selectedId"
             :disabled="!!forecastEdit"
@@ -262,7 +270,6 @@ const rows = computed(() =>
           </select>
         </label>
         <button v-if="selected" class="btn btn-sm btn-tag" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
-        <button class="btn btn-sm btn-tag" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
         <button v-if="selected" class="btn btn-sm btn-tag" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
         <button
           v-if="selected"
@@ -282,14 +289,16 @@ const rows = computed(() =>
 
     <!-- projections -->
     <section class="card items">
-      <div class="items-head">
-        <h2>Projections</h2>
-        <button class="btn btn-sm btn-tag" :disabled="!!forecastEdit" @click="addProjection"><Plus class="ic" aria-hidden="true" />Add</button>
-      </div>
-      <p v-if="rows.length && !shown" class="muted small lib-note">All your projections. Tap one to edit it or add it to a forecast.</p>
-      <p v-else-if="rows.length && shown" class="muted small lib-note">
-        All your projections. Dimmed ones aren’t in <b>{{ shown.name }}</b>; tap one to edit it or add it to forecasts.
-      </p>
+      <SectionHead title="Projections">
+        <template #action>
+          <button class="btn btn-sm btn-tag" :disabled="!!forecastEdit" @click="addProjection"><Plus class="ic" aria-hidden="true" />Add</button>
+        </template>
+        <template #info>
+          Amounts you expect: pay, rent, card spending and the like, recurring or one-time. All of them are listed
+          here<template v-if="shown">; dimmed ones aren’t in <b>{{ shown.name }}</b></template>. Tap one to edit it
+          or pick which forecasts add it up; drag the grip to reorder. The Past tab shows what past months looked like.
+        </template>
+      </SectionHead>
       <ul v-if="rows.length" class="list">
         <li
           v-for="r in rows"
@@ -319,7 +328,7 @@ const rows = computed(() =>
           </button>
         </li>
       </ul>
-      <p v-else class="muted small">No projections yet. Tap <b>Add</b> for pay, rent, card spending and the like, then pick which forecasts add them up. The Past tab shows what past months looked like.</p>
+      <p v-else class="muted small">No projections yet.</p>
     </section>
 
     <ForecastPanel
@@ -362,7 +371,7 @@ const rows = computed(() =>
 }
 
 .empty {
-  margin: 0 0 0.6rem;
+  margin: 0;
 }
 
 .forecast-bar {
@@ -399,13 +408,6 @@ const rows = computed(() =>
   min-height: 36px;
 }
 
-.label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--mute);
-}
 
 /* Compact buttons for this tab's toolbar and the projections header. */
 
@@ -425,16 +427,6 @@ const rows = computed(() =>
 
 
 
-.items-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.4rem;
-}
-
-.items-head h2 {
-  margin: 0 !important;
-}
 
 .list {
   list-style: none;
@@ -573,9 +565,6 @@ const rows = computed(() =>
   opacity: 1;
 }
 
-.lib-note {
-  margin: -0.2rem 0 0.4rem;
-}
 
 .linked {
   grid-area: linked;
