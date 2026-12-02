@@ -39,9 +39,11 @@ export interface TourStep extends TourWords {
   hints?: (TourWords & { when: string })[]
   /** Moves on by itself once this is true. */
   done?: (start: TourContext, now: TourContext) => boolean
+  /** Passed over, going forward or back, when this is true as the tour reaches it. */
+  skip?: (now: TourContext) => boolean
 }
 
-export const TOUR_PARTS = 7
+export const TOUR_PARTS = 8
 const t = (name: string) => `[data-tour="${name}"]`
 const on = (sel: string) => {
   const el = document.querySelector(sel)
@@ -83,27 +85,37 @@ export const STEPS: TourStep[] = [
     targets: [t('balance-sheet')],
   },
   {
-    ...words('past-tab'),
+    // Two records give Past a line to draw; already there, this step is passed over.
+    ...words('second-record'),
     part: 3,
+    tab: 'present',
+    targets: [t('record-save'), t('new-record')],
+    hints: [hint('second-record', 'editor', t('record-save'))],
+    done: (s, n) => n.records > s.records,
+    skip: (n) => n.records >= 2,
+  },
+  {
+    ...words('past-tab'),
+    part: 4,
     targets: [t('tab-past')],
     done: () => tab.value === 'past',
   },
   {
     ...words('past-charts'),
-    part: 3,
+    part: 4,
     tab: 'past',
     targets: [t('past-charts')],
   },
   {
     ...words('records'),
-    part: 4,
+    part: 5,
     tab: 'past',
     targets: [t('records')],
     done: () => on(t('record-view')),
   },
   {
     ...words('record-edit'),
-    part: 4,
+    part: 5,
     tab: 'past',
     targets: [`${t('record-view')} ${t('record-edit')}`, t('records')],
     hints: [hint('record-edit', 'view', t('record-view')), hint('record-edit', 'list', t('records'))],
@@ -111,28 +123,37 @@ export const STEPS: TourStep[] = [
   },
   {
     ...words('record-save'),
-    part: 4,
+    part: 5,
     tab: 'past',
     targets: [t('record-save')],
     done: () => !on(t('record-save')),
   },
   {
     ...words('future-tab'),
-    part: 5,
+    part: 6,
     targets: [t('tab-future')],
     done: () => tab.value === 'future',
   },
   {
     ...words('projections'),
-    part: 6,
+    part: 7,
     tab: 'future',
     targets: [t('projection-save'), t('projection-add')],
     hints: [hint('projections', 'editor', t('projection-save'))],
-    done: (s, n) => n.projections >= s.projections + 2,
+    done: (s, n) => n.projections > s.projections,
+  },
+  {
+    // The second one: "That's one. Now, add one more."
+    ...words('projections-more'),
+    part: 7,
+    tab: 'future',
+    targets: [t('projection-save'), t('projection-add')],
+    hints: [hint('projections-more', 'editor', t('projection-save'))],
+    done: (s, n) => n.projections > s.projections,
   },
   {
     ...words('forecast'),
-    part: 7,
+    part: 8,
     tab: 'future',
     targets: [t('forecast-projections'), t('forecast-edit'), t('forecast-new')],
     hints: [hint('forecast', 'editor', t('forecast-projections')), hint('forecast', 'edit', t('forecast-edit'))],
@@ -178,7 +199,10 @@ export function useTutorial() {
     picks: projections.value.reduce((n, f) => n + f.itemIds.length, 0),
   })
 
-  function goTo(i: number | null) {
+  function goTo(i: number | null, dir: 1 | -1 = 1) {
+    // Pass over steps that don't apply (a second record when there are two already).
+    const now = context()
+    while (i != null && i > 0 && i < STEPS.length - 1 && STEPS[i].skip?.(now)) i += dir
     state.index = i != null && i >= 0 && i < STEPS.length ? i : null
     state.start = context()
     save(state.index)
@@ -194,7 +218,7 @@ export function useTutorial() {
     start: () => goTo(0),
     exit: () => goTo(null),
     next: () => goTo(state.index == null || state.index >= STEPS.length - 1 ? null : state.index + 1),
-    back: () => goTo(state.index == null ? null : Math.max(0, state.index - 1)),
+    back: () => goTo(state.index == null ? null : Math.max(0, state.index - 1), -1),
     /** Has the open step's action happened? */
     isDone: () => {
       const s = step.value

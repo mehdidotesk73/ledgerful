@@ -1,19 +1,19 @@
 {
-  "_about": "The tour's words. `body` is shown in the dialog; `speech` is read aloud: written to be heard, with | for a deliberate pause. Each speech has a recorded clip in public/tour-voice/, named by a hash of the text (scripts/tour-voice.mjs makes missing ones). Edit freely: a changed speech gets a new clip.",
+  "_about": "The tour's words. `body` is shown in the note; `speech` is read aloud: written to be heard, with | for a deliberate pause. Each speech has a recorded clip in public/tour-voice/, named by a hash of the text (npm run voice records missing ones). Edit freely: a changed speech gets a new clip.",
   "steps": {
     "welcome": {
       "title": "A quick tour",
-      "body": "Seven short steps, from your first record to a forecast. Leave any time with Exit tutorial, and start it again from Help (?), top right.",
-      "speech": "Welcome to Ledgerful. | This quick tour takes a few minutes. | You can leave at any time, with Exit tutorial. | And you can start it again, whenever you like, from the Help button, at the top right."
+      "body": "Eight short steps, from your first record to a forecast. Leave any time with Exit tutorial, and start it again from Help (?), top right.",
+      "speech": "Welcome to Ledgerful. | This quick tour takes a few minutes. | You can leave at any time, with Exit tutorial. And you can start it again, whenever you like, from the Help button at the top right."
     },
     "new-record": {
       "title": "Save a record",
-      "body": "Tap + New record and list your accounts: what you have as positive amounts, what you owe as negative ones.",
-      "speech": "First, let's save a record. | Tap New record, and list your accounts. | Money you have is positive. | Money you owe is negative.",
+      "body": "Tap + New record and list your accounts.",
+      "speech": "First, let's save a record. | Tap New record, and list your accounts.",
       "hints": {
         "editor": {
-          "body": "Fill in a few lines, then save it.",
-          "speech": "Fill in a few lines. | Then, save the record."
+          "body": "Fill in a few lines. What you have is positive, like a bank account or stocks; what you owe is negative, like a card or mortgage balance. Then save the record.",
+          "speech": "Fill-in a few lines. | Money you have is positive, like your bank account or stock portfolio. Money you owe is negative, like a card balance or a mortgage balance. | Then, save the record."
         }
       }
     },
@@ -21,6 +21,17 @@
       "title": "Your balance sheet",
       "body": "What you own, what you owe, and the difference: your net equity. The donuts below show how it splits.",
       "speech": "This is your balance sheet. | It shows what you own, what you owe, and the difference between the two. | That difference is your net equity. | The donuts below, show how it splits."
+    },
+    "second-record": {
+      "title": "A second record",
+      "body": "Save a second record, changing an amount or two as if a few days have passed. With two, the charts in Past can show changes over time.",
+      "speech": "Now, save a second record. | Change an amount or two, as if a few days have passed. | With two records, the charts in the \"Past\" tab can show changes over time.",
+      "hints": {
+        "editor": {
+          "body": "Change an amount or two, then save the record.",
+          "speech": "Change an amount or two. | Then, save the record."
+        }
+      }
     },
     "past-tab": {
       "title": "The past",
@@ -30,46 +41,57 @@
     "past-charts": {
       "title": "Charts",
       "body": "Switch between Totals, Timeseries, Averages and Rates. Tap ⓘ under a chart for how to read it.",
-      "speech": "Each record adds a point to these charts. | Switch between Totals, Timeseries, Averages, and Rates. | The info button under each chart, explains how to read it."
+      "speech": "Each record adds a point to these charts. Switch between Totals, Timeseries, Averages, and Rates. | The info button under each chart, explains how to read it."
     },
     "records": {
       "title": "Your records",
       "body": "Tap a record to open it.",
-      "speech": "Here are all your records. | Tap one, to open it."
+      "speech": "Here are all your records. Tap one, to open it."
     },
     "record-edit": {
       "title": "Edit a record",
       "body": "This is that record as it was saved. Tap Edit to change it.",
-      "speech": "This is the record, just as it was saved. | To change it, tap Edit.",
+      "speech": "This is the record just as it was saved. To change it, tap Edit.",
       "hints": {
         "view": {
           "body": "This is that record as it was saved. Tap Edit to change it.",
-          "speech": "This is the record, just as it was saved. | To change it, tap Edit."
+          "speech": "This is the record just as it was saved. To change it, tap Edit."
         },
         "list": {
           "body": "Open a record again, then tap Edit.",
-          "speech": "Open a record again. | Then, tap Edit."
+          "speech": "Open a record again. Then, tap Edit."
         }
       }
     },
     "record-save": {
       "title": "Change it",
       "body": "Change an amount, the date or the time, then update it. Or close the editor to leave it as it was.",
-      "speech": "Change an amount, or the date and time. | Then, update the record. | Or, close the editor, to leave it as it was."
+      "speech": "Change an amount, or the date and time. | Then, update the record. Or, close the editor, to leave it as it was."
     },
     "future-tab": {
       "title": "The future",
       "body": "Future looks ahead from your latest record.",
-      "speech": "Now, the future. | It looks ahead, from your latest record. | Tap Future."
+      "speech": "Now, the future. It looks ahead, from your latest record. | Tap Future."
     },
     "projections": {
       "title": "Add two projections",
-      "body": "A projection is an amount you expect: pay, rent, card spending. Add two.",
-      "speech": "A projection is an amount you expect. | Like your pay, your rent, or your card spending. | Let's add two of them.",
+      "body": "A projection is an amount you expect: a paycheck, rent, card spending. Add two.",
+      "speech": "A projection is an amount you expect. Like your paycheck, your rent, or your card spending. | Let's add two of them.",
       "hints": {
         "editor": {
-          "body": "Name it, pick Recurring or One-time, set the amount and when, then save.",
-          "speech": "Give it a name. | Choose recurring, or one time. | Set the amount, and when it happens. | Then, save it."
+          "body": "Name it, pick Recurring or One-time, and set the amount and when. A paycheck is a positive amount, rent a negative one. Then save it.",
+          "speech": "Give it a name. Choose recurring, or one time. Set the amount, and when it happens. | An expected paycheck should be set as a positive amount. An expected rent should be set negative. | Then, save it."
+        }
+      }
+    },
+    "projections-more": {
+      "title": "One more",
+      "body": "That's one. Add one more.",
+      "speech": "That's one. Now, add one more.",
+      "hints": {
+        "editor": {
+          "body": "Name it, pick Recurring or One-time, and set the amount and when. A paycheck is a positive amount, rent a negative one. Then save it.",
+          "speech": "Give it a name. Choose recurring, or one time. Set the amount, and when it happens. | An expected paycheck should be set as a positive amount. An expected rent should be set negative. | Then, save it."
         }
       }
     },
@@ -80,18 +102,18 @@
       "hints": {
         "editor": {
           "body": "Tick your projections, then save.",
-          "speech": "Tick the projections you just made. | Then, save the forecast."
+          "speech": "Tick the projections you just made. Then, save the forecast."
         },
         "edit": {
           "body": "Tap Edit and tick your projections.",
-          "speech": "Tap Edit, | and tick your projections."
+          "speech": "Tap Edit, and tick your projections."
         }
       }
     },
     "end": {
       "title": "That’s the tour",
       "body": "The chart shows where things are heading, and it’s on Present too. Start the tour again any time from Help (?).",
-      "speech": "That's the tour! | The chart shows where things are heading, | and you'll find it on the Present tab too. | You can take this tour again, any time, from the Help button."
+      "speech": "That's the tour! The chart shows where things are heading, and you'll find it on the Present tab too. | You can take this tour again, any time, from the Help button."
     }
   },
   "openTab": {

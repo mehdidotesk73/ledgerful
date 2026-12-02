@@ -262,10 +262,13 @@ with `|` for a deliberate pause. Each script has a recorded MP3 in `public/tour-
 `<key>` = FNV-1a 64 of the voice settings + the script (`lib/voice/key.ts`, mirrored in
 `scripts/tour-voice.mjs`; `voice.test.ts` checks both agree via `voice-manifest.json`). So a changed
 script means a new clip, found by the app with no list to update. `scripts/tour-voice.mjs` (`npm run
-voice`) records missing clips with Piper (piper-tts 1.8, GPL, build-time only; its output isn't
-covered) and the LJSpeech voice (public domain), joining the `|` parts with 450 ms of silence and
-encoding 32 kbps mono MP3 in JS (lamejs, so no ffmpeg), and removes clips no script uses. Piper and
-the 114 MB model live in `.voice-cache/` (git-ignored). Clips are committed; the Netlify build plugin
+voice`) records missing clips with Kokoro-82M (Apache-2.0; run with kokoro-js in Node, q8 model,
+voice `af_heart`; its phonemizer is GPL espeak-ng, build-time only, and the audio isn't covered),
+joining the `|` parts with 450 ms of silence and encoding 48 kbps mono MP3 in JS (lamejs, so no
+ffmpeg), and removes clips no script uses. kokoro-js is not a dependency of the app: the script
+installs it into `.voice-cache/kokoro` (git-ignored, with `--onnxruntime-node-install-cuda=skip`) and
+fetches the 92 MB model with curl (Node's own fetch ignores the session proxy), only when a clip is
+missing. Clips are committed; the Netlify build plugin
 `netlify/plugins/tour-voice` only checks, and records any missing ones using `.voice-cache` from
 Netlify's build cache, never failing the deploy. In the app, `lib/voice/voice.ts` plays clips through
 one reused `<audio>` (the mode button's tap starts it, which phones require) with a mode in

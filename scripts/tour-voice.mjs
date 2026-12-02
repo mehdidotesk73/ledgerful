@@ -4,9 +4,10 @@
 // script gets a new clip; clips no script uses any more are removed.
 //
 // Normally every clip is already committed and this does nothing. When one is
-// missing it makes it with Piper (an open-source text-to-speech engine; run here
-// at build time only, never shipped) and the LJSpeech voice (public domain),
-// both kept in .voice-cache/ (git-ignored; Netlify keeps it in its build cache).
+// missing it records it with Kokoro (an open-source text-to-speech model, Apache-2.0,
+// run with kokoro-js at build time only, never shipped) in the "Heart" voice.
+// kokoro-js and the model are installed into .voice-cache/ only then (git-ignored;
+// Netlify keeps it in its build cache), so the app's own install stays light.
 //
 //   node scripts/tour-voice.mjs           make missing clips; on failure warn, exit 0
 //   node scripts/tour-voice.mjs --strict  same, but fail (for a session, before a commit)
@@ -14,21 +15,24 @@
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const TEXT = join(ROOT, 'src/features/tutorial/tour-text.json')
 const OUT = join(ROOT, 'public/tour-voice')
 const MANIFEST = join(ROOT, 'src/features/tutorial/voice-manifest.json')
 const CACHE = join(ROOT, '.voice-cache')
+const KOKORO = join(CACHE, 'kokoro')
 
 // Keep in step with src/lib/voice/key.ts (VOICE_TAG): changing any of it re-records every clip.
-const VOICE = 'en_US-ljspeech-high'
-const MODEL_URL = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/en_US-ljspeech-high'
+const KOKORO_JS = 'kokoro-js@1.2.1'
+const MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX'
+const MODEL_FILES = ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx']
+const VOICE = 'af_heart'
 const PAUSE_MS = 450 // a | in a script
-const LENGTH_SCALE = 1.08 // a little slower than Piper's default
-const KBPS = 32
-const VOICE_TAG = `${VOICE};pause=${PAUSE_MS};ls=${LENGTH_SCALE};mp3=${KBPS}`
+const SPEED = 1
+const KBPS = 48
+const VOICE_TAG = `kokoro-82m-q8:${VOICE};pause=${PAUSE_MS};speed=${SPEED};mp3=${KBPS}`
 
 const args = new Set(process.argv.slice(2))
 const strict = args.has('--strict')
@@ -55,57 +59,47 @@ function scripts() {
   return [...new Set(all.map((x) => x.trim()).filter(Boolean))]
 }
 
-// ---- Piper (only when a clip is missing)
-function piperBin() {
-  if (process.env.PIPER_BIN) return process.env.PIPER_BIN
-  const venv = join(CACHE, 'venv')
-  const bin = join(venv, 'bin', 'piper')
-  if (!existsSync(bin)) {
-    console.log('tour-voice: installing Piper into .voice-cache/venv …')
-    execFileSync('python3', ['-m', 'venv', venv], { stdio: 'inherit' })
-    execFileSync(join(venv, 'bin', 'pip'), ['install', '-q', 'piper-tts==1.8.0'], { stdio: 'inherit' })
+// ---- Kokoro (only when a clip is missing)
+async function kokoro() {
+  const pkg = join(KOKORO, 'node_modules', 'kokoro-js')
+  if (!existsSync(pkg)) {
+    console.log(`tour-voice: installing ${KOKORO_JS} into .voice-cache/kokoro …`)
+    mkdirSync(KOKORO, { recursive: true })
+    writeFileSync(join(KOKORO, 'package.json'), '{"private":true}\n')
+    // The CPU build of onnxruntime is enough; skip its CUDA download.
+    execFileSync('npm', ['install', '--no-audit', '--no-fund', '--prefix', KOKORO, KOKORO_JS, '--onnxruntime-node-install-cuda=skip'], { stdio: 'inherit' })
   }
-  return bin
-}
-function model() {
-  const onnx = join(CACHE, `${VOICE}.onnx`)
-  for (const [file, ext] of [[onnx, '.onnx'], [`${onnx}.json`, '.onnx.json']]) {
+  // The model, fetched with curl (it follows the proxy and redirects), then loaded from disk.
+  for (const f of MODEL_FILES) {
+    const file = join(KOKORO, 'models', MODEL, f)
     if (!existsSync(file)) {
-      console.log(`tour-voice: downloading ${VOICE}${ext} …`)
-      execFileSync('curl', ['-sSfL', '--retry', '3', '-o', file, `${MODEL_URL}${ext}`], { stdio: 'inherit' })
+      console.log(`tour-voice: downloading ${MODEL}/${f} …`)
+      mkdirSync(dirname(file), { recursive: true })
+      execFileSync('curl', ['-sSfL', '--retry', '3', '-o', file, `https://huggingface.co/${MODEL}/resolve/main/${f}`], { stdio: 'inherit' })
     }
   }
-  return onnx
+  const nm = join(KOKORO, 'node_modules')
+  const { env } = await import(pathToFileURL(join(nm, '@huggingface/transformers/dist/transformers.node.mjs')).href)
+  env.localModelPath = join(KOKORO, 'models') + '/'
+  env.allowRemoteModels = false
+  const { KokoroTTS } = await import(pathToFileURL(join(nm, 'kokoro-js/dist/kokoro.js')).href)
+  return KokoroTTS.from_pretrained(MODEL, { dtype: 'q8', device: 'cpu' })
 }
 
-/** The 16-bit mono samples of a WAV file. */
-function pcm(wav) {
-  let i = 12
-  while (i < wav.length - 8) {
-    const id = wav.toString('ascii', i, i + 4)
-    const size = wav.readUInt32LE(i + 4)
-    if (id === 'data') return new Int16Array(wav.buffer.slice(wav.byteOffset + i + 8, wav.byteOffset + i + 8 + size))
-    i += 8 + size + (size % 2)
-  }
-  throw new Error('no data chunk in WAV')
-}
-
-async function record(script, bin, onnx, rate) {
-  const tmp = join(CACHE, 'part.wav')
-  const silence = (ms) => new Int16Array(Math.round((rate * ms) / 1000))
-  const pieces = [silence(150)]
+/** Say each |-separated part, join them with silence, encode as mono MP3. */
+async function record(tts, script) {
   const parts = script.split('|').map((p) => p.trim()).filter(Boolean)
-  parts.forEach((part, n) => {
-    execFileSync(bin, ['-m', onnx, '--length-scale', String(LENGTH_SCALE), '-f', tmp], { input: part, stdio: ['pipe', 'ignore', 'pipe'] })
-    pieces.push(pcm(readFileSync(tmp)))
-    pieces.push(silence(n < parts.length - 1 ? PAUSE_MS : 250))
-  })
+  let rate = 24000
+  const pieces = []
+  for (const [n, part] of parts.entries()) {
+    const audio = await tts.generate(part, { voice: VOICE, speed: SPEED })
+    rate = audio.sampling_rate
+    pieces.push(audio.audio, new Float32Array(Math.round((rate * (n < parts.length - 1 ? PAUSE_MS : 250)) / 1000)))
+  }
+  pieces.unshift(new Float32Array(Math.round(rate * 0.15)))
   const samples = new Int16Array(pieces.reduce((n, p) => n + p.length, 0))
   let at = 0
-  for (const p of pieces) {
-    samples.set(p, at)
-    at += p.length
-  }
+  for (const p of pieces) for (const v of p) samples[at++] = Math.max(-32768, Math.min(32767, Math.round(v * 32767)))
   const { Mp3Encoder } = await import('@breezystack/lamejs')
   const enc = new Mp3Encoder(1, rate, KBPS)
   const chunks = []
@@ -133,11 +127,9 @@ async function main() {
     }
     if (toRecord.length) {
       console.log(`tour-voice: recording ${toRecord.length} clip(s)`)
-      const bin = piperBin()
-      const onnx = model()
-      const rate = JSON.parse(readFileSync(`${onnx}.json`, 'utf8')).audio.sample_rate
+      const tts = await kokoro()
       for (const c of toRecord) {
-        const mp3 = await record(c.script, bin, onnx, rate)
+        const mp3 = await record(tts, c.script)
         writeFileSync(join(OUT, `${c.key}.mp3`), mp3)
         writeFileSync(join(CACHE, 'clips', `${c.key}.mp3`), mp3)
         console.log(`  ${c.key}  ${(mp3.length / 1024).toFixed(0)} KB  ${c.script.slice(0, 60)}`)
@@ -154,6 +146,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.warn(`tour-voice: couldn't make the voice clips (${e.message}). The tour still works; steps without a clip are silent.`)
+  console.warn(`tour-voice: couldn't make the voice clips (${String(e?.message ?? e).slice(0, 300)}). The tour still works; steps without a clip are silent.`)
   process.exit(strict ? 1 : 0)
 })

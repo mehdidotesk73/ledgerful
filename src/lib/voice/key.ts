@@ -3,7 +3,7 @@
 // two agree for every clip in the manifest it writes.
 
 /** Keep in step with VOICE_TAG in scripts/tour-voice.mjs. */
-export const VOICE_TAG = 'en_US-ljspeech-high;pause=450;ls=1.08;mp3=32'
+export const VOICE_TAG = 'kokoro-82m-q8:af_heart;pause=450;speed=1;mp3=48'
 
 /** FNV-1a, 64-bit, as 16 hex digits, of the voice tag and the script. */
 export function voiceKey(script: string, tag = VOICE_TAG): string {
