@@ -147,6 +147,14 @@ whatever they're actually asking about.
   and never send real users a preview URL.
 - **`.github/workflows/ci.yml` only runs the build check on PRs** — it doesn't deploy anything. Its
   sole job is the `build` status check the branch ruleset requires (see Build & verify).
+- **When CI or a preview doesn't start, check GitHub's status first.** Signs it's GitHub, not the
+  repo: pushes or a reopened PR start no `build` run, a run sits in "Queued" and can't be cancelled,
+  Netlify's preview stays on an older commit, the PR list shows 0 open while the tab says 1. Read
+  `https://www.githubstatus.com/api/v2/summary.json` (works when `www.githubstatus.com` is in the
+  session environment's allowed domains; otherwise ask the user to look at githubstatus.com, where
+  they get incident alerts). During an incident, don't push, reopen or re-run to "kick" CI: wait,
+  and check again later. A run started by hand (Actions → CI → Run workflow) passes but doesn't
+  satisfy the PR's required check.
 - **`package-lock.json` is committed and must stay that way** — CI runs
   `npm ci`, which fails outright without a lockfile in sync with
   `package.json`. Commit the lockfile whenever you change dependencies.

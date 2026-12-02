@@ -212,6 +212,13 @@ month. With plain amounts, the forecast total on any day is on the Future chart.
   (Chromium keeps capture through the move, so it never showed here). Now the drag listens at the
   window (`followPointer`), filtered by pointer id, and ends on up, cancel, blur or the page hiding.
 
+- **A GitHub Actions / webhooks incident looked like a broken PR (2026-12-02).** After one good run,
+  pushes and two reopens of PR #38 started no `build` check, a re-run sat in "Queued" (cancel: "has
+  not yet queued"), Netlify's preview stayed on the old commit and the PR list showed 0 open. A run
+  started by hand passed but didn't count for the required check, and a fresh branch and PR (#39) was
+  stuck the same way. Nothing in the repo was wrong: githubstatus.com showed Actions in major outage
+  and webhooks / pull requests degraded. Check there first (see CLAUDE.md, Deploys).
+
 ## Patterns Worth Reusing
 
 - **Signaling through a polled mailbox needs offers that can be retired.** A note outlives the
