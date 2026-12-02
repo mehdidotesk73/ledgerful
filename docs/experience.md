@@ -436,6 +436,17 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.27.0 — 2026-12-02
+- **Added:** a guided tour (`features/tutorial/`). Seven parts: save a record, the balance sheet,
+  Past and its charts, open and edit a record, Future, add two projections, put them in a forecast.
+  A ring with a rotating gradient border (conic gradient on an animated `@property`, masked to a
+  border, no pointer events) follows the part to look at; a small dialog at the top right says what
+  to do, and folds into a floating "N of 7" button with the same ring. The ring lives in page
+  coordinates, so it scrolls with its target instead of trailing it (a fixed ring moved every frame,
+  with a 0.2s transition, lagged visibly on the phone). A pinch zoom on iPhone still shifted it, so
+  it's measured against a marker at the page's top left instead of adding the scroll. Steps that ask for something move on when it happens. Starts on the
+  first Get started; Help → Take the tour starts it again; Exit tutorial or ✕ leaves it.
+
 ### v0.26.0 — 2026-12-02
 - **Changed:** forecasts are optional. The last one can be deleted, and a new install starts with none
   (no default "Everything" is made). Future then says so and offers New; the projection library still

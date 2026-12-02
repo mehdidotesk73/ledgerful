@@ -69,7 +69,7 @@ const exportNudge = computed(() => {
         </div>
         <ForecastPeek />
       </div>
-      <button class="btn btn-sm btn-prominent btn-fill new-bar" @click="openNew">+ New record</button>
+      <button class="btn btn-sm btn-prominent btn-fill new-bar" data-tour="new-record" @click="openNew">+ New record</button>
       <BalanceSheet :record="latest" editable @edit="openEdit" />
     </template>
 
@@ -77,7 +77,7 @@ const exportNudge = computed(() => {
     <section v-else class="card empty">
       <SectionHead title="Balance sheet" info-label="What is a record?">
         <template #action>
-          <button class="btn btn-sm btn-prominent" @click="openNew">+ New record</button>
+          <button class="btn btn-sm btn-prominent" data-tour="new-record" @click="openNew">+ New record</button>
         </template>
         <template #info>
           <p>

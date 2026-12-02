@@ -11,7 +11,8 @@ Your latest record is your live position. Earlier records become your history, w
 - **Past**: how net equity, assets and liabilities have moved across all your records.
 - **Present**: your latest balance sheet, and the button to save a new record.
 - **Future**: forecasts of where your money is heading, built from projections you type in: recurring amounts (every N days, weeks, months or years) and one-time amounts. Forecast everything, or just the lines you pick, like checking and cards.
-- **Menu** (☰, top left) → **Records** → **Export** / **Import**: back up as a zip file or copy everything to the clipboard; restore from either.
+- **Menu** (☰, top left) → **Data** → **Export** / **Import**: back up as a zip file or copy everything to the clipboard; restore from either.
+- **The tour** starts after **Get started** the first time you open the app. It points at one thing at a time with a glowing border and a short note at the top right: save a record, read your balance sheet, look through Past, open and edit a record, then add two projections and put them in a forecast. Most steps move on by themselves once you've done what they point at; **Next** moves on from the ones that only show something, and **Skip** passes one by. Fold the note into a small button (the arrow-in-a-square at its top) to see what's under it; tap the button to open it again. Leave with **Exit tutorial** or ✕, and start it again from Help (?) → **Take the tour**.
 
 ## Where is my data?
 

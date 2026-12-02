@@ -205,6 +205,9 @@ src/
     StatCard.vue           minimal figure card: optional title, the label (the figure, large), description in a right column; toggleable
     WelcomeScreen.vue      landing / welcome: what the app is + data privacy; first open, and ☰ → About
     ProjectFromPast        (in features/tracker) the Past → linked projection panel
+  features/tutorial/
+    useTutorial.ts         the tour's steps (targets by data-tour attribute, done checks) + the open step
+    TutorialGuide.vue      the rotating-gradient ring + the top-right step dialog; started by Get started and Help → Take the tour
 .claude/skills/
   finish-setup/SKILL.md    scaffold personalization + one-time hosting setup
   ship-feature/SKILL.md    the change loop: branch → build → PR → links → doc gate
@@ -245,6 +248,9 @@ package-lock.json              committed — CI runs `npm ci` and needs it
 - **Projections are a guide, not advice.** Keep that wording in the UI.
 - **Never commit personal figures** (balances, pay) — they're entered in the app.
 - **Mobile-first:** the user is on a phone. Keep controls tappable.
+- **The tour points at `data-tour="…"` attributes** (`features/tutorial/useTutorial.ts`). Moving or
+  renaming a button the tour uses means keeping its `data-tour`; a new step adds one where the element
+  is rendered.
 - **Section headers:** a card section starts with `SectionHead` (title · ⓘ · action on the right). The
   explanation goes in its `info` slot as short `<p>` paragraphs, hidden until ⓘ is tapped; an empty state shows only a short
   "No … yet." line. Used by Present's Balance sheet, Past's Records, Future's Forecasts and Projections.

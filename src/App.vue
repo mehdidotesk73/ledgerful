@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { browser, windowReport } from './lib/install'
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import HelpModal from './components/HelpModal.vue'
 import InstallHint from './components/InstallHint.vue'
 import { debugState, logDebug, logAsText } from './debug'
@@ -12,6 +12,8 @@ import { loadTracker, reloadTracker, useTracker } from './features/tracker/useTr
 import { CircleHelp, History, Menu, TrendingUp, Wallet } from '@lucide/vue'
 import SideMenu from './components/SideMenu.vue'
 import WelcomeScreen from './components/WelcomeScreen.vue'
+import TutorialGuide from './features/tutorial/TutorialGuide.vue'
+import { tab as tourTab, useTutorial } from './features/tutorial/useTutorial'
 import TapTip from './components/TapTip.vue'
 import TodayView from './features/tracker/TodayView.vue'
 import FutureView from './features/tracker/FutureView.vue'
@@ -86,7 +88,10 @@ function seenWelcome(): boolean {
   }
 }
 const welcome = ref<{ first: boolean } | null>(seenWelcome() ? null : { first: true })
+const tour = useTutorial()
 function closeWelcome() {
+  // Get started on the first open starts the tour.
+  if (welcome.value?.first) tour.start()
   welcome.value = null
   try {
     localStorage.setItem(WELCOMED_KEY, '1')
@@ -106,6 +111,8 @@ const whereLabel = computed(() => (store.health.installed ? 'App' : 'Tab'))
 const statusLabel = computed(() => `${saveNote.value ? `${saveNote.value}. ` : ''}Running as ${store.health.installed ? 'the installed app' : `a ${browser.name} tab`}${syncState.status === 'connected' ? ', syncing' : ''}. Tap for details`)
 
 const tab = ref<Tab>(initialTab())
+// The tour follows the open tab (its steps say which tab they happen on).
+watch(tab, (t) => (tourTab.value = t), { immediate: true })
 /** Where the selected pill sits (0–2), and which way the page content slides in. */
 const tabIndex = computed(() => TABS.findIndex((x) => x.id === tab.value))
 const tabDir = ref<'fwd' | 'back'>('fwd')
@@ -214,6 +221,7 @@ function openHelp() {
           :key="t.id"
           :class="{ on: tab === t.id }"
           :aria-current="tab === t.id ? 'page' : undefined"
+          :data-tour="`tab-${t.id}`"
           @click="go(t.id)"
         >
           <component :is="t.icon" class="tab-ic" aria-hidden="true" />{{ t.label }}
@@ -330,7 +338,8 @@ function openHelp() {
     <WelcomeScreen v-if="welcome" :first="welcome.first" @close="closeWelcome" />
     <BackupModal v-if="transfer" :key="transfer" :section="transfer" @close="transfer = null" />
     <SyncModal v-if="showSync" @close="showSync = false" />
-    <HelpModal :open="showHelp" :initial-doc="helpDoc" @close="showHelp = false" />
+    <HelpModal :open="showHelp" :initial-doc="helpDoc" @close="showHelp = false" @tour="showHelp = false; tour.start()" />
+    <TutorialGuide v-if="loaded" />
   </main>
 </template>
 
