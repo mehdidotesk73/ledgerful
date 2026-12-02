@@ -18,8 +18,15 @@
 // The speaker button cycles Text → Text + voice → Voice. With voice on, each new
 // line (a step, a hint, "open Past to carry on") plays its recorded clip
 // (lib/voice); Voice keeps the dialog folded into the button.
+//
+// While a line plays, the app is locked: a see-through pause sign in the middle of
+// the screen takes every tap (tapping the sign stops the line), so nobody clicks ahead
+// of what is being said; the tour's own controls stay on top and usable. When the
+// line ends, the sign turns into a play sign and fades away. Folded, a step that
+// moves on with Next (not by doing something) shows a small Next under the
+// floating button once its line has been heard.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AudioLines, Route, SquareArrowUpRightEnter, Volume2, VolumeOff, X } from '@lucide/vue'
+import { AudioLines, Pause, Play, Route, SquareArrowUpRightEnter, Volume2, VolumeOff, X } from '@lucide/vue'
 import { VOICE_MODES, type VoiceMode, say, setVoiceMode, speaking, stop, voiceMode } from '../../lib/voice/voice'
 import { STEPS, TOUR_PARTS, type TourWords, openTabWords, tab, useTutorial } from './useTutorial'
 
@@ -128,13 +135,48 @@ const words = computed<TourWords>(() => {
 const body = computed(() => words.value.body)
 
 // ---- voice: each new line is spoken while voice is on; leaving the tour stops it.
+/** Has the line now on screen been heard to the end (or isn't spoken at all)? */
+const lineHeard = ref(true)
+function speakLine(line: string) {
+  lineHeard.value = voiceMode.value === 'text' || !line
+  if (lineHeard.value) return
+  void say(line).then((ok) => {
+    if (!ok) lineHeard.value = true // no clip, or the browser blocked it
+  })
+}
 watch(
   () => (active.value ? words.value.speech : ''),
   (line) => {
     if (!line) stop()
-    else if (voiceMode.value !== 'text') void say(line)
+    speakLine(line)
   },
 )
+
+// ---- the lock while a line plays: pause sign, then a play sign fading out
+const lock = ref<'off' | 'pause' | 'play'>('off')
+let fadeTimer = 0
+watch(speaking, (now, was) => {
+  clearTimeout(fadeTimer)
+  if (now) lock.value = 'pause'
+  else if (was) {
+    lineHeard.value = true
+    lock.value = 'play'
+    fadeTimer = window.setTimeout(() => (lock.value = 'off'), 900)
+  }
+})
+watch(active, (on) => {
+  if (!on) {
+    clearTimeout(fadeTimer)
+    lock.value = 'off'
+  }
+})
+
+/** Folded, on a step you move on from yourself: Next (Start / Done) under the button once the line is heard. */
+const quickNext = computed(() => !!step.value && !step.value.done && !speaking.value && lineHeard.value)
+function onQuickNext() {
+  if (isLast.value) leave()
+  else next()
+}
 const MODE_LABEL: Record<VoiceMode, string> = { text: 'Text only', both: 'Text and voice', voice: 'Voice only' }
 const nextMode = computed(() => VOICE_MODES[(VOICE_MODES.indexOf(voiceMode.value) + 1) % VOICE_MODES.length])
 /** Tap: the next mode. Turning voice on speaks the line now (the tap is what lets a phone play sound). */
@@ -142,7 +184,8 @@ function cycleVoice() {
   const m = nextMode.value
   setVoiceMode(m)
   folded.value = m === 'voice'
-  if (m !== 'text') void say(words.value.speech)
+  if (m === 'text') lineHeard.value = true
+  else speakLine(words.value.speech)
 }
 function leave() {
   stop()
@@ -163,12 +206,29 @@ const isLast = computed(() => index.value === STEPS.length - 1)
         :style="{ top: `${ring.top}px`, left: `${ring.left}px`, width: `${ring.width}px`, height: `${ring.height}px`, borderRadius: ring.radius }"
       ></div>
 
+      <!-- while a line plays: the app takes no taps; tap the sign to stop the line -->
+      <Transition name="tour-lock">
+        <div v-if="lock !== 'off'" class="tour-lock" :class="lock">
+          <span class="sign" role="button" :aria-label="lock === 'pause' ? 'Playing the tour step. Tap to stop it' : 'Finished'" @click="lock === 'pause' && stop()">
+            <Pause v-if="lock === 'pause'" aria-hidden="true" />
+            <Play v-else aria-hidden="true" />
+          </span>
+        </div>
+      </Transition>
+
       <!-- folded: a floating button with the same ring; tap to open the step again -->
-      <button v-if="folded" class="tour-fab" :aria-label="`Show the tour step: ${step.title}`" @click="folded = false">
-        <AudioLines v-if="voiceMode === 'voice'" :class="{ talking: speaking }" aria-hidden="true" />
-        <Route v-else aria-hidden="true" />
-        <span v-if="step.part">{{ step.part }} of {{ TOUR_PARTS }}</span>
-      </button>
+      <div v-if="folded" class="tour-float">
+        <button class="tour-fab" :aria-label="`Show the tour step: ${step.title}`" @click="folded = false">
+          <AudioLines v-if="voiceMode === 'voice'" :class="{ talking: speaking }" aria-hidden="true" />
+          <Route v-else aria-hidden="true" />
+          <span v-if="step.part">{{ step.part }} of {{ TOUR_PARTS }}</span>
+        </button>
+        <Transition name="tour-quick">
+          <button v-if="quickNext" class="btn btn-sm btn-pill btn-prominent quick-next" @click="onQuickNext">
+            {{ isFirst ? 'Start' : isLast ? 'Done' : 'Next' }}
+          </button>
+        </Transition>
+      </div>
 
       <section v-else ref="box" class="tour-box" :class="{ bottom: atBottom }" role="dialog" aria-live="polite" :aria-label="`Tour: ${step.title}`">
         <header class="head">
@@ -266,11 +326,91 @@ const isLast = computed(() => index.value === STEPS.length - 1)
 }
 
 /* The folded dialog: a pill at the top right with the same rotating ring as its border. */
-.tour-fab {
+.tour-float {
   position: fixed;
   z-index: 151;
   top: calc(env(safe-area-inset-top, 0px) + 64px);
   right: max(0.75rem, env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+.quick-next {
+  box-shadow: var(--shadow);
+}
+
+.tour-quick-enter-active,
+.tour-quick-leave-active {
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+
+.tour-quick-enter-from,
+.tour-quick-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* The lock while a line plays: the whole screen takes the taps, under the tour's own controls. */
+.tour-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 149;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  touch-action: none;
+}
+
+.tour-lock.play {
+  pointer-events: none; /* finished: fading away, taps go through */
+}
+
+.tour-lock .sign {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+  color: color-mix(in srgb, var(--ink) 70%, transparent);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  cursor: pointer;
+}
+
+.tour-lock .sign svg {
+  width: 36px;
+  height: 36px;
+}
+
+.tour-lock.play .sign {
+  animation: tour-play-out 0.9s ease forwards;
+}
+
+@keyframes tour-play-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+
+.tour-lock-enter-active {
+  transition: opacity 0.2s ease;
+}
+
+.tour-lock-enter-from {
+  opacity: 0;
+}
+
+.tour-fab {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;

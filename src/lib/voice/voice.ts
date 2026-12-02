@@ -38,12 +38,17 @@ export function setVoiceMode(m: VoiceMode) {
 }
 
 let audio: HTMLAudioElement | null = null
+/** Swapping one line for the next: the old clip's pause isn't "finished speaking". */
+let replacing = false
 function player(): HTMLAudioElement {
   if (!audio) {
     audio = new Audio()
     audio.preload = 'auto'
     audio.addEventListener('playing', () => (speaking.value = true))
-    for (const e of ['ended', 'pause', 'error']) audio.addEventListener(e, () => (speaking.value = false))
+    audio.addEventListener('pause', () => {
+      if (!replacing) speaking.value = false
+    })
+    for (const e of ['ended', 'error']) audio.addEventListener(e, () => (speaking.value = false))
   }
   return audio
 }
@@ -56,6 +61,7 @@ export async function say(script: string): Promise<boolean> {
   const text = script.trim()
   if (!text) return false
   const a = player()
+  replacing = speaking.value
   a.pause()
   a.src = clipUrl(text)
   try {
@@ -64,6 +70,8 @@ export async function say(script: string): Promise<boolean> {
   } catch {
     speaking.value = false
     return false
+  } finally {
+    replacing = false
   }
 }
 

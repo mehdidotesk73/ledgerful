@@ -272,7 +272,12 @@ missing. Clips are committed; the Netlify build plugin
 `netlify/plugins/tour-voice` only checks, and records any missing ones using `.voice-cache` from
 Netlify's build cache, never failing the deploy. In the app, `lib/voice/voice.ts` plays clips through
 one reused `<audio>` (the mode button's tap starts it, which phones require) with a mode in
-localStorage `pocket-master:voice`: text / both / voice (voice keeps the note folded). Clips are
+localStorage `pocket-master:voice`: text / both / voice (voice keeps the note folded). While a line plays
+(`speaking`), `TutorialGuide` puts a full-screen lock (z 149, under the ring and the tour's own controls)
+with a translucent pause sign that takes every tap; tapping the sign stops the line. When it ends, the
+sign becomes a play sign fading out (0.9 s) and taps go through again. Folded, a step without `done`
+shows a small Next (Start / Done) under the floating button once its line is heard (`lineHeard`).
+Replacing a playing line doesn't count as finishing it (`replacing` in voice.ts). Clips are
 precached (`globPatterns` includes mp3). It's the place to add a live engine (speak any text on the
 device) and listening later, behind `say()`.
 Explanations (each Past chart's note, the linked-amount note) sit behind `components/InfoTip.vue`, an ⓘ

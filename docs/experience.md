@@ -450,6 +450,12 @@ on focus, and reject more than two decimals instead of rounding them away.
 - **Also:** the tour gained a part (8): a second record before Past, so its charts have a line to
   draw (passed over, forward and back, with two records already; a step's `skip`), and adding
   projections is two steps, so the second says "That's one. Now, add one more." 
+- **Added:** while a line plays the app takes no taps (a pause sign in the middle; tap it to stop the
+  line), so a hurried user can't click ahead of the voice; it fades to a play sign when done. Folded,
+  a look-only step gets a small Next under the floating button once its line ends.
+- **Testing gotcha:** Playwright's `locator.innerText()` waits up to 30 s for the element, so a "state
+  snapshot" read the lock now and the Next button ~14 s later, after the clip ended. Read state in one
+  `page.evaluate` instead.
 - **Network:** Hugging Face serves models from `huggingface.co` but the bytes from a CDN host by
   redirect (`us.aws.cdn.hf.co` here); a session needs both allowed. `www.huggingface.co` isn't used.
   Node's fetch doesn't use the session proxy (it resolved the CDN host itself and failed), so the
