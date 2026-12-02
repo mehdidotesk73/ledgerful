@@ -12,6 +12,13 @@
 //   node scripts/tour-voice.mjs           make missing clips; on failure warn, exit 0
 //   node scripts/tour-voice.mjs --strict  same, but fail (for a session, before a commit)
 //   node scripts/tour-voice.mjs --check   only list what's missing
+//   node scripts/tour-voice.mjs --sample "text" out.mp3   record one line to listen to (not saved as a clip)
+//
+// Pronunciation: Kokoro guesses how to say a word from the text, and gets some
+// wrong (live as in "a live show", project as the noun). In a script, write
+// [word](/IPA/) to say a word exactly that way, e.g. "Your records [live](/lˈɪv/)
+// only here." The brackets aren't read out; the IPA is what Kokoro's phonemizer
+// (espeak, en-us) would write, so copy its style.
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -86,13 +93,58 @@ async function kokoro() {
   return KokoroTTS.from_pretrained(MODEL, { dtype: 'q8', device: 'cpu' })
 }
 
+// [word](/IPA/): a word said exactly as written in IPA.
+const SAY_AS = /\[([^\]]+)\]\(\/([^/]+)\/\)/g
+
+/**
+ * A part with [word](/IPA/) in it: phonemize the plain text the way kokoro-js does
+ * (espeak via its phonemizer, punctuation kept, the same clean-ups), with the given
+ * IPA put in for the marked words.
+ */
+async function phonemes(text) {
+  const { phonemize } = await import(pathToFileURL(join(KOKORO, 'node_modules/phonemizer/dist/phonemizer.js')).href)
+  const PUNCT = /(\s*[;:,.!?¡¿—…"«»“”(){}[\]]+\s*)+/g
+  const plain = async (t) => {
+    const out = []
+    let at = 0
+    for (const m of t.matchAll(PUNCT)) {
+      if (m.index > at) out.push((await phonemize(t.slice(at, m.index), 'en-us')).join(' '))
+      out.push(m[0])
+      at = m.index + m[0].length
+    }
+    if (at < t.length) out.push((await phonemize(t.slice(at), 'en-us')).join(' '))
+    return out.join('')
+  }
+  let ph = ''
+  let at = 0
+  for (const m of text.matchAll(SAY_AS)) {
+    ph += await plain(text.slice(at, m.index))
+    ph += m[2]
+    at = m.index + m[0].length
+  }
+  ph += await plain(text.slice(at))
+  return ph
+    .replace(/ʲ/g, 'j')
+    .replace(/r/g, 'ɹ')
+    .replace(/x/g, 'k')
+    .replace(/ɬ/g, 'l')
+    .replace(/(?<=[a-zɹː])(?=hˈʌndɹɪd)/g, ' ')
+    .replace(/ z(?=[;:,.!?¡¿—…"«»“” ]|$)/g, 'z')
+    .replace(/(?<=nˈaɪn)ti(?!ː)/g, 'di')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 /** Say each |-separated part, join them with silence, encode as mono MP3. */
 async function record(tts, script) {
   const parts = script.split('|').map((p) => p.trim()).filter(Boolean)
   let rate = 24000
   const pieces = []
   for (const [n, part] of parts.entries()) {
-    const audio = await tts.generate(part, { voice: VOICE, speed: SPEED })
+    SAY_AS.lastIndex = 0
+    const audio = SAY_AS.test(part)
+      ? await tts.generate_from_ids(tts.tokenizer(await phonemes(part), { truncation: true }).input_ids, { voice: VOICE, speed: SPEED })
+      : await tts.generate(part, { voice: VOICE, speed: SPEED })
     rate = audio.sampling_rate
     pieces.push(audio.audio, new Float32Array(Math.round((rate * (n < parts.length - 1 ? PAUSE_MS : 250)) / 1000)))
   }
@@ -109,6 +161,12 @@ async function record(tts, script) {
 }
 
 async function main() {
+  if (args.has('--sample')) {
+    const [text, out] = process.argv.slice(process.argv.indexOf('--sample') + 1)
+    writeFileSync(out, await record(await kokoro(), text))
+    console.log(`tour-voice: sample written to ${out}`)
+    return
+  }
   const list = scripts().map((s) => ({ script: s, key: voiceKey(s) }))
   mkdirSync(OUT, { recursive: true })
   const missing = list.filter((c) => !existsSync(join(OUT, `${c.key}.mp3`)))
