@@ -20,6 +20,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { GripVertical, ListTree } from '@lucide/vue'
 import { type BalanceRecord, type RecordLine, type TemplateLine, newId, sheet } from '../../lib/finance'
+import { followPointer } from '../../lib/followPointer'
 import { evalFormula, isFormula } from '../../lib/formula'
 import { fmtDateTime, fmtMoney, isLocalDateTime, nowLocal, parseMoney } from '../../lib/money'
 import { type LineItem, categoryTotals, itemsGap } from '../../lib/itemize'
@@ -229,16 +230,19 @@ function setRowEl(id: string, el: unknown) {
 }
 const heightOf = (id: string) => rowEls.get(id)?.getBoundingClientRect().height ?? 44
 
+let stopFollowing: (() => void) | null = null
+onBeforeUnmount(() => stopFollowing?.())
 function onGripDown(e: PointerEvent, id: string) {
+  if (drag.id) return
   e.preventDefault()
-  ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
   ;(document.activeElement as HTMLElement | null)?.blur?.()
   Object.assign(drag, { id, pointerId: e.pointerId, startY: e.clientY, dy: 0 })
   touched.value = true
+  stopFollowing = followPointer(e, onGripMove, onGripUp)
 }
 
 function onGripMove(e: PointerEvent) {
-  if (!drag.id || e.pointerId !== drag.pointerId) return
+  if (!drag.id) return
   drag.dy = e.clientY - drag.startY
   let i = rows.findIndex((r) => r.id === drag.id)
   // Downwards: gap above = dy, covered part of the next row = dy, visible = h − dy.
@@ -261,8 +265,8 @@ function onGripMove(e: PointerEvent) {
   }
 }
 
-function onGripUp(e: PointerEvent) {
-  if (e.pointerId !== drag.pointerId) return
+function onGripUp() {
+  stopFollowing = null
   Object.assign(drag, { id: '', pointerId: -1, dy: 0 })
 }
 
@@ -419,9 +423,6 @@ onBeforeUnmount(() => {
               class="grip"
               :aria-label="`Move ${r.name || 'row'} (drag, or use the arrow keys)`"
               @pointerdown="onGripDown($event, r.id)"
-              @pointermove="onGripMove"
-              @pointerup="onGripUp"
-              @pointercancel="onGripUp"
               @keydown="onGripKey($event, r.id)"
             >
               <GripVertical class="grip-ic" aria-hidden="true" />
@@ -665,6 +666,7 @@ onBeforeUnmount(() => {
   touch-action: none; /* the drag, not the page scroll, gets the touch */
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none; /* a long press on the grip is a drag, not a callout */
 }
 
 .dragging .grip {

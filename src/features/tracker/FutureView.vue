@@ -7,9 +7,10 @@
 //     projections, days ahead); Duplicate picks the same projections ("… copy")
 //   - a projection row / + Add → ProjectionPanel (type, fields, Add to forecasts)
 // New things are drafts until saved: Cancel leaves nothing behind.
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import { Copy, GripVertical, Link2, Pencil, Pin, Plus } from '@lucide/vue'
 import { type ProjectionFile, type ProjectionItem, defaultProjection, newId } from '../../lib/finance'
+import { followPointer } from '../../lib/followPointer'
 import { resolveForecast } from '../../lib/library'
 import { today } from '../../lib/money'
 import ForecastCard from './ForecastCard.vue'
@@ -160,16 +161,18 @@ async function saveOrder(ids: string[]) {
   if (ids.join() === library.value.map((i) => i.id).join()) return
   await reorderItems(ids)
 }
+let stopFollowing: (() => void) | null = null
+onBeforeUnmount(() => stopFollowing?.())
 function onGripDown(e: PointerEvent, id: string) {
-  if (!canReorder.value) return
+  if (!canReorder.value || drag.id) return
   e.preventDefault()
-  ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
   dragOrder.value = library.value.map((i) => i.id)
   Object.assign(drag, { id, pointerId: e.pointerId, startY: e.clientY, dy: 0 })
+  stopFollowing = followPointer(e, onGripMove, onGripUp)
 }
 function onGripMove(e: PointerEvent) {
   const order = dragOrder.value
-  if (!drag.id || !order || e.pointerId !== drag.pointerId) return
+  if (!drag.id || !order) return
   drag.dy = e.clientY - drag.startY
   let i = order.indexOf(drag.id)
   while (drag.dy > 0 && i < order.length - 1) {
@@ -189,8 +192,8 @@ function onGripMove(e: PointerEvent) {
     drag.dy += h
   }
 }
-async function onGripUp(e: PointerEvent) {
-  if (e.pointerId !== drag.pointerId) return
+async function onGripUp() {
+  stopFollowing = null
   const order = dragOrder.value
   Object.assign(drag, { id: '', pointerId: -1, dy: 0 })
   if (order) await saveOrder([...order])
@@ -295,9 +298,6 @@ const rows = computed(() =>
             :disabled="!canReorder"
             :aria-label="`Move ${r.item.name || 'projection'} (drag, or use the arrow keys)`"
             @pointerdown="onGripDown($event, r.item.id)"
-            @pointermove="onGripMove"
-            @pointerup="onGripUp"
-            @pointercancel="onGripUp"
             @keydown="onGripKey($event, r.item.id)"
           >
             <GripVertical class="grip-ic" aria-hidden="true" />
@@ -463,6 +463,7 @@ const rows = computed(() =>
   touch-action: none; /* the drag, not the page scroll, gets the touch */
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none; /* a long press on the grip is a drag, not a callout */
 }
 
 .grip:disabled {

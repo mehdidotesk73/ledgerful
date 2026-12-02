@@ -84,6 +84,8 @@ const how = computed(() => (rec.value?.link ? describeMeasure(rec.value.link, me
 // ---- readback: the projection as a sentence, plus what it adds up to
 const said = computed(() => (props.result ? readBack(locked.value == null ? item.value : { ...item.value, amount: locked.value }, props.result) : null))
 const showMore = ref(false)
+/** Something to show on a tap: the total (recurring) or a warning. */
+const hasMore = computed(() => !!said.value && (!!said.value.total || said.value.warnings.length > 0))
 
 // ---- save / remove
 const confirmRemove = ref(false)
@@ -200,14 +202,20 @@ function save() {
 
     <!-- The readback: one sentence, tap for the rest. -->
     <template v-if="said" #summary>
-      <button type="button" class="readback" :class="[said.tone, { open: showMore }]" :aria-expanded="showMore" @click="showMore = !showMore">
+      <button
+        type="button"
+        class="readback"
+        :class="[said.tone, { open: showMore && hasMore, still: !hasMore }]"
+        :aria-expanded="hasMore ? showMore : undefined"
+        @click="showMore = !showMore"
+      >
         <span class="sentence">{{ said.sentence }}</span>
-        <span class="more">
+        <span v-if="hasMore" class="more">
           <span v-if="said.warnings.length && !showMore" class="warn-pill">{{ said.warnings.length }} to check</span>
           <ChevronDown class="chev" aria-hidden="true" />
         </span>
-        <span v-if="showMore" class="details">
-          <span class="small">{{ said.total }}</span>
+        <span v-if="showMore && hasMore" class="details">
+          <span v-if="said.total" class="small">{{ said.total }}</span>
           <span v-for="w in said.warnings" :key="w" class="small warn-line">{{ w }}</span>
         </span>
       </button>
@@ -379,6 +387,15 @@ function save() {
   color: var(--ink);
   text-align: left;
   font: inherit;
+}
+
+.readback.still {
+  cursor: default;
+}
+
+/* nothing to open: the whole sentence shows */
+.readback.still .sentence {
+  white-space: normal;
 }
 
 .readback .sentence {
