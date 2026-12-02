@@ -259,7 +259,8 @@ package-lock.json              committed — CI runs `npm ci` and needs it
   it at build time instead.
 - **The tour points at `data-tour="…"` attributes** (`features/tutorial/useTutorial.ts`). Moving or
   renaming a button the tour uses means keeping its `data-tour`; a new step adds one where the element
-  is rendered.
+  is rendered. Buttons that move the user on (Save, Cancel, tabs, New record, Edit…) also carry
+  `data-tour-hold`, so they wait while a tour line is being read.
 - **Section headers:** a card section starts with `SectionHead` (title · ⓘ · action on the right). The
   explanation goes in its `info` slot as short `<p>` paragraphs, hidden until ⓘ is tapped; an empty state shows only a short
   "No … yet." line. Used by Present's Balance sheet, Past's Records, Future's Forecasts and Projections.

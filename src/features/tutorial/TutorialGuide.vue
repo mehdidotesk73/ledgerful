@@ -19,14 +19,16 @@
 // line (a step, a hint, "open Past to carry on") plays its recorded clip
 // (lib/voice); Voice keeps the dialog folded into the button.
 //
-// While a line plays, the app is locked: a see-through pause sign in the middle of
-// the screen takes every tap (tapping the sign stops the line), so nobody clicks ahead
-// of what is being said; the tour's own controls stay on top and usable. When the
-// line ends, the sign turns into a play sign and fades away. Folded, a step that
+// While a line plays, the tour holds the user's focus: everything but the part it's
+// about (the step's `focus`, else the ring's target) sits under a light blur that
+// takes the taps, while the page still scrolls and the focused part stays usable
+// (typing, ± in an editor). Buttons that move on (marked data-tour-hold: Save,
+// Cancel, New record, the tabs, Edit…) wait until the line ends; then the blur fades
+// and everything is free again. The tour's own controls stay on top. Folded, a step that
 // moves on with Next (not by doing something) shows a small Next under the
 // floating button once its line has been heard.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AudioLines, Pause, Play, Route, SquareArrowUpRightEnter, Volume2, VolumeOff, X } from '@lucide/vue'
+import { AudioLines, Route, SquareArrowUpRightEnter, Volume2, VolumeOff, X } from '@lucide/vue'
 import { VOICE_MODES, type VoiceMode, say, setVoiceMode, speaking, stop, voiceMode } from '../../lib/voice/voice'
 import { STEPS, TOUR_PARTS, type TourWords, openTabWords, tab, useTutorial } from './useTutorial'
 
@@ -40,6 +42,8 @@ interface Ring {
   radius: string
 }
 const ring = ref<Ring | null>(null)
+/** The part in focus, in page coordinates, and the page's size: the blur goes around it. */
+const hole = ref<{ x0: number; y0: number; x1: number; y1: number; w: number; h: number } | null>(null)
 const atBottom = ref(false)
 const hint = ref<TourWords | null>(null)
 /** The step's tab isn't open: point at the tab instead. */
@@ -81,6 +85,31 @@ function tick() {
   const h = wrongTab.value ? null : (s.hints?.find((x) => visible(document.querySelector(x.when))) ?? null)
   if (h?.speech !== hint.value?.speech) hint.value = h
 
+  // The part to focus on while the line plays: the step's focus (an editor, the tab bar), else the target.
+  const o = origin.value?.getBoundingClientRect() ?? { top: -window.scrollY, left: -window.scrollX }
+  let focusEl: HTMLElement | null = null
+  for (const sel of wrongTab.value ? ['[data-tour="tabs"]'] : (s.focus ?? [])) {
+    const found = document.querySelector(sel)
+    if (visible(found)) {
+      focusEl = found
+      break
+    }
+  }
+  focusEl ??= el
+  if (focusEl) {
+    const f = focusEl.getBoundingClientRect()
+    const fp = 6
+    const root = document.documentElement
+    hole.value = {
+      x0: f.left - o.left - fp,
+      y0: f.top - o.top - fp,
+      x1: f.right - o.left + fp,
+      y1: f.bottom - o.top + fp,
+      w: Math.max(root.clientWidth, root.scrollWidth),
+      h: Math.max(root.scrollHeight, window.innerHeight - o.top),
+    }
+  } else hole.value = null
+
   if (!el) {
     ring.value = null
     lastTarget = null
@@ -96,7 +125,6 @@ function tick() {
   const r = el.getBoundingClientRect()
   const pad = 4
   const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0
-  const o = origin.value?.getBoundingClientRect() ?? { top: -window.scrollY, left: -window.scrollX }
   ring.value = {
     top: r.top - o.top - pad,
     left: r.left - o.left - pad,
@@ -152,23 +180,30 @@ watch(
   },
 )
 
-// ---- the lock while a line plays: pause sign, then a play sign fading out
-const lock = ref<'off' | 'pause' | 'play'>('off')
-let fadeTimer = 0
+// ---- focus while a line plays: blur around the focused part, moving-on buttons held
 watch(speaking, (now, was) => {
-  clearTimeout(fadeTimer)
-  if (now) lock.value = 'pause'
-  else if (was) {
-    lineHeard.value = true
-    lock.value = 'play'
-    fadeTimer = window.setTimeout(() => (lock.value = 'off'), 900)
-  }
+  if (was && !now) lineHeard.value = true
 })
-watch(active, (on) => {
-  if (!on) {
-    clearTimeout(fadeTimer)
-    lock.value = 'off'
-  }
+/** On while a line plays (and the tour is open). */
+const holding = computed(() => active.value && speaking.value)
+watch(
+  holding,
+  (on) => document.documentElement.classList.toggle('tour-holding', on),
+  { immediate: true },
+)
+onBeforeUnmount(() => document.documentElement.classList.remove('tour-holding'))
+/** The four blurred panels around the focused part, in page coordinates. */
+const veil = computed(() => {
+  const v = hole.value
+  if (!v) return []
+  const x0 = Math.max(0, v.x0)
+  const y0 = Math.max(0, v.y0)
+  return [
+    { left: 0, top: 0, width: v.w, height: y0 },
+    { left: 0, top: v.y1, width: v.w, height: Math.max(0, v.h - v.y1) },
+    { left: 0, top: y0, width: x0, height: Math.max(0, v.y1 - y0) },
+    { left: v.x1, top: y0, width: Math.max(0, v.w - v.x1), height: Math.max(0, v.y1 - y0) },
+  ].map((p) => ({ left: `${p.left}px`, top: `${p.top}px`, width: `${p.width}px`, height: `${p.height}px` }))
 })
 
 /** Folded, on a step you move on from yourself: Next (Start / Done) under the button once the line is heard. */
@@ -206,13 +241,10 @@ const isLast = computed(() => index.value === STEPS.length - 1)
         :style="{ top: `${ring.top}px`, left: `${ring.left}px`, width: `${ring.width}px`, height: `${ring.height}px`, borderRadius: ring.radius }"
       ></div>
 
-      <!-- while a line plays: the app takes no taps; tap the sign to stop the line -->
-      <Transition name="tour-lock">
-        <div v-if="lock !== 'off'" class="tour-lock" :class="lock">
-          <span class="sign" role="button" :aria-label="lock === 'pause' ? 'Playing the tour step. Tap to stop it' : 'Finished'" @click="lock === 'pause' && stop()">
-            <Pause v-if="lock === 'pause'" aria-hidden="true" />
-            <Play v-else aria-hidden="true" />
-          </span>
+      <!-- while a line plays: a light blur around the part in focus takes the taps -->
+      <Transition name="tour-veil">
+        <div v-if="holding && veil.length" class="tour-veil-group" aria-hidden="true">
+          <div v-for="(p, i) in veil" :key="i" class="tour-veil" :style="p"></div>
         </div>
       </Transition>
 
@@ -236,7 +268,7 @@ const isLast = computed(() => index.value === STEPS.length - 1)
           <h2 class="title">{{ step.title }}</h2>
           <button
             class="btn btn-sm btn-plain btn-icon voice"
-            :class="{ on: voiceMode !== 'text' }"
+            :class="{ lit: voiceMode !== 'text' }"
             :aria-label="`${MODE_LABEL[voiceMode]}. Tap for ${MODE_LABEL[nextMode].toLowerCase()}`"
             :title="MODE_LABEL[voiceMode]"
             @click="cycleVoice"
@@ -283,6 +315,13 @@ const isLast = computed(() => index.value === STEPS.length - 1)
   syntax: '<angle>';
   inherits: false;
   initial-value: 0deg;
+}
+
+/* Buttons that move the tour on wait while a line plays. */
+html.tour-holding [data-tour-hold] {
+  pointer-events: none;
+  opacity: 0.45;
+  transition: opacity 0.3s ease;
 }
 
 @keyframes tour-spin {
@@ -354,59 +393,23 @@ const isLast = computed(() => index.value === STEPS.length - 1)
   transform: translateY(-4px);
 }
 
-/* The lock while a line plays: the whole screen takes the taps, under the tour's own controls. */
-.tour-lock {
-  position: fixed;
-  inset: 0;
+/* While a line plays: blurred panels around the part in focus. They take the taps;
+   a drag on them still scrolls the page underneath. Strength picked by eye: 2px, 15%. */
+.tour-veil {
+  position: absolute;
   z-index: 149;
-  display: grid;
-  place-items: center;
-  background: transparent;
-  touch-action: none;
-}
-
-.tour-lock.play {
-  pointer-events: none; /* finished: fading away, taps go through */
-}
-
-.tour-lock .sign {
-  display: grid;
-  place-items: center;
-  width: 84px;
-  height: 84px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--panel) 55%, transparent);
-  color: color-mix(in srgb, var(--ink) 70%, transparent);
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
-  cursor: pointer;
+  background: color-mix(in srgb, var(--bg) 15%, transparent);
 }
 
-.tour-lock .sign svg {
-  width: 36px;
-  height: 36px;
+.tour-veil-enter-active,
+.tour-veil-leave-active {
+  transition: opacity 0.45s ease;
 }
 
-.tour-lock.play .sign {
-  animation: tour-play-out 0.9s ease forwards;
-}
-
-@keyframes tour-play-out {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.15);
-  }
-}
-
-.tour-lock-enter-active {
-  transition: opacity 0.2s ease;
-}
-
-.tour-lock-enter-from {
+.tour-veil-enter-from,
+.tour-veil-leave-to {
   opacity: 0;
 }
 
@@ -510,8 +513,8 @@ const isLast = computed(() => index.value === STEPS.length - 1)
   margin-right: -0.4rem;
 }
 
-.voice.on {
-  color: var(--accent);
+.voice.lit {
+  color: var(--accent); /* not .on: that's the selected-tab fill */
 }
 
 /* the folded button while a line is being spoken */

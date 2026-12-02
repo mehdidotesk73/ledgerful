@@ -212,7 +212,7 @@ function openHelp() {
           <span v-if="updateAvailable" class="update-dot" aria-hidden="true"></span>
         </button>
       </div>
-      <nav class="tabs" aria-label="Sections">
+      <nav class="tabs" data-tour="tabs" aria-label="Sections">
       <div class="seg" :class="tabDir" :style="{ '--i': tabIndex }">
         <!-- one pill; its leading edge moves first and its back edge follows, so it stretches as it slides -->
         <span class="pill" aria-hidden="true"></span>
@@ -222,6 +222,7 @@ function openHelp() {
           :class="{ on: tab === t.id }"
           :aria-current="tab === t.id ? 'page' : undefined"
           :data-tour="`tab-${t.id}`"
+          data-tour-hold
           @click="go(t.id)"
         >
           <component :is="t.icon" class="tab-ic" aria-hidden="true" />{{ t.label }}

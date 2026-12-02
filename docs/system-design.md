@@ -273,9 +273,13 @@ missing. Clips are committed; the Netlify build plugin
 Netlify's build cache, never failing the deploy. In the app, `lib/voice/voice.ts` plays clips through
 one reused `<audio>` (the mode button's tap starts it, which phones require) with a mode in
 localStorage `pocket-master:voice`: text / both / voice (voice keeps the note folded). While a line plays
-(`speaking`), `TutorialGuide` puts a full-screen lock (z 149, under the ring and the tour's own controls)
-with a translucent pause sign that takes every tap; tapping the sign stops the line. When it ends, the
-sign becomes a play sign fading out (0.9 s) and taps go through again. Folded, a step without `done`
+(`speaking`), `TutorialGuide` blurs everything but the part in focus (the step's `focus` selectors,
+else the ring's target; the tab bar for "open <tab>"): four absolutely placed panels in page
+coordinates (z 149, under the ring and the tour's own controls; `backdrop-filter: blur(2px)` +
+15% of `--bg`, picked by eye) that take taps while drags still scroll the page. `html.tour-holding`
+disables elements marked `data-tour-hold` (Save, Cancel, ✕, New record, Edit, the tabs, record
+rows, Add / New): typing and ± inside the focused editor still work. When the line ends the panels
+fade (0.45 s). New moving-on buttons a step points at need `data-tour-hold`. Folded, a step without `done`
 shows a small Next (Start / Done) under the floating button once its line is heard (`lineHeard`).
 Replacing a playing line doesn't count as finishing it (`replacing` in voice.ts). Clips are
 precached (`globPatterns` includes mp3). It's the place to add a live engine (speak any text on the

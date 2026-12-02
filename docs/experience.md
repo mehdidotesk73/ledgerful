@@ -450,8 +450,11 @@ on focus, and reject more than two decimals instead of rounding them away.
 - **Also:** the tour gained a part (8): a second record before Past, so its charts have a line to
   draw (passed over, forward and back, with two records already; a step's `skip`), and adding
   projections is two steps, so the second says "That's one. Now, add one more." 
-- **Added:** while a line plays the app takes no taps (a pause sign in the middle; tap it to stop the
-  line), so a hurried user can't click ahead of the voice; it fades to a play sign when done. Folded,
+- **Added:** while a line plays, everything but the part it's about is under a light blur (2px, 15%
+  darken, picked with a slider page) that takes taps, and the buttons that move on are held, so a
+  hurried user can't click ahead of the voice; scrolling and typing in the focused editor still work.
+  A first try with a full-screen pause sign read as a pause button and blocked even the part being
+  explained. Folded,
   a look-only step gets a small Next under the floating button once its line ends.
 - **Testing gotcha:** Playwright's `locator.innerText()` waits up to 30 s for the element, so a "state
   snapshot" read the lock now and the Next button ~14 s later, after the clip ended. Read state in one

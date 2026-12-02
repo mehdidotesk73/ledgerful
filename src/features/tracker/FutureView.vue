@@ -247,7 +247,7 @@ const rows = computed(() =>
     <section class="card forecast-box" :class="{ previewing: forecastEdit || itemEdit }">
       <SectionHead title="Forecasts">
         <template #action>
-          <button class="btn btn-sm btn-tag" data-tour="forecast-new" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
+          <button class="btn btn-sm btn-tag" data-tour="forecast-new" data-tour-hold @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
         </template>
         <template #info>
           <p>
@@ -274,7 +274,7 @@ const rows = computed(() =>
             <option v-if="forecastEdit?.isNew" :value="forecastEdit.draft.id">{{ forecastEdit.draft.name || 'New forecast' }}</option>
           </select>
         </label>
-        <button v-if="selected" class="btn btn-sm btn-tag" data-tour="forecast-edit" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
+        <button v-if="selected" class="btn btn-sm btn-tag" data-tour="forecast-edit" data-tour-hold @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
         <button v-if="selected" class="btn btn-sm btn-tag" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
         <button
           v-if="selected"
@@ -296,7 +296,7 @@ const rows = computed(() =>
     <section class="card items">
       <SectionHead title="Projections">
         <template #action>
-          <button class="btn btn-sm btn-tag" data-tour="projection-add" :disabled="!!forecastEdit" @click="addProjection"><Plus class="ic" aria-hidden="true" />Add</button>
+          <button class="btn btn-sm btn-tag" data-tour="projection-add" data-tour-hold :disabled="!!forecastEdit" @click="addProjection"><Plus class="ic" aria-hidden="true" />Add</button>
         </template>
         <template #info>
           <p>

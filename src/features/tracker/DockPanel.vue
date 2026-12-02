@@ -31,7 +31,7 @@ onBeforeUnmount(() => {
   <section class="dock" role="dialog" :aria-label="title">
     <header class="head">
       <h2>{{ title }}</h2>
-      <button class="btn btn-plain btn-icon x" aria-label="Close" @click="emit('close')">✕</button>
+      <button class="btn btn-plain btn-icon x" data-tour-hold aria-label="Close" @click="emit('close')">✕</button>
     </header>
     <div class="body"><slot /></div>
     <div v-if="$slots.summary" class="summary"><slot name="summary" /></div>

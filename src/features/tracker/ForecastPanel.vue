@@ -150,8 +150,8 @@ function remove() {
     <p v-if="error" class="err small" role="alert">{{ error }}</p>
 
     <template #footer>
-      <button class="btn btn-ghost" @click="emit('cancel')">Cancel</button>
-      <button class="btn btn-prominent" @click="save">{{ isNew ? 'Create' : 'Save' }}</button>
+      <button class="btn btn-ghost" data-tour-hold @click="emit('cancel')">Cancel</button>
+      <button class="btn btn-prominent" data-tour="forecast-save" data-tour-hold @click="save">{{ isNew ? 'Create' : 'Save' }}</button>
     </template>
   </DockPanel>
 </template>

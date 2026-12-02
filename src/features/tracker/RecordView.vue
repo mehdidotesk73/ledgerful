@@ -31,7 +31,7 @@ onBeforeUnmount(() => {
     <div class="panel" data-tour="record-view" role="dialog" aria-modal="true" :aria-label="`Record of ${fmtDateTime(record.at)}`">
       <header class="head">
         <h2>Record</h2>
-        <button class="btn btn-plain btn-icon x" aria-label="Close" @click="emit('close')">✕</button>
+        <button class="btn btn-plain btn-icon x" data-tour-hold aria-label="Close" @click="emit('close')">✕</button>
       </header>
       <div class="body">
         <BalanceSheet :record="record" editable @edit="emit('edit')" />

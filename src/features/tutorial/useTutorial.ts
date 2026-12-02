@@ -35,6 +35,11 @@ export interface TourStep extends TourWords {
   tab?: TourTab
   /** Where to point, first one on screen wins (e.g. the editor's Save while it's open, else the button that opens it). */
   targets?: string[]
+  /**
+   * What stays sharp while the line plays (first one on screen wins), when it's more
+   * than the ring's target: an open editor, the whole tab bar. Else the target.
+   */
+  focus?: string[]
   /** Different words while something is on screen (the first match wins). */
   hints?: (TourWords & { when: string })[]
   /** Moves on by itself once this is true. */
@@ -75,6 +80,7 @@ export const STEPS: TourStep[] = [
     part: 1,
     tab: 'present',
     targets: [t('record-save'), t('new-record')],
+    focus: [t('record-editor')],
     hints: [hint('new-record', 'editor', t('record-save'))],
     done: (s, n) => n.records > s.records,
   },
@@ -90,6 +96,7 @@ export const STEPS: TourStep[] = [
     part: 3,
     tab: 'present',
     targets: [t('record-save'), t('new-record')],
+    focus: [t('record-editor')],
     hints: [hint('second-record', 'editor', t('record-save'))],
     done: (s, n) => n.records > s.records,
     skip: (n) => n.records >= 2,
@@ -98,6 +105,7 @@ export const STEPS: TourStep[] = [
     ...words('past-tab'),
     part: 4,
     targets: [t('tab-past')],
+    focus: [t('tabs')],
     done: () => tab.value === 'past',
   },
   {
@@ -118,6 +126,7 @@ export const STEPS: TourStep[] = [
     part: 5,
     tab: 'past',
     targets: [`${t('record-view')} ${t('record-edit')}`, t('records')],
+    focus: [t('record-view')],
     hints: [hint('record-edit', 'view', t('record-view')), hint('record-edit', 'list', t('records'))],
     done: () => on(t('record-save')),
   },
@@ -126,12 +135,14 @@ export const STEPS: TourStep[] = [
     part: 5,
     tab: 'past',
     targets: [t('record-save')],
+    focus: [t('record-editor')],
     done: () => !on(t('record-save')),
   },
   {
     ...words('future-tab'),
     part: 6,
     targets: [t('tab-future')],
+    focus: [t('tabs')],
     done: () => tab.value === 'future',
   },
   {
@@ -139,6 +150,7 @@ export const STEPS: TourStep[] = [
     part: 7,
     tab: 'future',
     targets: [t('projection-save'), t('projection-add')],
+    focus: ['.dock'],
     hints: [hint('projections', 'editor', t('projection-save'))],
     done: (s, n) => n.projections > s.projections,
   },
@@ -148,6 +160,7 @@ export const STEPS: TourStep[] = [
     part: 7,
     tab: 'future',
     targets: [t('projection-save'), t('projection-add')],
+    focus: ['.dock'],
     hints: [hint('projections-more', 'editor', t('projection-save'))],
     done: (s, n) => n.projections > s.projections,
   },
@@ -156,6 +169,7 @@ export const STEPS: TourStep[] = [
     part: 8,
     tab: 'future',
     targets: [t('forecast-projections'), t('forecast-edit'), t('forecast-new')],
+    focus: ['.dock'],
     hints: [hint('forecast', 'editor', t('forecast-projections')), hint('forecast', 'edit', t('forecast-edit'))],
     done: (s, n) => n.picks > s.picks,
   },
