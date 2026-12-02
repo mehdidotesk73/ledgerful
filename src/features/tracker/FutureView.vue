@@ -13,6 +13,7 @@ import { type ProjectionFile, type ProjectionItem, defaultProjection, newId } fr
 import { followPointer } from '../../lib/followPointer'
 import { resolveForecast } from '../../lib/library'
 import { today } from '../../lib/money'
+import SectionHead from '../../components/SectionHead.vue'
 import ForecastCard from './ForecastCard.vue'
 import ForecastPanel from './ForecastPanel.vue'
 import ProjectionPanel from './ProjectionPanel.vue'
@@ -232,7 +233,7 @@ const rows = computed(() =>
       type: UI_INFO[uiTypeOf(item)].label + (item.kind === 'recurring' && item.link ? ' · linked to Past' : ''),
       editing,
       // in the forecast on screen? (the others are dimmed)
-      here: !!shown.value?.items.some((i) => i.id === item.id),
+      here: !shown.value || shown.value.items.some((i) => i.id === item.id),
       where: names.length ? `In ${names.join(', ')}` : 'In no forecast',
     }
   }),
@@ -244,10 +245,26 @@ const rows = computed(() =>
     <!-- forecast -->
     <!-- the forecast: its picker and actions, then its chart, in one container -->
     <section class="card forecast-box" :class="{ previewing: forecastEdit || itemEdit }">
-      <div class="forecast-bar">
+      <SectionHead title="Forecasts">
+        <template #action>
+          <button class="btn btn-sm btn-tag" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
+        </template>
+        <template #info>
+          <p>
+            A forecast starts from your latest record (all its lines, or the ones you pick) and adds up the
+            projections it picks, to show where things are heading. It's a guide, not a promise.
+          </p>
+          <p>
+            Keep several, or none: the app works on records alone. <b>On Present</b> picks the one shown on the
+            Present tab.
+          </p>
+        </template>
+      </SectionHead>
+      <p v-if="!shown" class="muted small empty">No forecasts yet.</p>
+      <div v-if="projections.length || forecastEdit" class="forecast-bar">
         <label class="pick">
-          <span class="label">Forecast</span>
           <select
+            aria-label="Forecast"
             class="select"
             :value="selectedId"
             :disabled="!!forecastEdit"
@@ -257,10 +274,10 @@ const rows = computed(() =>
             <option v-if="forecastEdit?.isNew" :value="forecastEdit.draft.id">{{ forecastEdit.draft.name || 'New forecast' }}</option>
           </select>
         </label>
-        <button class="btn btn-sm btn-tag" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
-        <button class="btn btn-sm btn-tag" @click="newForecast"><Plus class="ic" aria-hidden="true" />New</button>
-        <button class="btn btn-sm btn-tag" :disabled="!selected" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
+        <button v-if="selected" class="btn btn-sm btn-tag" @click="editForecast"><Pencil class="ic" aria-hidden="true" />Edit</button>
+        <button v-if="selected" class="btn btn-sm btn-tag" @click="duplicateForecast"><Copy class="ic" aria-hidden="true" />Duplicate</button>
         <button
+          v-if="selected"
           class="btn btn-sm btn-tag"
           :class="{ on: isOnPresent }"
           :aria-pressed="isOnPresent"
@@ -276,14 +293,22 @@ const rows = computed(() =>
     </section>
 
     <!-- projections -->
-    <section v-if="shown" class="card items">
-      <div class="items-head">
-        <h2>Projections</h2>
-        <button class="btn btn-sm btn-tag" :disabled="!!forecastEdit" @click="addProjection"><Plus class="ic" aria-hidden="true" />Add</button>
-      </div>
-      <p v-if="rows.length" class="muted small lib-note">
-        All your projections. Dimmed ones aren’t in <b>{{ shown.name }}</b>; tap one to edit it or add it to forecasts.
-      </p>
+    <section class="card items">
+      <SectionHead title="Projections">
+        <template #action>
+          <button class="btn btn-sm btn-tag" :disabled="!!forecastEdit" @click="addProjection"><Plus class="ic" aria-hidden="true" />Add</button>
+        </template>
+        <template #info>
+          <p>
+            Amounts you expect: pay, rent, card spending and the like, recurring or one-time. The Past tab shows
+            what past months looked like.
+          </p>
+          <p>
+            All your projections are listed here<template v-if="shown">; dimmed ones aren’t in <b>{{ shown.name }}</b></template>.
+            Tap one to edit it or pick which forecasts add it up; drag the grip to reorder.
+          </p>
+        </template>
+      </SectionHead>
       <ul v-if="rows.length" class="list">
         <li
           v-for="r in rows"
@@ -313,20 +338,19 @@ const rows = computed(() =>
           </button>
         </li>
       </ul>
-      <p v-else class="muted small">No projections yet. Tap <b>Add</b> for pay, rent, card spending and the like, then pick which forecasts add them up. The Past tab shows what past months looked like.</p>
+      <p v-else class="muted small">No projections yet.</p>
     </section>
 
     <ForecastPanel
       v-if="forecastEdit"
       v-model="forecastEdit.draft"
       :is-new="forecastEdit.isNew"
-      :can-delete="projections.length > 1"
       @save="saveForecast"
       @cancel="forecastEdit = null"
       @remove="deleteForecast"
     />
     <ProjectionPanel
-      v-if="itemEdit && selected"
+      v-if="itemEdit"
       v-model="itemEdit.draft"
       v-model:forecasts="itemEdit.forecasts"
       :result="future"
@@ -354,6 +378,14 @@ const rows = computed(() =>
 .forecast-box.previewing {
   outline: 1px dashed var(--projection);
   outline-offset: -1px;
+}
+
+.forecast-box > :deep(.section-head) {
+  margin-bottom: -0.5rem; /* the box's gap is for the picker and chart; keep the header close */
+}
+
+.empty {
+  margin: 0;
 }
 
 .forecast-bar {
@@ -390,13 +422,6 @@ const rows = computed(() =>
   min-height: 36px;
 }
 
-.label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--mute);
-}
 
 /* Compact buttons for this tab's toolbar and the projections header. */
 
@@ -416,16 +441,6 @@ const rows = computed(() =>
 
 
 
-.items-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.4rem;
-}
-
-.items-head h2 {
-  margin: 0 !important;
-}
 
 .list {
   list-style: none;
@@ -564,9 +579,6 @@ const rows = computed(() =>
   opacity: 1;
 }
 
-.lib-note {
-  margin: -0.2rem 0 0.4rem;
-}
 
 .linked {
   grid-area: linked;

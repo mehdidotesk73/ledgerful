@@ -9,6 +9,7 @@ import WindowPicker from './WindowPicker.vue'
 import ProjectFromPast from './ProjectFromPast.vue'
 import { Link2 } from '@lucide/vue'
 import InfoTip from '../../components/InfoTip.vue'
+import SectionHead from '../../components/SectionHead.vue'
 import { useChartColors } from './chartColors'
 import RecordModal from './RecordModal.vue'
 import RecordView from './RecordView.vue'
@@ -145,8 +146,10 @@ function onAdded(forecast: string) {
 <template>
   <div class="history">
     <section v-if="!records.length" class="card">
-      <h2>No history yet</h2>
-      <p class="muted">Every record you save shows up here, so you can see how your position moves over time.</p>
+      <SectionHead title="Records">
+        <template #info><p>Every record you save shows up here, so you can see how your position moves over time.</p></template>
+      </SectionHead>
+      <p class="muted small">No records yet.</p>
     </section>
 
     <template v-else>
@@ -246,7 +249,12 @@ function onAdded(forecast: string) {
       </section>
 
       <section class="card table-card">
-        <h2>All records</h2>
+        <SectionHead title="Records">
+          <template #info>
+            <p>Every record you've saved, newest first. You can save several on the same day.</p>
+            <p>Tap one to see its balance sheet, and change it from there with <b>Edit</b>.</p>
+          </template>
+        </SectionHead>
         <div class="table-wrap">
           <table>
             <thead>
@@ -283,7 +291,6 @@ function onAdded(forecast: string) {
             </tbody>
           </table>
         </div>
-        <p class="muted small">Tap a record to see its balance sheet; change it from there with <b>Edit record</b>. You can save several on the same day.</p>
       </section>
     </template>
 

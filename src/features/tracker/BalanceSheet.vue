@@ -10,6 +10,7 @@ import type { BalanceRecord } from '../../lib/finance'
 import { recordCategories } from '../../lib/analysis'
 import { categoryTotals, itemsGap } from '../../lib/itemize'
 import { fmtDateTime, fmtMoney } from '../../lib/money'
+import SectionHead from '../../components/SectionHead.vue'
 import { useChartColors } from './chartColors'
 import DonutChart, { type DonutSlice } from './DonutChart.vue'
 
@@ -47,10 +48,24 @@ const catsTotal = computed(() => catSlices.value.filter((s) => !s.off).reduce((t
 
 <template>
   <section class="card sheet">
-    <div class="head">
-      <h2>Balance sheet <span class="muted small">· {{ fmtDateTime(record.at) }}</span></h2>
-      <button v-if="editable" class="btn btn-sm btn-tag edit" @click="emit('edit')"><Pencil aria-hidden="true" />Edit</button>
-    </div>
+    <SectionHead title="Balance sheet" info-label="What is a record?">
+      <template #sub>{{ fmtDateTime(record.at) }}</template>
+      <template v-if="editable" #action>
+        <button class="btn btn-sm btn-tag" @click="emit('edit')"><Pencil aria-hidden="true" />Edit</button>
+      </template>
+      <template #info>
+        <p>
+          A record is a snapshot of your money on one day: a list of what you have (positive amounts, like
+          bank balances) and what you owe (negative amounts, like card balances and bills due). The app adds
+          them up: <b>total owned</b>, <b>total owed</b>, and the difference, your <b>net equity</b>.
+        </p>
+        <p>
+          Save a new record whenever you check your accounts. The latest one is your Present live position, the
+          earlier ones are your Past, and Future looks ahead from the latest one.
+        </p>
+        <p>A line marked with items has a breakdown by category: tap it to see it.</p>
+      </template>
+    </SectionHead>
 
     <template v-for="g in groups" :key="g.title">
       <h3 class="group">{{ g.title }}</h3>
@@ -100,21 +115,6 @@ const catsTotal = computed(() => catSlices.value.filter((s) => !s.off).reduce((t
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.head h2 {
-  margin: 0;
-  min-width: 0;
-}
-
-.edit {
-  flex-shrink: 0;
-}
 
 
 .group {

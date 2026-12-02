@@ -50,7 +50,7 @@ Three tabs, **Past · Present · Future** (default Present):
   over a `WindowPicker` window, tap a line to leave it out), **Rates** (one candle per day, by date,
   from `dailyCandles`); categories from itemized lines join Timeseries and Averages. Then the records
   table; tap a record to see it (`RecordView`, read only), **Edit** there to change or delete it.
-- **Future** (`FutureView`) — pick a **forecast** (Edit / New / Duplicate; a stored `ProjectionFile`: name, which lines of
+- **Future** (`FutureView`) — pick a **forecast** (none is fine: the app runs on records alone; Edit / New / Duplicate; a stored `ProjectionFile`: name, which lines of
   the latest record it starts from, days ahead), see its chart (`ForecastChart`: a bar on each day
   something happens, the running total as a step line, past records leading in), and its
   **projections**: **Recurring** (amount, start date, every N days/weeks/months/years) or
@@ -59,7 +59,7 @@ Three tabs, **Past · Present · Future** (default Present):
   computed from records (old computed ones are frozen on load by `lib/legacy.ts`), except a
   recurring projection **linked to Past** ("Project this" on Averages / Rates → `ProjectFromPast`),
   whose amount is locked to a live measure (`measurePast` / `resolveLinks` in `lib/analysis.ts`).
-- **☰ menu** (`SideMenu`) → Records → **Export / Import** (`BackupModal`: zip or clipboard JSON,
+- **☰ menu** (`SideMenu`) → Data → **Export / Import** (`BackupModal`: zip or clipboard JSON,
   Merge or Replace). Merge is item by item: the newest change wins, and deletes carry over (delete
   markers in the store index, `lib/sync.ts`); this is the foundation for same-Wi-Fi device sync.
 
@@ -69,7 +69,7 @@ How the calculations, storage and update flow work is written up in `docs/system
 The entire app is wrapped in a compact top bar and a footer docked to the bottom of the screen. The
 **top bar** is one sticky row: ☰ (opens `SideMenu`, which closes on a tap outside it or Esc: its
 header has the name, an **Update** pill when a newer PWA build is live, and the look controls —
-dark/light and ▾ the looks; Records import/export, always open; Settings with the money unit; an App section with Install app in any browser tab; About), the Past · Present · Future
+dark/light and ▾ the looks; Data: import / export / erase (`eraseAll`, two taps, unpairs sync), always open; Settings with the money unit; an App section with Install app in any browser tab; About), the Past · Present · Future
 tabs, and Help (the conceptual-docs modal). A newer build shows as an accent dot on ☰. The app name is a visually hidden `h1` (it shows in the menu, the welcome
 screen and under the Home Screen icon). The **footer** is one row of two groups with thin dividers:
 left, the build commit · "Reload latest"; right, "View logs" (the debug log opens upward inside the
@@ -147,6 +147,14 @@ whatever they're actually asking about.
   and never send real users a preview URL.
 - **`.github/workflows/ci.yml` only runs the build check on PRs** — it doesn't deploy anything. Its
   sole job is the `build` status check the branch ruleset requires (see Build & verify).
+- **When CI or a preview doesn't start, check GitHub's status first.** Signs it's GitHub, not the
+  repo: pushes or a reopened PR start no `build` run, a run sits in "Queued" and can't be cancelled,
+  Netlify's preview stays on an older commit, the PR list shows 0 open while the tab says 1. Read
+  `https://www.githubstatus.com/api/v2/summary.json` (works when `www.githubstatus.com` is in the
+  session environment's allowed domains; otherwise ask the user to look at githubstatus.com, where
+  they get incident alerts). During an incident, don't push, reopen or re-run to "kick" CI: wait,
+  and check again later. A run started by hand (Actions → CI → Run workflow) passes but doesn't
+  satisfy the PR's required check.
 - **`package-lock.json` is committed and must stay that way** — CI runs
   `npm ci`, which fails outright without a lockfile in sync with
   `package.json`. Commit the lockfile whenever you change dependencies.
@@ -190,8 +198,9 @@ src/
   components/
     HelpModal.vue          renders docs/concepts/*.md into the Help modal (one tab per file)
     InstallHint.vue        install banner in every tab: Install (dialog or this browser's steps) / Not now
-    SideMenu.vue           ☰ drawer (header: Update pill + look controls; Records → Import / Export; Settings → Unit; App → Install app; About)
+    SideMenu.vue           ☰ drawer (header: Update pill + look controls; Data → Import / Export / Erase; Settings → Unit; App → Install app; About)
     InfoTip.vue            ⓘ button that shows / hides an explanation (chart notes, linked amounts)
+    SectionHead.vue        a card section's header: title, ⓘ (slot info: the explanation, hidden at first), action on the right, optional sub line
     TapTip.vue             a tappable label with a small pop-up of details (footer build / save state)
     StatCard.vue           minimal figure card: optional title, the label (the figure, large), description in a right column; toggleable
     WelcomeScreen.vue      landing / welcome: what the app is + data privacy; first open, and ☰ → About
@@ -236,6 +245,9 @@ package-lock.json              committed — CI runs `npm ci` and needs it
 - **Projections are a guide, not advice.** Keep that wording in the UI.
 - **Never commit personal figures** (balances, pay) — they're entered in the app.
 - **Mobile-first:** the user is on a phone. Keep controls tappable.
+- **Section headers:** a card section starts with `SectionHead` (title · ⓘ · action on the right). The
+  explanation goes in its `info` slot as short `<p>` paragraphs, hidden until ⓘ is tapped; an empty state shows only a short
+  "No … yet." line. Used by Present's Balance sheet, Past's Records, Future's Forecasts and Projections.
 - **Buttons:** one system in `styles/vars.css`: `.btn` plus one choice from each row. Pick the look by
   the button's job, not by taste:
 

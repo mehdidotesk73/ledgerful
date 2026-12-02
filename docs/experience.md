@@ -212,6 +212,13 @@ month. With plain amounts, the forecast total on any day is on the Future chart.
   (Chromium keeps capture through the move, so it never showed here). Now the drag listens at the
   window (`followPointer`), filtered by pointer id, and ends on up, cancel, blur or the page hiding.
 
+- **A GitHub Actions / webhooks incident looked like a broken PR (2026-12-02).** After one good run,
+  pushes and two reopens of PR #38 started no `build` check, a re-run sat in "Queued" (cancel: "has
+  not yet queued"), Netlify's preview stayed on the old commit and the PR list showed 0 open. A run
+  started by hand passed but didn't count for the required check, and a fresh branch and PR (#39) was
+  stuck the same way. Nothing in the repo was wrong: githubstatus.com showed Actions in major outage
+  and webhooks / pull requests degraded. Check there first (see CLAUDE.md, Deploys).
+
 ## Patterns Worth Reusing
 
 - **Signaling through a polled mailbox needs offers that can be retired.** A note outlives the
@@ -428,6 +435,22 @@ text, so typing appends ("300.00650") and rounding hides it as 300.01. Select th
 on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
+
+### v0.26.0 — 2026-12-02
+- **Changed:** forecasts are optional. The last one can be deleted, and a new install starts with none
+  (no default "Everything" is made). Future then says so and offers New; the projection library still
+  shows. Present's chart shows the records' net equity alone when there's no forecast (nothing to
+  expand), and doesn't show with no forecast and a single record.
+- **Changed:** ☰ → Records is now **Data**, with **Erase** next to Import / Export: two taps, removes
+  every file on this device without delete markers (so a later import or pairing brings data back
+  rather than erasing the other side), and unpairs sync first so a live sync can't refill it at once.
+  Settings (unit, look) stay.
+- **Changed:** one section header everywhere (`SectionHead`): title, ⓘ just right of it, the action on
+  the right. Explanations sit behind ⓘ, empty states are one short line. Present with no record shows
+  a **Balance sheet** card with **+ New record** in the corner; the balance sheet's date moves under its
+  title. Future's forecast box is titled **Forecasts** with **New** in the corner (the chart no longer
+  repeats the forecast's name under the picker); Projections keeps **Add**. Past's "All records" is
+  **Records**.
 
 ### v0.25.1 — 2026-12-02
 - **Changed:** a recurring projection's readback names the forecast's days, both counted ("365 times

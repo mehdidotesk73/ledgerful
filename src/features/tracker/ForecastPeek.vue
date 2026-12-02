@@ -3,6 +3,8 @@
 // chart with no axes, legend or text (records leading in, then the forecast).
 // The expand button opens it in place into the full card (ForecastCard), and
 // collapses it again. Open or closed is remembered on this device.
+// With no forecast it shows the records alone (net equity), with nothing to
+// expand; with no forecast and a single record there's nothing to draw, so it's hidden.
 import { computed, ref, watch } from 'vue'
 import { Maximize2, Minimize2 } from '@lucide/vue'
 import { startValueCents } from '../../lib/finance'
@@ -12,6 +14,8 @@ import ForecastChart from './ForecastChart.vue'
 import { useTracker } from './useTracker'
 
 const { presentForecast, records, latest, projectFor, resolve } = useTracker()
+
+const PAST_DAYS = 120
 
 const KEY = 'pocket-master:present-forecast'
 const open = ref(read() === 'open')
@@ -37,9 +41,20 @@ const shown = computed(() => (presentForecast.value ? resolve(presentForecast.va
 const glance = computed(() => {
   const f = shown.value
   const l = latest.value
-  if (!f || !l) return null
+  if (!l) return null
+  const from = dayNum(l.date) - PAST_DAYS
+  if (!f) {
+    // Records only: worth a line once there are two of them.
+    if (records.value.length < 2) return null
+    return {
+      past: records.value.filter((r) => dayNum(r.date) >= from).map((r) => ({ x: atNum(r.at), y: startValueCents(r, { mode: 'all' }) / 100 })),
+      start: { x: atNum(l.at), y: startValueCents(l, { mode: 'all' }) / 100 },
+      days: [],
+      segments: [],
+      values: {},
+    }
+  }
   const future = projectFor(f)
-  const from = dayNum(l.date) - 120
   return {
     past: records.value.filter((r) => dayNum(r.date) >= from).map((r) => ({ x: atNum(r.at), y: startValueCents(r, f.start) / 100 })),
     start: { x: atNum(l.at), y: future.start.value },
@@ -53,17 +68,17 @@ const glance = computed(() => {
 </script>
 
 <template>
-  <template v-if="shown && glance">
-    <ForecastCard v-if="open" :forecast="shown">
+  <template v-if="glance">
+    <ForecastCard v-if="open && shown" :forecast="shown">
       <template #corner>
         <button class="btn btn-sm btn-plain btn-icon corner" aria-label="Collapse the forecast" :aria-expanded="true" @click="open = false">
           <Minimize2 aria-hidden="true" />
         </button>
       </template>
     </ForecastCard>
-    <section v-else class="card peek">
+    <section v-else class="card peek" :class="{ alone: !shown }">
       <ForecastChart class="mini" :past="glance.past" :start="glance.start" :days="glance.days" :segments="glance.segments" :values="glance.values" :height="64" bare />
-      <button class="btn btn-sm btn-plain btn-icon corner" :aria-label="`Expand the forecast: ${shown.name}`" :aria-expanded="false" @click="open = true">
+      <button v-if="shown" class="btn btn-sm btn-plain btn-icon corner" :aria-label="`Expand the forecast: ${shown?.name}`" :aria-expanded="false" @click="open = true">
         <Maximize2 aria-hidden="true" />
       </button>
     </section>
@@ -74,6 +89,10 @@ const glance = computed(() => {
 .peek {
   position: relative;
   padding: 0.5rem 2.4rem 0.5rem 0.6rem;
+}
+
+.peek.alone {
+  padding-right: 0.6rem; /* no expand button */
 }
 
 .mini {

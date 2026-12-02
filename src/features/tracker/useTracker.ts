@@ -61,7 +61,7 @@ const LEGACY_SETTINGS_ID = 'settings'
 export const recordId = (at: string) => `records/${atKey(at)}`
 
 /** The forecasts as stored (itemIds; items empty). */
-const forecastFiles = shallowRef<ProjectionFile[]>([defaultProjection()])
+const forecastFiles = shallowRef<ProjectionFile[]>([])
 /** The projection library, in its order. */
 const library = shallowRef<ProjectionItem[]>([])
 /** The forecasts with their projections filled in from the library, A–Z. */
@@ -509,14 +509,10 @@ async function loadFrom(store: Store) {
     }
     logDebug(`Moved ${added.length} projection(s) from ${old.length} forecast(s) into the projection library`)
   }
-  if (!list.length) {
-    const p = defaultProjection()
-    await store.writeJSON(projectionId(p.id), forecastFile(p), { updatedAt: DEFAULT_TIME })
-    list.push(p)
-  }
+  // No forecast is fine: the app runs on records alone (Future offers New; Present shows the records).
   library.value = libItems
   forecastFiles.value = list
-  if (!list.some((p) => p.id === selectedId.value)) selectProjection([...list].sort((a, b) => a.name.localeCompare(b.name))[0].id)
+  if (list.length && !list.some((p) => p.id === selectedId.value)) selectProjection([...list].sort((a, b) => a.name.localeCompare(b.name))[0].id)
 
   const rawTemplate = await readSafe(TEMPLATE_ID)
   template.value = rawTemplate == null ? defaultTemplate() : normalizeTemplate(rawTemplate)
@@ -595,9 +591,8 @@ async function createProjection(name: string, copyOf?: ProjectionFile): Promise<
 }
 
 async function deleteProjection(id: string) {
-  if (forecastFiles.value.length <= 1) throw new Error('You need at least one forecast.')
   forecastFiles.value = forecastFiles.value.filter((p) => p.id !== id)
-  if (selectedId.value === id) selectProjection(projections.value[0].id)
+  if (selectedId.value === id) selectProjection(projections.value[0]?.id ?? '')
   await getStore().remove(projectionId(id))
 }
 
@@ -852,6 +847,19 @@ async function applyImport(b: ImportBundle, mode: 'merge' | 'replace'): Promise<
   return result
 }
 
+/**
+ * Erase everything this device holds: records, forecasts, projections and the
+ * record template. No delete markers are left, so a backup imported later (or a
+ * device paired again) brings its data back rather than having it erased too.
+ * Settings (unit, look) stay.
+ */
+async function eraseAll(): Promise<void> {
+  const store = getStore()
+  for (const m of store.list()) await store.remove(m.id, { marker: false })
+  await store.flush()
+  await loadFrom(store)
+}
+
 /** The current data as clipboard JSON, with its size in bytes. */
 function exportText(): { text: string; bytes: number } {
   const text = buildTransferJSON(projections.value, template.value, records.value, getStore().syncState(), library.value)
@@ -866,10 +874,10 @@ const recordTimes = computed(() => new Set(records.value.map((r) => r.at)))
 /** Categories used in itemizations so far, most used first (suggestions while itemizing). */
 const categories = computed(() => knownCategories(records.value))
 const knownLines = computed(() => lineNames(records.value))
-const selected = computed(() => projections.value.find((p) => p.id === selectedId.value) ?? projections.value[0])
-/** The forecast Present shows: the one marked Show on Present, else "Everything", else the first A–Z. */
-const presentForecast = computed(
-  () => projections.value.find((p) => p.onPresent) ?? projections.value.find((p) => p.id === 'everything') ?? projections.value[0],
+const selected = computed<ProjectionFile | null>(() => projections.value.find((p) => p.id === selectedId.value) ?? projections.value[0] ?? null)
+/** The forecast Present shows: the one marked Show on Present, else "Everything", else the first A–Z; none if there are no forecasts. */
+const presentForecast = computed<ProjectionFile | null>(
+  () => projections.value.find((p) => p.onPresent) ?? projections.value.find((p) => p.id === 'everything') ?? projections.value[0] ?? null,
 )
 
 function projectFor(p: ProjectionFile) {
@@ -903,6 +911,7 @@ export function useTracker() {
     saveProjection,
     createProjection,
     deleteProjection,
+    eraseAll,
     selectProjection,
     saveItem,
     deleteItem,

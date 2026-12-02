@@ -146,7 +146,7 @@ OPFS root
   also shows `estimate().quota` as "space allowed". `estimate().usage` is not shown: iOS Safari
   reported ~100 MB for ~3 KB of data (offline caches, padding).
 - **Export/import** (`BackupModal` with `section: 'export' | 'import'`, opened from the side menu
-  ☰ → Records → Import / Export (`components/SideMenu.vue`), and Export from Present's backup nudge):
+  ☰ → Data → Import / Export (`components/SideMenu.vue`), and Export from Present's backup nudge):
   - *Zip file*: fflate zip of `index.json` (with each file's `updatedAt` and the `deleted` markers) + `<id>.<ext>` (`records/<date>.json`, `projection.json`,
     `template.json`); zips in the old `files/<flat id>.<ext>` layout still import. iOS → share sheet
     ("Save to Files"); desktop Chromium → save dialog; else download.
@@ -208,7 +208,7 @@ OPFS root
   `importFiles(…, 'merge', deleted)` and reloads the screens (`reloadTracker`). Live: `Store.onChange`
   → 800 ms later a `state` with `reply: true` → one round trip pushes the change. Writes made while
   applying a batch aren't echoed back.
-- **Defaults never win**: the starting forecast and default template are written with
+- **Defaults never win**: the default template (and, before v0.26, a starting forecast) are written with
   `DEFAULT_TIME` (1970), so a fresh device's defaults can't replace real data on the other device
   (and a fresh device's export can't either). Found by the two-browser test.
 - **Status**: `syncState` {status: unpaired / idle / looking / connected, note, lastResult}; the
@@ -258,12 +258,12 @@ Future = one container (`.forecast-box`) holding the forecast picker + **Edit** 
 (icons dropped under 420px so they keep one row) and the chart (`ForecastCard` `flat`: no border of its own) →
 `ForecastPanel` (name; a **Records** box and a **Projections** box, each a checklist with select-all / select-none
 (`SquareCheck` / `SquareDashed`); all lines = `{ mode: 'all' }`, unticking one from there picks the rest; days ahead; Duplicate opens a new draft picking the same projections, "… copy"; stored on Create);
-the forecast itself is `ForecastCard` (the name as title, `ForecastChart` with `legend` off — no day presets: days ahead is set in
+the forecast itself is `ForecastCard` (the name as title — not in `flat` mode on Future, under the **Forecasts** `SectionHead` and the picker —, `ForecastChart` with `legend` off — no day presets: days ahead is set in
 `ForecastPanel` only — then
 two folds closed by default and remembered in localStorage: **Legend**, a two-row grid flowing in columns that scrolls sideways
 (`grid-auto-flow: column`, `min-width: 0` on the card so it can't widen the page), and **Notes**: the finding — reaches / dips
 below zero, a red dot on the fold when it does —, the from-line and "A guide, not a promise"), shared with Present's
-`ForecastPeek` (under Net equity: `presentForecast` — the forecast with `onPresent`, else "Everything", else the first A–Z —
+`ForecastPeek` (under Net equity: `presentForecast` — the forecast with `onPresent`, else "Everything", else the first A–Z, or none; with none, the records' net equity alone, no expand, and hidden with fewer than two records —
 at its own `horizonDays`, as `ForecastChart` `bare` — lines only, range from the lines,
 no axes / bars / legend / readout — expanding in place into `ForecastCard`; open state in localStorage
 `pocket-master:present-forecast`); `ForecastChart` (a one-day-wide stacked bar on
