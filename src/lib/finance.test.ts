@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  monthEndIndexes,
+  periodRows,
   type BalanceRecord,
   type OneTime,
   type ProjectionFile,
@@ -224,5 +226,36 @@ describe('recurring end date', () => {
     expect(occursOn(r, '2027-02-01')).toBe(true)
     expect(occursOn(r, '2027-03-01')).toBe(false)
     expect(occurrences(r, '2026-11-30', '2027-12-31')).toEqual(['2026-12-01', '2027-01-01', '2027-02-01'])
+  })
+})
+
+describe('monthEndIndexes', () => {
+  it('picks each month end and the last day', () => {
+    const dates = ['2026-01-30', '2026-01-31', '2026-02-01', '2026-02-27', '2026-02-28', '2026-03-01', '2026-03-05']
+    expect(monthEndIndexes(dates)).toEqual([1, 4, 6])
+  })
+  it('handles leap February and a single day', () => {
+    expect(monthEndIndexes(['2028-02-28', '2028-02-29', '2028-03-01'])).toEqual([1, 2])
+    expect(monthEndIndexes(['2026-05-10'])).toEqual([0])
+    expect(monthEndIndexes([])).toEqual([])
+  })
+})
+
+describe('periodRows', () => {
+  const part = (id: string, v: number) => ({ id, label: id.toUpperCase(), v })
+  it('lists each projection on its date, in date order', () => {
+    const rows = periodRows([
+      { date: '2026-12-02', parts: [part('pay', 3850), part('rent', 0)] },
+      { date: '2026-12-31', parts: [part('bonus', 6000), part('pay', 3850)] },
+    ])
+    expect(rows.map((r) => [r.id, r.date, r.amount])).toEqual([
+      ['pay', '2026-12-02', 3850],
+      ['bonus', '2026-12-31', 6000],
+      ['pay', '2026-12-31', 3850],
+    ])
+  })
+  it('folds a projection landing often into one row with its count and total', () => {
+    const days = ['2026-12-03', '2026-12-10', '2026-12-17', '2026-12-24'].map((date) => ({ date, parts: [part('card', -650.1)] }))
+    expect(periodRows(days)).toEqual([{ id: 'card', label: 'CARD', date: null, count: 4, amount: -2600.4 }])
   })
 })

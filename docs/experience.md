@@ -436,6 +436,19 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.31.0 — 2026-12-03
+- **Changed:** the forecast chart's bars no longer use each projection's colour: each day's money in
+  is one green bar, its money out one red bar, so projections landing on the same day add up. Tapping
+  a bar lists the projections behind it and the day's net. The forecast line goes through each month's
+  end (dots) instead of stepping on every event, and Present's glance draws the same line. The
+  legend reads Forecast, month ends · Records · Money in · Money out.
+- **Changed:** to read a day, drag along a slim track under the forecast chart, not on the chart:
+  a finger on the chart covered the readout it brought up. Present's glance shows the month-end dots.
+  The track steps between month-end points, and the readout reads the line: the forecast at that
+  month end, its stretch (from the day after the last point, end inclusive) and each projection in it
+  with its date. The readout sits under the track rather than over the chart, in whole dollars
+  (no + on money in), and its list scrolls past five and a half rows.
+
 ### v0.30.0 — 2026-12-02
 - **Fixed:** the tour's ring slid off its target on iPhone when the screen was stretched (overscroll)
   or scrolled under a fixed panel (☰ menu, bottom sheets). A fixed ring wasn't enough: iOS moves fixed

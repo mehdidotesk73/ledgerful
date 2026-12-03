@@ -101,9 +101,10 @@ defineExpose({ future, chart })
       Legend<ChevronDown class="chev" :class="{ open: legendOpen }" aria-hidden="true" />
     </button>
     <div v-if="legendOpen" class="legend small">
-      <span><span class="key line"></span>Forecast</span>
+      <span><span class="key line"></span>Forecast, month ends</span>
       <span v-if="chart.past.length"><span class="key past-key"></span>Records</span>
-      <span v-for="s in chart.segments" :key="s.id"><span class="key box" :style="{ background: s.color }"></span>{{ s.label }}</span>
+      <span><span class="key box" style="background: var(--pos)"></span>Money in</span>
+      <span><span class="key box" style="background: var(--negative)"></span>Money out</span>
     </div>
 
     <!-- Notes: the finding, where it starts, a guide not a promise -->
