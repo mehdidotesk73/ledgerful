@@ -14,6 +14,7 @@
 // projection landing in it, dated. Your finger isn't covering it. A mouse can
 // also just hover the chart.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import ScrubTrack from '../../components/ScrubTrack.vue'
 import { monthEndIndexes, periodRows } from '../../lib/finance'
 import { dayNum, fmtAxis, fmtDate, fmtMoney, fromDayNum, monthFromIndex, monthIndex, monthLabel, ymd } from '../../lib/money'
 
@@ -169,41 +170,17 @@ const geom = computed(() => {
   return { W, H, sx, sy, bw, bars, ends, yTicks, xTicks, pastPath, linePath, zeroY: sy(0) }
 })
 
-// ---- the readout: the month-end point nearest a place along the chart
+// ---- the readout: the month-end point picked on the track (or hovered with a mouse)
 const active = ref<number | null>(null)
-/** Pick the point nearest px (chart coordinates). */
-function pickAt(px: number) {
-  const g = geom.value
-  if (!g.ends.length) return
-  let best = 0
-  for (let k = 1; k < g.ends.length; k++) if (Math.abs(g.sx(g.ends[k].x) - px) < Math.abs(g.sx(g.ends[best].x) - px)) best = k
-  active.value = best
-}
+const track = ref<InstanceType<typeof ScrubTrack>>()
 /** A mouse over the chart (touch goes through the track, so a finger never hides the readout). */
 function onHover(e: PointerEvent) {
   if (e.pointerType !== 'mouse') return
-  pickAt(e.clientX - (e.currentTarget as SVGElement).getBoundingClientRect().left)
+  active.value = track.value?.nearest(e.clientX - (e.currentTarget as SVGElement).getBoundingClientRect().left) ?? null
 }
 function onHoverLeave(e: PointerEvent) {
-  if (e.pointerType === 'mouse' && !scrubbing) active.value = null
+  if (e.pointerType === 'mouse') active.value = null
 }
-// The track: press and drag along it; the readout stays after letting go, until a tap elsewhere.
-let scrubbing = false
-function onTrack(e: PointerEvent) {
-  if (e.type === 'pointerdown') {
-    scrubbing = true
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-  } else if (!scrubbing) return
-  pickAt(e.clientX - (wrap.value?.getBoundingClientRect().left ?? 0))
-}
-function onTrackEnd() {
-  scrubbing = false
-}
-function onOutside(e: PointerEvent) {
-  if (active.value != null && wrap.value && !wrap.value.contains(e.target as Node)) active.value = null
-}
-onMounted(() => document.addEventListener('pointerdown', onOutside))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
 const readout = computed(() => {
   const g = geom.value
   if (active.value == null || !g.ends[active.value]) return null
@@ -270,46 +247,34 @@ const inStretch = (x: number) => !readout.value || (x >= dayNum(readout.value.e.
       <circle v-if="readout" :cx="readout.x" :cy="readout.y" r="5" class="focus-dot" />
     </svg>
 
-    <!-- drag along it to read each day (ticks: days with a bar) -->
-    <div
+    <!-- drag along it to read each month end -->
+    <ScrubTrack
       v-if="!bare && geom.ends.length"
-      class="track"
-      :style="{ marginLeft: `${pad.l}px`, width: `${geom.W - pad.l - pad.r}px` }"
-      role="slider"
-      aria-label="Drag to read the forecast at each month end"
-      :aria-valuemin="0"
-      :aria-valuemax="geom.ends.length - 1"
-      :aria-valuenow="active ?? 0"
-      tabindex="0"
-      @pointerdown="onTrack"
-      @pointermove="onTrack"
-      @pointerup="onTrackEnd"
-      @pointercancel="onTrackEnd"
-      @keydown.left.prevent="active = Math.max(0, (active ?? 1) - 1)"
-      @keydown.right.prevent="active = Math.min(geom.ends.length - 1, (active ?? -1) + 1)"
-    >
-      <span class="rail"></span>
-      <span v-for="e in geom.ends" :key="'t' + e.x" class="tick" :style="{ left: `${geom.sx(e.x) - pad.l}px` }"></span>
-      <span v-if="readout" class="thumb" :style="{ left: `${readout.x - pad.l}px` }"></span>
-    </div>
+      ref="track"
+      v-model="active"
+      :stops="geom.ends.map((e) => geom.sx(e.x))"
+      :left="pad.l"
+      :width="geom.W - pad.l - pad.r"
+      label="Drag to read the forecast at each month end"
+    />
 
     <!-- under the track, not over the chart: the chart stays in view while reading -->
-    <div v-if="readout" class="readout">
-      <div class="row head-row">
-        Forecast <span class="when">{{ fmtDate(readout.e.date, { short: true }) }}</span>
+    <div v-if="readout" class="readout-box">
+      <div class="r-row r-head">
+        Forecast <span class="r-when">{{ fmtDate(readout.e.date, { short: true }) }}</span>
         <b class="money">{{ fmtMoney(readout.e.y, { whole: true }) }}</b>
       </div>
-      <div class="span muted">
+      <div class="r-sub">
         {{ fmtDate(readout.e.from, { short: true }) }} – {{ fmtDate(readout.e.date, { short: true }) }} · from {{ fmtMoney(readout.e.before, { whole: true }) }}
       </div>
-      <div v-if="readout.e.rows.length" class="rows">
-        <div v-for="(r, k) in readout.e.rows" :key="k" class="row part">
-          <span class="name">{{ r.label }}</span>
-          <span class="when">{{ r.date ? fmtDate(r.date, { short: true }) : `${r.count}×` }}</span>
+      <div v-if="readout.e.rows.length" class="r-rows">
+        <div v-for="(r, k) in readout.e.rows" :key="k" class="r-row">
+          <span class="r-name">{{ r.label }}</span>
+          <span class="r-when">{{ r.date ? fmtDate(r.date, { short: true }) : `${r.count}×` }}</span>
           <b class="money" :class="r.amount >= 0 ? 'pos' : 'neg'">{{ fmtMoney(r.amount, { whole: true }) }}</b>
         </div>
       </div>
-      <div v-else class="muted">Nothing planned.</div>
+      <div v-else class="r-sub">Nothing planned.</div>
     </div>
 
     <div v-if="!bare && legend" class="legend small">
@@ -365,87 +330,10 @@ svg {
   background: var(--negative);
 }
 
-.pos {
-  color: var(--pos);
-}
-
-.neg {
-  color: var(--negative);
-}
-
-.head-row {
-  font-weight: 700;
-}
-
-.when {
-  color: var(--mute);
-  font-weight: 400;
-  white-space: nowrap;
-}
-
-.span {
-  margin-bottom: 0.2rem;
-  padding-bottom: 0.25rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.part .name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .focus-dot {
   fill: var(--ink);
   stroke: var(--bg);
   stroke-width: 2;
-}
-
-.track {
-  position: relative;
-  height: 26px; /* the touch area; the rail itself is slim */
-  touch-action: none;
-  cursor: ew-resize;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.track:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.rail {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 11px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--line);
-}
-
-.tick {
-  position: absolute;
-  top: 10px;
-  width: 2px;
-  height: 6px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: var(--mute);
-}
-
-.thumb {
-  position: absolute;
-  top: 5px;
-  width: 16px;
-  height: 16px;
-  margin-left: -8px;
-  border-radius: 50%;
-  background: var(--ink);
-  box-shadow: var(--shadow);
 }
 
 .dim {
@@ -478,53 +366,6 @@ svg {
 .cross {
   stroke: var(--mute);
   stroke-dasharray: 2 3;
-}
-
-.readout {
-  margin-top: 0.3rem;
-  background: var(--bg-elev);
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  padding: 0.4rem 0.6rem;
-  font-size: 0.8rem;
-}
-
-/* five and a half rows: the half row shows there are more, which scroll inside */
-.rows {
-  max-height: 8.25em;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.rows .row {
-  line-height: 1.5;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.row b {
-  margin-left: auto;
-  padding-left: 0.6rem;
-}
-
-.total-row {
-  font-weight: 700;
-}
-
-.sw {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-}
-
-.sw.line {
-  height: 2px;
-  background: var(--ink);
 }
 
 .legend {

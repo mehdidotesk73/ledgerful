@@ -338,7 +338,7 @@ no axes / bars / legend / readout — expanding in place into `ForecastCard`; op
 `pocket-master:present-forecast`); `ForecastChart` (on each day any projection changes the total —
 day-over-day differences of `project().contributions` — one-day-wide bars that don't depend on the
 projection: the day's money in summed as one green bar up from zero, its money out as one red bar down;
-a slim track under the plot (ticks at the bar days, `touch-action: none`, pointer capture) is dragged to pick a month-end point (ticks at the points), so a finger never covers the readout (the forecast at that point; its stretch — the day after the previous point through it, inclusive — with the value before; each projection in it, dated, by `periodRows` in `lib/finance.ts`, which folds one landing more than twice into a count and total; bars outside the stretch dim; the readout sits under the track, not over the plot, in whole dollars with a list that scrolls past five and a half rows; it stays after letting go until a tap outside; a mouse can hover the plot instead; ← / → on the focused track). The forecast is a
+a slim track under the plot (`components/ScrubTrack.vue`, ticks at the stops, `touch-action: none`, pointer capture) is dragged to pick a month-end point (ticks at the points), so a finger never covers the readout (the forecast at that point; its stretch — the day after the previous point through it, inclusive — with the value before; each projection in it, dated, by `periodRows` in `lib/finance.ts`, which folds one landing more than twice into a count and total; bars outside the stretch dim; the readout sits under the track, not over the plot, in whole dollars with a list that scrolls past five and a half rows; it stays after letting go until a tap outside; a mouse can hover the plot instead; ← / → on the focused track). The forecast is a
 line, starting balance included, through the end of each month and the last day (`monthEndIndexes` in
 `lib/finance.ts`), with a dot at each; past records lead in. `bare` draws the same month-end line and dots); the **projection library** list (every projection; ones the forecast on screen doesn't
 pick are dimmed; "In <forecasts>" under each; drag reorders the library; colours by library index, the same in every
@@ -416,6 +416,13 @@ from a record counts as $0 there.
   `between { from, to, perDay }`. Daily changes sum to the whole change. → *Rates*
   (`CandleChart`; record-less days drawn lighter; Rising / Falling filter hides candles without
   rescaling).
+- **Reading the charts:** Totals, Timeseries and Rates (like the forecast chart) are read by dragging
+  `ScrubTrack` under the plot; the box under it (`.readout-box` in `styles/vars.css`, shared) shows the
+  stop. `LineChart` stops at each x a series has a point at (or `stops`) and takes a `readout` slot
+  (`{ index, x, rows }`): Totals fills it with the record's balance sheet in short, Timeseries with its
+  time and each line on show. `CandleChart` stops at each candle on show, with ticks only on record
+  days; its box gives Δ (≈ between records), open → close, and the day's records or its stretch.
+  Whole dollars throughout. Touch on the plot itself does nothing; a mouse hovers.
 - `measurePast(records, link)`: the measure a linked projection is locked to, over `recordsInWindow`,
   of the sum of `link.lines` (`valueCents` and `dailyCandles` take a list): `average` = mean value; `rate` = Σ daily-candle changes (`close − open`) for dates in
   (first window record date, last], counting all, only rising or only falling days, ÷ the days in

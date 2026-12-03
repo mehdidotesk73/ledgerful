@@ -1,7 +1,14 @@
 <script setup lang="ts">
 // Hand-rolled SVG line chart. Sized by a ResizeObserver so it always fills its
 // container at 1:1 pixels; x is a day number, y is dollars.
+//
+// To read it, drag along the slim track under it (ScrubTrack): it steps between
+// `stops` (by default every x a series has a point at, e.g. each record), and the
+// box under the track shows that stop. The page can fill the box itself (slot
+// `readout`, given the stop's index, x and each series' value there); otherwise it
+// lists the date and each series' value. A mouse can also hover the chart.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import ScrubTrack from '../../components/ScrubTrack.vue'
 import { dayNum, fmtAxis, fmtDate, fmtMoney, fromDayNum, monthFromIndex, monthIndex, monthLabel, ymd } from '../../lib/money'
 
 export interface ChartSeries {
@@ -30,8 +37,10 @@ const props = withDefaults(
     includeZero?: boolean
     /** false when the page shows its own legend (e.g. toggle chips) */
     legend?: boolean
+    /** Where the track stops (x values); default: every x a series has a point at. */
+    stops?: number[]
   }>(),
-  { markers: () => [], height: 230, includeZero: false, legend: true },
+  { markers: () => [], height: 230, includeZero: false, legend: true, stops: undefined },
 )
 
 const wrap = ref<HTMLElement>()
@@ -110,30 +119,30 @@ const geom = computed(() => {
   return { W, H, sx, sy, x0, x1, yTicks, xTicks, paths, zeroY: y0 < 0 && y1 > 0 ? sy(0) : null }
 })
 
-// ---- tap / hover readout
-const hoverX = ref<number | null>(null)
-function onMove(e: PointerEvent) {
-  const g = geom.value
-  if (!g) return
-  const rect = (e.currentTarget as SVGElement).getBoundingClientRect()
-  const px = e.clientX - rect.left
-  const x = g.x0 + ((px - pad.l) / (g.W - pad.l - pad.r)) * (g.x1 - g.x0)
-  hoverX.value = Math.round(Math.min(g.x1, Math.max(g.x0, x)))
+// ---- the readout: the stop picked on the track (or hovered with a mouse)
+const xs = computed(() => props.stops ?? [...new Set(props.series.flatMap((s) => s.points.map((p) => p.x)))].sort((a, b) => a - b))
+const active = ref<number | null>(null)
+const track = ref<InstanceType<typeof ScrubTrack>>()
+function onHover(e: PointerEvent) {
+  if (e.pointerType !== 'mouse') return
+  active.value = track.value?.nearest(e.clientX - (e.currentTarget as SVGElement).getBoundingClientRect().left) ?? null
+}
+function onHoverLeave(e: PointerEvent) {
+  if (e.pointerType === 'mouse') active.value = null
 }
 const readout = computed(() => {
   const g = geom.value
-  if (!g || hoverX.value == null) return null
+  if (!g || active.value == null) return null
+  const x = xs.value[active.value]
+  if (x == null) return null
+  // each series' value at that stop (series without a point there are left out)
   const rows = props.series
     .map((s) => {
-      if (!s.points.length) return null
-      let best = s.points[0]
-      for (const p of s.points) if (Math.abs(p.x - hoverX.value!) < Math.abs(best.x - hoverX.value!)) best = p
-      return Math.abs(best.x - hoverX.value!) <= 3 ? { label: s.label, color: s.color, p: best } : null
+      const p = s.points.find((q) => Math.abs(q.x - x) < 1e-6)
+      return p ? { label: s.label, color: s.color, y: p.y } : null
     })
     .filter((r): r is NonNullable<typeof r> => !!r)
-  if (!rows.length) return null
-  const x = g.sx(rows[0].p.x)
-  return { x, rows, date: fmtDate(fromDayNum(rows[0].p.x)), left: x > g.W / 2 }
+  return { index: active.value, x, px: g.sx(x), rows }
 })
 </script>
 
@@ -145,9 +154,8 @@ const readout = computed(() => {
       :height="geom.H"
       :viewBox="`0 0 ${geom.W} ${geom.H}`"
       role="img"
-      @pointermove="onMove"
-      @pointerdown="onMove"
-      @pointerleave="hoverX = null"
+      @pointermove="onHover"
+      @pointerleave="onHoverLeave"
     >
       <g class="grid">
         <g v-for="t in geom.yTicks" :key="'y' + t">
@@ -195,19 +203,31 @@ const readout = computed(() => {
       </g>
 
       <g v-if="readout">
-        <line class="cross" :x1="readout.x" :x2="readout.x" :y1="pad.t" :y2="geom.H - pad.b" />
+        <line class="cross" :x1="readout.px" :x2="readout.px" :y1="pad.t" :y2="geom.H - pad.b" />
       </g>
     </svg>
     <div v-else class="empty muted small">Nothing to chart yet.</div>
 
-    <div v-if="readout" class="readout" :class="{ left: readout.left }">
-      <div class="muted">{{ readout.date }}</div>
-      <div v-for="r in readout.rows" :key="r.label" class="row">
-        <span class="sw" :style="{ background: r.color }"></span>{{ r.label }}
-        <b class="money">{{ fmtMoney(r.p.y) }}</b>
-      </div>
+    <ScrubTrack
+      v-if="geom && xs.length"
+      ref="track"
+      v-model="active"
+      :stops="xs.map((x) => geom!.sx(x))"
+      :left="pad.l"
+      :width="geom.W - pad.l - pad.r"
+      label="Drag to read each point"
+    />
+    <div v-if="readout" class="readout-box">
+      <slot name="readout" v-bind="readout">
+        <div class="r-row r-head">{{ fmtDate(fromDayNum(Math.floor(readout.x))) }}</div>
+        <div class="r-rows">
+          <div v-for="r in readout.rows" :key="r.label" class="r-row">
+            <span class="r-sw" :style="{ background: r.color }"></span><span class="r-name">{{ r.label }}</span>
+            <b class="money">{{ fmtMoney(r.y, { whole: true }) }}</b>
+          </div>
+        </div>
+      </slot>
     </div>
-
     <div v-if="legend" class="legend small">
       <span v-for="s in series" :key="s.label">
         <span v-if="s.line === false" class="dot-sw" :style="{ background: s.color }"></span>
@@ -263,40 +283,6 @@ svg {
 .empty {
   padding: 2rem 0;
   text-align: center;
-}
-
-.readout {
-  position: absolute;
-  top: 0;
-  right: 0;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  padding: 0.35rem 0.55rem;
-  font-size: 0.78rem;
-  pointer-events: none;
-}
-
-.readout.left {
-  right: auto;
-  left: 3.6rem;
-}
-
-.readout .row {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.readout b {
-  margin-left: auto;
-  padding-left: 0.6rem;
-}
-
-.readout .sw {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
 }
 
 .legend {

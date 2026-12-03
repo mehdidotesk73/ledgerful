@@ -3,8 +3,12 @@
 // previous day's close to this day's, wick from its low to its high. Days between
 // record days move at the even daily rate (small, lighter candles); record days
 // close at their last record and show the day's records as the wick.
-// Green = it went up that day, red = down. Tap a candle to read it.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+// Green = it went up that day, red = down. To read a day, drag along the slim
+// track under the chart (ScrubTrack; a tick marks each day with a record): the
+// box under it shows the day's change (≈ on days between records, which move at
+// the even daily rate), from and to, and the records or the stretch it sits in.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import ScrubTrack from '../../components/ScrubTrack.vue'
 import type { DayCandle } from '../../lib/analysis'
 import { dayNum, fmtAxis, fmtDate, fmtMoney, fmtTime, fromDayNum, monthFromIndex, monthIndex, monthLabel, ymd } from '../../lib/money'
 
@@ -76,23 +80,30 @@ const geom = computed(() => {
     xTicks: months.filter((_, i) => i % every === 0).map((m) => ({ x: sx(m.x), label: m.label })),
     candles,
     zeroY: y0 < 0 && y1 > 0 ? sy(0) : null,
-    pick: (px: number) => Math.max(0, Math.min(cs.length - 1, Math.floor(((px - pad.l) / (W - pad.l - pad.r)) * (x1 - x0)))),
+    plotW: W - pad.l - pad.r,
   }
 })
 
-const picked = ref<number | null>(null)
-function onTap(e: PointerEvent) {
-  const g = geom.value
-  if (!g) return
-  const rect = (e.currentTarget as SVGElement).getBoundingClientRect()
-  picked.value = g.pick(e.clientX - rect.left)
+// ---- the readout: the candle picked on the track (only the ones on show), or hovered with a mouse
+const active = ref<number | null>(null)
+const track = ref<InstanceType<typeof ScrubTrack>>()
+function onHover(e: PointerEvent) {
+  if (e.pointerType !== 'mouse') return
+  active.value = track.value?.nearest(e.clientX - (e.currentTarget as SVGElement).getBoundingClientRect().left) ?? null
 }
+function onHoverLeave(e: PointerEvent) {
+  if (e.pointerType === 'mouse') active.value = null
+}
+// Rising / Falling changes which candles there are: start again.
+watch(() => props.show, () => (active.value = null))
+/** The index (in `candles`) of the candle on show. */
+const picked = computed(() => (active.value == null ? null : geom.value?.candles[active.value]?.i ?? null))
 const readout = computed(() => (picked.value == null ? null : props.candles[picked.value] ?? null))
 </script>
 
 <template>
   <div ref="wrap" class="candle-chart">
-    <svg v-if="geom" :width="geom.W" :height="geom.H" :viewBox="`0 0 ${geom.W} ${geom.H}`" role="img" aria-label="Daily candles" @pointerdown="onTap">
+    <svg v-if="geom" :width="geom.W" :height="geom.H" :viewBox="`0 0 ${geom.W} ${geom.H}`" role="img" aria-label="Daily candles" @pointermove="onHover" @pointerleave="onHoverLeave">
       <g class="grid">
         <g v-for="t in geom.yTicks" :key="'y' + t">
           <line :x1="pad.l" :x2="geom.W - pad.r" :y1="geom.sy(t)" :y2="geom.sy(t)" />
@@ -108,19 +119,31 @@ const readout = computed(() => (picked.value == null ? null : props.candles[pick
     </svg>
     <p v-else class="muted small empty">Nothing to show here: it needs at least two records.</p>
 
-    <div v-if="readout" class="readout small">
-      <div>
-        <b>{{ fmtDate(readout.date) }}</b>:
-        {{ fmtMoney(readout.open) }} → {{ fmtMoney(readout.close) }}
-        <b class="money" :class="readout.close >= readout.open ? 'pos' : 'neg'">({{ fmtMoney(readout.close - readout.open, { sign: true }) }})</b>
+    <ScrubTrack
+      v-if="geom && geom.candles.length"
+      ref="track"
+      v-model="active"
+      :stops="geom.candles.map((c) => c.cx)"
+      :ticks="geom.candles.filter((c) => c.rec).map((c) => c.cx)"
+      :left="pad.l"
+      :width="geom.plotW"
+      label="Drag to read each day"
+    />
+    <div v-if="readout" class="readout-box">
+      <!-- the change: exact on a record day, ≈ (the even daily rate) between records -->
+      <div class="r-row r-head">
+        {{ readout.records.length ? 'Δ' : '≈ Δ' }} <span class="r-when">{{ fmtDate(readout.date, { short: true }) }}</span>
+        <b class="money" :class="readout.close >= readout.open ? 'pos' : 'neg'">{{ fmtMoney(readout.close - readout.open, { whole: true }) }}</b>
       </div>
-      <div v-if="readout.records.length" class="muted">
-        Records:
-        <span v-for="(r, i) in readout.records" :key="r.at">{{ i ? ' → ' : '' }}{{ fmtTime(r.at) }} {{ fmtMoney(r.value) }}</span>
+      <div class="r-sub">{{ fmtMoney(readout.open, { whole: true }) }} → {{ fmtMoney(readout.close, { whole: true }) }}</div>
+      <div v-if="readout.records.length" class="r-rows">
+        <div v-for="r in readout.records" :key="r.at" class="r-row">
+          <span class="r-name">Record</span><span class="r-when">{{ fmtTime(r.at) }}</span>
+          <b class="money">{{ fmtMoney(r.value, { whole: true }) }}</b>
+        </div>
       </div>
-      <div v-else-if="readout.between" class="muted">
-        No record this day: between {{ fmtDate(readout.between.from, { short: true }) }} and {{ fmtDate(readout.between.to, { short: true }) }} it changed
-        {{ fmtMoney(readout.between.perDay, { sign: true }) }} a day on average.
+      <div v-else-if="readout.between" class="r-note">
+        No record: the even rate, <span class="r-when">{{ fmtDate(readout.between.from, { short: true }) }} – {{ fmtDate(readout.between.to, { short: true }) }}</span>
       </div>
     </div>
   </div>
@@ -188,17 +211,4 @@ g:not(.rec) .body {
   text-align: center;
 }
 
-.readout {
-  margin-top: 0.4rem;
-  display: grid;
-  gap: 0.15rem;
-}
-
-.pos {
-  color: var(--pos);
-}
-
-.neg {
-  color: var(--negative);
-}
 </style>

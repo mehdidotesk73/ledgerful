@@ -203,6 +203,7 @@ src/
     InfoTip.vue            ⓘ button that shows / hides an explanation (chart notes, linked amounts)
     SectionHead.vue        a card section's header: title, ⓘ (slot info: the explanation, hidden at first), action on the right, optional sub line
     TapTip.vue             a tappable label with a small pop-up of details (footer build / save state)
+    ScrubTrack.vue         the slim track under a chart: drag (or ← / →) to pick a point; the chart's readout box shows it
     StatCard.vue           minimal figure card: optional title, the label (the figure, large), description in a right column; toggleable
     WelcomeScreen.vue      landing / welcome: what the app is + data privacy; first open, and ☰ → About
     ProjectFromPast        (in features/tracker) the Past → linked projection panel

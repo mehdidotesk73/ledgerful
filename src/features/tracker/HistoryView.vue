@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { type LocalDateTime, atNum, fmtDate, fmtDateTime, fmtMoney, fmtTime } from '../../lib/money'
+import { type LocalDateTime, atNum, fmtDate, fmtDateTime, fmtMoney, fmtTime, fromDayNum } from '../../lib/money'
 import { type BalanceRecord, LEFT_SOURCE, type RecordWindow } from '../../lib/finance'
 import { categoryMix, categorySeries, dailyCandles, lineSeries, windowMix } from '../../lib/analysis'
 import DonutChart, { type DonutSlice } from './DonutChart.vue'
@@ -38,6 +38,14 @@ const figures = computed<Figure[]>(() => {
     { label: 'Highest', value: fmtMoney(hi.left), sub: fmtDateTime(hi.at, { short: true }), tone: hi.left < 0 ? 'neg' : undefined },
     { label: 'Lowest', value: fmtMoney(lo.left), sub: fmtDateTime(lo.at, { short: true }), tone: lo.left < 0 ? 'neg' : undefined },
   ]
+})
+
+/** The record a chart point (x = atNum of its time) belongs to. */
+const recordAtX = (x: number) => records.value.find((r) => Math.abs(atNum(r.at) - x) < 1e-6) ?? null
+/** A record's lines for the Totals readout: what's owned, then what's owed (lines at $0 left out). */
+const linesOf = (r: BalanceRecord) => ({
+  owned: r.lines.filter((l) => l.amount > 0),
+  owed: r.lines.filter((l) => l.amount < 0),
 })
 
 const series = computed<ChartSeries[]>(() => {
@@ -165,7 +173,32 @@ function onAdded(forecast: string) {
 
         <!-- totals: net equity line, owned and owed dots -->
         <template v-if="view === 'totals'">
-          <LineChart :series="series" include-zero />
+          <LineChart :series="series" include-zero>
+            <!-- the record's balance sheet, in short -->
+            <template #readout="{ x }">
+              <template v-if="recordAtX(x)">
+                <div class="r-row r-head">
+                  Net equity <span class="r-when">{{ fmtDateTime(recordAtX(x)!.at, { short: true }) }}</span>
+                  <b class="money" :class="{ neg: recordAtX(x)!.left < 0 }">{{ fmtMoney(recordAtX(x)!.left, { whole: true }) }}</b>
+                </div>
+                <div class="r-sub">Owned {{ fmtMoney(recordAtX(x)!.assets, { whole: true }) }} · Owed {{ fmtMoney(recordAtX(x)!.liabilities, { whole: true }) }}</div>
+                <div class="r-rows">
+                  <template v-if="linesOf(recordAtX(x)!).owned.length">
+                    <div class="r-group">Owned</div>
+                    <div v-for="l in linesOf(recordAtX(x)!).owned" :key="'o' + l.id" class="r-row">
+                      <span class="r-name">{{ l.name }}</span><b class="money">{{ fmtMoney(l.amount, { whole: true }) }}</b>
+                    </div>
+                  </template>
+                  <template v-if="linesOf(recordAtX(x)!).owed.length">
+                    <div class="r-group">Owed</div>
+                    <div v-for="l in linesOf(recordAtX(x)!).owed" :key="'w' + l.id" class="r-row">
+                      <span class="r-name">{{ l.name }}</span><b class="money neg">{{ fmtMoney(l.amount, { whole: true }) }}</b>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </template>
+          </LineChart>
         </template>
 
         <!-- each line over time -->
@@ -188,10 +221,23 @@ function onAdded(forecast: string) {
               </div>
             </div>
           </div>
-          <LineChart :series="lineChart" include-zero :legend="false" />
+          <LineChart :series="lineChart" include-zero :legend="false">
+            <!-- each line shown, at that record -->
+            <template #readout="{ x, rows }">
+              <div class="r-row r-head">
+                {{ recordAtX(x) ? fmtDateTime(recordAtX(x)!.at, { short: true }) : fmtDate(fromDayNum(Math.floor(x)), { short: true }) }}
+              </div>
+              <div class="r-rows">
+                <div v-for="r in rows" :key="r.label" class="r-row">
+                  <span class="r-sw" :style="{ background: r.color }"></span><span class="r-name">{{ r.label }}</span>
+                  <b class="money" :class="{ neg: r.y < 0 }">{{ fmtMoney(r.y, { whole: true }) }}</b>
+                </div>
+              </div>
+            </template>
+          </LineChart>
           <div class="foot end">
             <InfoTip label="About Timeseries">
-              Each line's value at every record. Tap a name to hide or show it.<template v-if="catNames.length">
+              Each line's value at every record. Tap a name to hide or show it. Drag along the track under the chart to read a record.<template v-if="catNames.length">
                 Categories (dashed) come from itemized lines, added up across lines. A category shows where a record has it;
                 between those it runs in a straight line, since a record without it doesn't mean $0.</template
               >
@@ -238,7 +284,7 @@ function onAdded(forecast: string) {
           <div class="foot">
             <button class="btn btn-sm btn-tag" @click="projectRate"><Link2 class="ic" aria-hidden="true" />Project this</button>
             <InfoTip label="About Rates">
-            One candle per day, from the previous day's close to this day's: green if it went up, red if it went down. A day with records closes at its last record, and its records show as the wick. Days between records (lighter) move at the even daily rate from one record day to the next. Tap a candle to read it. For a card, going up means you owe less.
+            One candle per day, from the previous day's close to this day's: green if it went up, red if it went down. A day with records closes at its last record, and its records show as the wick. Days between records (lighter) move at the even daily rate from one record day to the next. Drag along the track under the chart to read a day (a tick marks each day with a record); ≈ marks a day between records. For a card, going up means you owe less.
               <b>Project this</b> makes a forecast projection from this line's daily change.
             </InfoTip>
           </div>

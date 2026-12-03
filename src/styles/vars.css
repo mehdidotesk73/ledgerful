@@ -368,3 +368,87 @@ input[type='datetime-local'].input {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---- chart readout: the box under a chart's ScrubTrack (Forecast, Totals, Timeseries, Rates) */
+.readout-box {
+  margin-top: 0.3rem;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+.readout-box .r-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  line-height: 1.5;
+}
+
+.readout-box .r-row > b {
+  margin-left: auto;
+  padding-left: 0.6rem;
+  white-space: nowrap;
+}
+
+.readout-box .r-head {
+  font-weight: 700;
+}
+
+/* a date or count beside a name: quiet */
+.readout-box .r-when {
+  color: var(--mute);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.readout-box .r-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.readout-box .r-sub {
+  color: var(--mute);
+  margin-bottom: 0.2rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.readout-box .r-group {
+  margin-top: 0.15rem;
+  color: var(--mute);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.readout-box .r-sw {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+/* a quiet sentence under the rows (it wraps) */
+.readout-box .r-note {
+  color: var(--mute);
+}
+
+/* five and a half rows: the half row shows there are more, which scroll inside */
+.readout-box .r-rows {
+  max-height: 8.25em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.readout-box .pos {
+  color: var(--pos);
+}
+
+.readout-box .neg {
+  color: var(--negative);
+}
