@@ -7,6 +7,10 @@
 // the money out one red bar down. Tap a bar for which projections make it up.
 // The line is the forecast at the end of each month (and at the forecast's last
 // day), point to point: where the balance is heading, not every payday's jump.
+//
+// To read a day, drag along the slim track under the chart (a tick on it for
+// each day with a bar): the readout follows, and your finger isn't covering
+// it. A mouse can also just hover the chart.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { monthEndIndexes } from '../../lib/finance'
 import { dayNum, fmtAxis, fmtDate, fmtMoney, fromDayNum, monthFromIndex, monthIndex, monthLabel, ymd } from '../../lib/money'
@@ -149,17 +153,41 @@ const geom = computed(() => {
   return { W, H, sx, sy, bw, bars, ends, yTicks, xTicks, pastPath, linePath, zeroY: sy(0) }
 })
 
-// ---- tap / hover: nearest bar's breakdown
+// ---- the readout: the bar nearest a point along the chart
 const active = ref<number | null>(null)
-function onPointer(e: PointerEvent) {
+/** Pick the bar nearest px (chart coordinates). */
+function pickAt(px: number) {
   const g = geom.value
   if (!g.bars.length) return
-  const rect = (e.currentTarget as SVGElement).getBoundingClientRect()
-  const px = e.clientX - rect.left
   let best = 0
   for (let k = 1; k < g.bars.length; k++) if (Math.abs(g.sx(g.bars[k].x) - px) < Math.abs(g.sx(g.bars[best].x) - px)) best = k
   active.value = best
 }
+/** A mouse over the chart (touch goes through the track, so a finger never hides the readout). */
+function onHover(e: PointerEvent) {
+  if (e.pointerType !== 'mouse') return
+  pickAt(e.clientX - (e.currentTarget as SVGElement).getBoundingClientRect().left)
+}
+function onHoverLeave(e: PointerEvent) {
+  if (e.pointerType === 'mouse' && !scrubbing) active.value = null
+}
+// The track: press and drag along it; the readout stays after letting go, until a tap elsewhere.
+let scrubbing = false
+function onTrack(e: PointerEvent) {
+  if (e.type === 'pointerdown') {
+    scrubbing = true
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  } else if (!scrubbing) return
+  pickAt(e.clientX - (wrap.value?.getBoundingClientRect().left ?? 0))
+}
+function onTrackEnd() {
+  scrubbing = false
+}
+function onOutside(e: PointerEvent) {
+  if (active.value != null && wrap.value && !wrap.value.contains(e.target as Node)) active.value = null
+}
+onMounted(() => document.addEventListener('pointerdown', onOutside))
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
 const readout = computed(() => {
   const g = geom.value
   if (active.value == null || !g.bars[active.value]) return null
@@ -176,9 +204,8 @@ const readout = computed(() => {
       :viewBox="`0 0 ${geom.W} ${geom.H}`"
       role="img"
       aria-label="Forecast: money in and out on each day as bars, the forecast at each month end as a line"
-      @pointermove="!bare && onPointer($event)"
-      @pointerdown="!bare && onPointer($event)"
-      @pointerleave="active = null"
+      @pointermove="!bare && onHover($event)"
+      @pointerleave="onHoverLeave"
     >
       <g v-if="!bare" class="grid">
         <g v-for="t in geom.yTicks" :key="'y' + t">
@@ -219,10 +246,33 @@ const readout = computed(() => {
       <circle v-for="(p, i) in past" :key="'p' + i" :cx="geom.sx(p.x)" :cy="geom.sy(p.y)" r="2.6" class="past-dot" />
       <path :d="geom.linePath" class="total" />
       <circle :cx="geom.sx(start.x)" :cy="geom.sy(start.y)" r="3.2" class="start-dot" />
-      <circle v-for="p in bare ? [] : geom.ends" :key="'e' + p.x" :cx="geom.sx(p.x)" :cy="geom.sy(p.y)" r="2.6" class="start-dot" />
+      <circle v-for="p in geom.ends" :key="'e' + p.x" :cx="geom.sx(p.x)" :cy="geom.sy(p.y)" r="2.6" class="start-dot" />
 
       <line v-if="readout" class="cross" :x1="readout.x" :x2="readout.x" :y1="pad.t" :y2="geom.H - pad.b" />
     </svg>
+
+    <!-- drag along it to read each day (ticks: days with a bar) -->
+    <div
+      v-if="!bare && geom.bars.length"
+      class="track"
+      :style="{ marginLeft: `${pad.l}px`, width: `${geom.W - pad.l - pad.r}px` }"
+      role="slider"
+      aria-label="Drag to read each day"
+      :aria-valuemin="0"
+      :aria-valuemax="geom.bars.length - 1"
+      :aria-valuenow="active ?? 0"
+      tabindex="0"
+      @pointerdown="onTrack"
+      @pointermove="onTrack"
+      @pointerup="onTrackEnd"
+      @pointercancel="onTrackEnd"
+      @keydown.left.prevent="active = Math.max(0, (active ?? 1) - 1)"
+      @keydown.right.prevent="active = Math.min(geom.bars.length - 1, (active ?? -1) + 1)"
+    >
+      <span class="rail"></span>
+      <span v-for="b in geom.bars" :key="'t' + b.i" class="tick" :style="{ left: `${geom.sx(b.x) - pad.l}px` }"></span>
+      <span v-if="readout" class="thumb" :style="{ left: `${readout.x - pad.l}px` }"></span>
+    </div>
 
     <div v-if="readout" class="readout" :class="{ left: readout.left }">
       <div class="muted">{{ fmtDate(readout.b.date) }}</div>
@@ -308,6 +358,52 @@ svg {
   padding-top: 0.15rem;
   border-top: 1px solid var(--line);
   font-weight: 600;
+}
+
+.track {
+  position: relative;
+  height: 26px; /* the touch area; the rail itself is slim */
+  touch-action: none;
+  cursor: ew-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.track:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 11px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.tick {
+  position: absolute;
+  top: 10px;
+  width: 2px;
+  height: 6px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--mute);
+}
+
+.thumb {
+  position: absolute;
+  top: 5px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: var(--shadow);
 }
 
 .dim {

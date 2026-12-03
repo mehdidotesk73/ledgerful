@@ -9,7 +9,7 @@ Projections live on their own, in one list (the **library**), and each forecast 
 - **Bars** are drawn on each day something happens, one day wide: a **green** bar up for all the money coming in that day, a **red** bar down for all the money going out, whichever projections it comes from. Two paychecks on the same day make one taller green bar.
 - The **line** is the forecast at the **end of each month** (and on the forecast's last day), one dot per month: where your balance is heading, without each payday's jump. Between month ends it can dip lower than the line shows; **Notes** gives the lowest point.
 - On the left, the **green line** is your past records.
-- Tap or hover a bar to see which projections make it up, what that day adds up to, and the forecast by then.
+- To read a day, **drag along the slim track under the chart** (each tick is a day with a bar): the box at the top follows, showing which projections make up that day, what it adds up to, and the forecast by then. Your finger stays off the chart, so nothing hides the numbers. Tap anywhere else to close it. With a mouse, just hover the chart.
 
 With no records yet, a forecast starts from $0 today, so you can set up projections before your first record.
 

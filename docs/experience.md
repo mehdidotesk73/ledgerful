@@ -442,6 +442,8 @@ on focus, and reject more than two decimals instead of rounding them away.
   a bar lists the projections behind it and the day's net. The forecast line goes through each month's
   end (dots) instead of stepping on every event, and Present's glance draws the same line. The
   legend reads Forecast, month ends · Records · Money in · Money out.
+- **Changed:** to read a day, drag along a slim track under the forecast chart, not on the chart:
+  a finger on the chart covered the readout it brought up. Present's glance shows the month-end dots.
 
 ### v0.30.0 — 2026-12-02
 - **Fixed:** the tour's ring slid off its target on iPhone when the screen was stretched (overscroll)
