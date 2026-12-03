@@ -280,11 +280,11 @@ function onAdded(forecast: string) {
               </button>
             </div>
           </div>
-          <CandleChart :candles="candles" :show="rateShow" />
+          <CandleChart :candles="candles" :show="rateShow" :name="rateLine === LEFT_SOURCE ? 'Net equity' : rateLine" />
           <div class="foot">
             <button class="btn btn-sm btn-tag" @click="projectRate"><Link2 class="ic" aria-hidden="true" />Project this</button>
             <InfoTip label="About Rates">
-            One candle per day, from the previous day's close to this day's: green if it went up, red if it went down. A day with records closes at its last record, and its records show as the wick. Days between records (lighter) move at the even daily rate from one record day to the next. Drag along the track under the chart to read a day (a tick marks each day with a record); ≈ marks a day between records. For a card, going up means you owe less.
+            One candle per day, from the previous day's close to this day's: green if it went up, red if it went down. A day with records closes at its last record, and its records show as the wick. Days between records (lighter) move at the even daily rate from one record day to the next. Drag along the track under the chart to read a day (a tick marks each day with a record). The change reads = on a day with records and ≈ on a day between them. For a card, going up means you owe less.
               <b>Project this</b> makes a forecast projection from this line's daily change.
             </InfoTip>
           </div>

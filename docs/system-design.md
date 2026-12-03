@@ -421,7 +421,7 @@ from a record counts as $0 there.
   stop. `LineChart` stops at each x a series has a point at (or `stops`) and takes a `readout` slot
   (`{ index, x, rows }`): Totals fills it with the record's balance sheet in short, Timeseries with its
   time and each line on show. `CandleChart` stops at each candle on show, with ticks only on record
-  days; its box gives Δ (≈ between records), open → close, and the day's records or its stretch.
+  days; its box gives "Δ <line>" with = (a record day) or ≈ (between records) before the change, then "date: open → close", and the day's records or its stretch.
   Whole dollars throughout. Touch on the plot itself does nothing; a mouse hovers.
 - `measurePast(records, link)`: the measure a linked projection is locked to, over `recordsInWindow`,
   of the sum of `link.lines` (`valueCents` and `dailyCandles` take a list): `average` = mean value; `rate` = Σ daily-candle changes (`close − open`) for dates in

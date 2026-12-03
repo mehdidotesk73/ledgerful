@@ -13,7 +13,7 @@ import type { DayCandle } from '../../lib/analysis'
 import { dayNum, fmtAxis, fmtDate, fmtMoney, fmtTime, fromDayNum, monthFromIndex, monthIndex, monthLabel, ymd } from '../../lib/money'
 
 /** `show` hides rising or falling days without changing the scale. */
-const props = withDefaults(defineProps<{ candles: DayCandle[]; show?: 'both' | 'up' | 'down'; height?: number }>(), { show: 'both', height: 220 })
+const props = withDefaults(defineProps<{ candles: DayCandle[]; show?: 'both' | 'up' | 'down'; height?: number; name?: string }>(), { show: 'both', height: 220, name: 'Net equity' })
 
 const wrap = ref<HTMLElement>()
 const width = ref(320)
@@ -130,12 +130,12 @@ const readout = computed(() => (picked.value == null ? null : props.candles[pick
       label="Drag to read each day"
     />
     <div v-if="readout" class="readout-box">
-      <!-- the change: exact on a record day, ≈ (the even daily rate) between records -->
+      <!-- the change: = on a record day, ≈ (the even daily rate) between records -->
       <div class="r-row r-head">
-        {{ readout.records.length ? 'Δ' : '≈ Δ' }} <span class="r-when">{{ fmtDate(readout.date, { short: true }) }}</span>
-        <b class="money" :class="readout.close >= readout.open ? 'pos' : 'neg'">{{ fmtMoney(readout.close - readout.open, { whole: true }) }}</b>
+        <span class="r-name">Δ {{ name }}</span>
+        <b class="money" :class="readout.close >= readout.open ? 'pos' : 'neg'"><span class="r-approx">{{ readout.records.length ? '=' : '≈' }}</span> {{ fmtMoney(readout.close - readout.open, { whole: true }) }}</b>
       </div>
-      <div class="r-sub">{{ fmtMoney(readout.open, { whole: true }) }} → {{ fmtMoney(readout.close, { whole: true }) }}</div>
+      <div class="r-sub">{{ fmtDate(readout.date, { short: true }) }}: {{ fmtMoney(readout.open, { whole: true }) }} → {{ fmtMoney(readout.close, { whole: true }) }}</div>
       <div v-if="readout.records.length" class="r-rows">
         <div v-for="r in readout.records" :key="r.at" class="r-row">
           <span class="r-name">Record</span><span class="r-when">{{ fmtTime(r.at) }}</span>
@@ -211,4 +211,8 @@ g:not(.rec) .body {
   text-align: center;
 }
 
+.r-approx {
+  color: var(--mute);
+  font-weight: 400;
+}
 </style>
