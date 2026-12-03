@@ -436,6 +436,14 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.32.0 — 2026-12-03
+- **Changed:** Past's Totals, Timeseries and Rates read like the forecast chart: drag a slim track
+  under the chart (`ScrubTrack`, shared by all four charts) and a box under it shows the point. Totals:
+  the record's balance sheet in short. Timeseries: the record's time and each line on show. Rates: the
+  day's change (≈ between records), from and to, and its records or the stretch it sits in. Whole
+  dollars, a list that scrolls. Averages has none. Touching the chart no longer opens a readout; a
+  mouse can still hover.
+
 ### v0.31.0 — 2026-12-03
 - **Changed:** the forecast chart's bars no longer use each projection's colour: each day's money in
   is one green bar, its money out one red bar, so projections landing on the same day add up. Tapping
