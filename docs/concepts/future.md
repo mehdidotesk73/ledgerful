@@ -6,10 +6,10 @@ Projections live on their own, in one list (the **library**), and each forecast 
 
 ## The chart
 
-- **Bars** are drawn on each day something happens, one day wide, in each projection's colour: a weekly ($50) is a ($50) bar every week, a monthly +$100 a +$100 bar on its day. Projections only share a bar when they fall on the same day. Money in stacks above zero, money out below.
-- The **line** is the forecast: your starting balance plus everything so far. It's a staircase: flat while nothing happens, and a straight jump up or down on each day something does. A daily projection makes small steps every day.
+- **Bars** are drawn on each day something happens, one day wide: a **green** bar up for all the money coming in that day, a **red** bar down for all the money going out, whichever projections it comes from. Two paychecks on the same day make one taller green bar.
+- The **line** is the forecast at the **end of each month** (and on the forecast's last day), one dot per month: where your balance is heading, without each payday's jump. Between month ends it can dip lower than the line shows; **Notes** gives the lowest point.
 - On the left, the **green line** is your past records.
-- Tap or hover a bar to see that day's amounts and the forecast by then.
+- Tap or hover a bar to see which projections make it up, what that day adds up to, and the forecast by then.
 
 With no records yet, a forecast starts from $0 today, so you can set up projections before your first record.
 

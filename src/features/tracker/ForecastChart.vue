@@ -1,13 +1,14 @@
 <script setup lang="ts">
-// Forecast chart: what happens in each period, as stacked bars, with the
-// forecast (the running total) as a line, and past records leading into it.
+// Forecast chart: what happens on each day, as bars, with the forecast as a line
+// through the end of each month, and past records leading into it.
 //
-// Bars are drawn on the days something happens, one day wide: a weekly ($50)
-// is a ($50) bar each week, a monthly +$100 a +$100 bar on its day. Two
-// projections share a bar only when they land on the same day (they stack:
-// money in up from zero, money out down). The line is the running total,
-// drawn point to point through those days.
+// Bars are drawn on the days something happens, one day wide, and don't care which
+// projection it is: all the money in that day is one green bar up from zero, all
+// the money out one red bar down. Tap a bar for which projections make it up.
+// The line is the forecast at the end of each month (and at the forecast's last
+// day), point to point: where the balance is heading, not every payday's jump.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { monthEndIndexes } from '../../lib/finance'
 import { dayNum, fmtAxis, fmtDate, fmtMoney, fromDayNum, monthFromIndex, monthIndex, monthLabel, ymd } from '../../lib/money'
 
 export interface Segment {
@@ -86,13 +87,17 @@ const geom = computed(() => {
     const parts = props.segments.map((s) => {
       const run = props.values[s.id] ?? []
       const v = Math.round(((run[i] ?? 0) - (prev >= 0 ? (run[prev] ?? 0) : 0)) * 100) / 100
-      const from = v >= 0 ? up : down
       if (v >= 0) up += v
       else down += v
-      return { ...s, v, y0: from, y1: from + v }
+      return { ...s, v }
     })
+    up = Math.round(up * 100) / 100
+    down = Math.round(down * 100) / 100
     return { i, x: dayNum(props.days[i].date), date: props.days[i].date, total: props.days[i].total, parts, up, down }
   })
+
+  // The line: the forecast at the start, at the end of each month, and on its last day.
+  const ends = monthEndIndexes(props.days.map((d) => d.date)).map((i) => ({ x: dayNum(props.days[i].date), y: props.days[i].total }))
 
   const xs = [...props.past.map((p) => p.x), props.start.x, ...props.days.map((d) => dayNum(d.date))]
   let x0 = Math.min(...xs)
@@ -103,8 +108,8 @@ const geom = computed(() => {
   }
   // bare: the lines alone set the range (no bars drawn, no zero line), so the shape fills the space
   const ys = props.bare
-    ? [...props.past.map((p) => p.y), props.start.y, ...props.days.map((d) => d.total)]
-    : [0, ...props.past.map((p) => p.y), props.start.y, ...props.days.map((d) => d.total), ...bars.flatMap((b) => [b.up, b.down])]
+    ? [...props.past.map((p) => p.y), props.start.y, ...ends.map((p) => p.y)]
+    : [0, ...props.past.map((p) => p.y), props.start.y, ...ends.map((p) => p.y), ...bars.flatMap((b) => [b.up, b.down])]
   let y0 = Math.min(...ys)
   let y1 = Math.max(...ys)
   if (y1 === y0) {
@@ -139,19 +144,9 @@ const geom = computed(() => {
 
   const path = (pts: { x: number; y: number }[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join('')
   const pastPath = path([...props.past, props.start].filter((p, i, a) => i === a.length - 1 || p.x <= props.start.x))
-  // The forecast line is a step: every projection changes the total at once on
-  // its day, so it holds flat between events and jumps vertically on each one.
-  const lastDay = props.days.length - 1
-  const steps: { x: number; y: number }[] = [props.start]
-  let y = props.start.y
-  for (const i of idx) {
-    const x = dayNum(props.days[i].date)
-    steps.push({ x, y }, { x, y: (y = props.days[i].total) })
-  }
-  if (lastDay >= 0) steps.push({ x: dayNum(props.days[lastDay].date), y })
-  const linePath = path(steps)
+  const linePath = path([props.start, ...ends])
 
-  return { W, H, sx, sy, bw, bars, yTicks, xTicks, pastPath, linePath, zeroY: sy(0) }
+  return { W, H, sx, sy, bw, bars, ends, yTicks, xTicks, pastPath, linePath, zeroY: sy(0) }
 })
 
 // ---- tap / hover: nearest bar's breakdown
@@ -180,7 +175,7 @@ const readout = computed(() => {
       :height="geom.H"
       :viewBox="`0 0 ${geom.W} ${geom.H}`"
       role="img"
-      aria-label="Forecast: stacked projections with the total as a line"
+      aria-label="Forecast: money in and out on each day as bars, the forecast at each month end as a line"
       @pointermove="!bare && onPointer($event)"
       @pointerdown="!bare && onPointer($event)"
       @pointerleave="active = null"
@@ -195,19 +190,26 @@ const readout = computed(() => {
         </text>
       </g>
 
-      <!-- stacked bars -->
+      <!-- each day's money in (green, up) and out (red, down), whichever projections it comes from -->
       <g v-for="(b, k) in bare ? [] : geom.bars" :key="b.i" :class="{ dim: active != null && active !== k }">
-        <template v-for="p in b.parts" :key="p.id">
-          <rect
-            v-if="Math.abs(p.v) >= 0.005"
-            :x="geom.sx(b.x) - geom.bw / 2"
-            :width="geom.bw"
-            :y="Math.min(geom.sy(p.y0), geom.sy(p.y1))"
-            :height="Math.max(1, Math.abs(geom.sy(p.y1) - geom.sy(p.y0)))"
-            :style="{ fill: p.color }"
-            rx="1.5"
-          />
-        </template>
+        <rect
+          v-if="b.up >= 0.005"
+          class="bar-in"
+          :x="geom.sx(b.x) - geom.bw / 2"
+          :width="geom.bw"
+          :y="geom.sy(b.up)"
+          :height="Math.max(1, geom.zeroY - geom.sy(b.up))"
+          rx="1.5"
+        />
+        <rect
+          v-if="b.down <= -0.005"
+          class="bar-out"
+          :x="geom.sx(b.x) - geom.bw / 2"
+          :width="geom.bw"
+          :y="geom.zeroY"
+          :height="Math.max(1, geom.sy(b.down) - geom.zeroY)"
+          rx="1.5"
+        />
       </g>
 
       <line v-if="!bare" class="zero" :x1="pad.l" :x2="geom.W - pad.r" :y1="geom.zeroY" :y2="geom.zeroY" />
@@ -217,6 +219,7 @@ const readout = computed(() => {
       <circle v-for="(p, i) in past" :key="'p' + i" :cx="geom.sx(p.x)" :cy="geom.sy(p.y)" r="2.6" class="past-dot" />
       <path :d="geom.linePath" class="total" />
       <circle :cx="geom.sx(start.x)" :cy="geom.sy(start.y)" r="3.2" class="start-dot" />
+      <circle v-for="p in bare ? [] : geom.ends" :key="'e' + p.x" :cx="geom.sx(p.x)" :cy="geom.sy(p.y)" r="2.6" class="start-dot" />
 
       <line v-if="readout" class="cross" :x1="readout.x" :x2="readout.x" :y1="pad.t" :y2="geom.H - pad.b" />
     </svg>
@@ -226,16 +229,20 @@ const readout = computed(() => {
       <div class="row total-row">
         <span class="sw line"></span>Forecast by then<b class="money">{{ fmtMoney(readout.b.total) }}</b>
       </div>
-      <div v-for="p in readout.b.parts.filter((x) => Math.abs(x.v) >= 0.005)" :key="p.id" class="row">
-        <span class="sw" :style="{ background: p.color }"></span>{{ p.label }}
-        <b class="money">{{ fmtMoney(p.v, { sign: true }) }}</b>
+      <div v-for="p in readout.b.parts.filter((x) => Math.abs(x.v) >= 0.005)" :key="p.id" class="row part">
+        {{ p.label }}
+        <b class="money" :class="p.v >= 0 ? 'pos' : 'neg'">{{ fmtMoney(p.v, { sign: true }) }}</b>
+      </div>
+      <div v-if="readout.b.parts.filter((x) => Math.abs(x.v) >= 0.005).length > 1" class="row net-row">
+        That day<b class="money" :class="readout.b.up + readout.b.down >= 0 ? 'pos' : 'neg'">{{ fmtMoney(readout.b.up + readout.b.down, { sign: true }) }}</b>
       </div>
     </div>
 
     <div v-if="!bare && legend" class="legend small">
-      <span><span class="key line"></span>Forecast</span>
+      <span><span class="key line"></span>Forecast, month ends</span>
       <span v-if="past.length"><span class="key past-key"></span>Records</span>
-      <span v-for="s in segments" :key="s.id"><span class="key box" :style="{ background: s.color }"></span>{{ s.label }}</span>
+      <span><span class="key box in"></span>Money in</span>
+      <span><span class="key box out"></span>Money out</span>
     </div>
   </div>
 </template>
@@ -266,6 +273,41 @@ svg {
 .zero {
   stroke: var(--mute);
   stroke-width: 1;
+}
+
+.bar-in {
+  fill: var(--pos);
+}
+
+.bar-out {
+  fill: var(--negative);
+}
+
+.key.box.in {
+  background: var(--pos);
+}
+
+.key.box.out {
+  background: var(--negative);
+}
+
+.pos {
+  color: var(--pos);
+}
+
+.neg {
+  color: var(--negative);
+}
+
+.part {
+  padding-left: 0.85rem; /* under the label, past the forecast's swatch */
+}
+
+.net-row {
+  margin-top: 0.15rem;
+  padding-top: 0.15rem;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
 }
 
 .dim {

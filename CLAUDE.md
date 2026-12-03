@@ -51,8 +51,9 @@ Three tabs, **Past · Present · Future** (default Present):
   from `dailyCandles`); categories from itemized lines join Timeseries and Averages. Then the records
   table; tap a record to see it (`RecordView`, read only), **Edit** there to change or delete it.
 - **Future** (`FutureView`) — pick a **forecast** (none is fine: the app runs on records alone; Edit / New / Duplicate; a stored `ProjectionFile`: name, which lines of
-  the latest record it starts from, days ahead), see its chart (`ForecastChart`: a bar on each day
-  something happens, the running total as a step line, past records leading in), and its
+  the latest record it starts from, days ahead), see its chart (`ForecastChart`: on each day
+  something happens a green bar for the money in and a red one for the money out, the forecast as a line
+  through each month's end, past records leading in), and its
   **projections**: **Recurring** (amount, start date, every N days/weeks/months/years) or
   **One-time** (amount, date), drag to reorder. Editors are `DockPanel` drafts that drive the
   chart live; nothing saves until Save. Projections are **typed amounts only** — nothing is

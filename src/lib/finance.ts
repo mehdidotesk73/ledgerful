@@ -370,3 +370,16 @@ export function defaultTemplate(): TemplateFile {
     ],
   }
 }
+
+/**
+ * Which forecast days the chart's line goes through: the last day of each month,
+ * and the last day of the forecast. The line draws where the balance is heading
+ * month to month, not each payday's jump (those are the bars).
+ */
+export function monthEndIndexes(dates: ISODate[]): number[] {
+  const out: number[] = []
+  dates.forEach((d, i) => {
+    if (i === dates.length - 1 || addDays(d, 1).endsWith('-01')) out.push(i)
+  })
+  return out
+}

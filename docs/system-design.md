@@ -335,10 +335,12 @@ below zero, a red dot on the fold when it does —, the from-line and "A guide, 
 `ForecastPeek` (under Net equity: `presentForecast` — the forecast with `onPresent`, else "Everything", else the first A–Z, or none; with none, the records' net equity alone, no expand, and hidden with fewer than two records —
 at its own `horizonDays`, as `ForecastChart` `bare` — lines only, range from the lines,
 no axes / bars / legend / readout — expanding in place into `ForecastCard`; open state in localStorage
-`pocket-master:present-forecast`); `ForecastChart` (a one-day-wide stacked bar on
-each day any projection changes the total — day-over-day differences of `project().contributions` — with
-the forecast total, starting balance included, as a step line — flat between event days, vertical on
-each — past records leading in); the **projection library** list (every projection; ones the forecast on screen doesn't
+`pocket-master:present-forecast`); `ForecastChart` (on each day any projection changes the total —
+day-over-day differences of `project().contributions` — one-day-wide bars that don't depend on the
+projection: the day's money in summed as one green bar up from zero, its money out as one red bar down;
+tapping one lists the projections behind it, the day's net and the forecast by then. The forecast is a
+line, starting balance included, through the end of each month and the last day (`monthEndIndexes` in
+`lib/finance.ts`), with a dot at each; past records lead in. `bare` draws the same month-end line); the **projection library** list (every projection; ones the forecast on screen doesn't
 pick are dimmed; "In <forecasts>" under each; drag reorders the library; colours by library index, the same in every
 forecast) + **Add** → `ProjectionPanel` (also **Add to forecasts**: forecast chips, several at once; Delete names the
 forecasts that lose it)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  monthEndIndexes,
   type BalanceRecord,
   type OneTime,
   type ProjectionFile,
@@ -224,5 +225,17 @@ describe('recurring end date', () => {
     expect(occursOn(r, '2027-02-01')).toBe(true)
     expect(occursOn(r, '2027-03-01')).toBe(false)
     expect(occurrences(r, '2026-11-30', '2027-12-31')).toEqual(['2026-12-01', '2027-01-01', '2027-02-01'])
+  })
+})
+
+describe('monthEndIndexes', () => {
+  it('picks each month end and the last day', () => {
+    const dates = ['2026-01-30', '2026-01-31', '2026-02-01', '2026-02-27', '2026-02-28', '2026-03-01', '2026-03-05']
+    expect(monthEndIndexes(dates)).toEqual([1, 4, 6])
+  })
+  it('handles leap February and a single day', () => {
+    expect(monthEndIndexes(['2028-02-28', '2028-02-29', '2028-03-01'])).toEqual([1, 2])
+    expect(monthEndIndexes(['2026-05-10'])).toEqual([0])
+    expect(monthEndIndexes([])).toEqual([])
   })
 })
