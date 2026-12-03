@@ -446,7 +446,8 @@ on focus, and reject more than two decimals instead of rounding them away.
   a finger on the chart covered the readout it brought up. Present's glance shows the month-end dots.
   The track steps between month-end points, and the readout reads the line: the forecast at that
   month end, its stretch (from the day after the last point, end inclusive) and each projection in it
-  with its date.
+  with its date. The readout sits under the track rather than over the chart, in whole dollars
+  (no + on money in), and its list scrolls past five and a half rows.
 
 ### v0.30.0 — 2026-12-02
 - **Fixed:** the tour's ring slid off its target on iPhone when the screen was stretched (overscroll)

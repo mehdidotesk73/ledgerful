@@ -208,7 +208,7 @@ const readout = computed(() => {
   const g = geom.value
   if (active.value == null || !g.ends[active.value]) return null
   const e = g.ends[active.value]
-  return { e, x: g.sx(e.x), y: g.sy(e.y), left: g.sx(e.x) > g.W / 2 }
+  return { e, x: g.sx(e.x), y: g.sy(e.y) }
 })
 /** Is this bar in the stretch on show? (the others dim) */
 const inStretch = (x: number) => !readout.value || (x >= dayNum(readout.value.e.from) && x <= readout.value.e.x)
@@ -293,20 +293,23 @@ const inStretch = (x: number) => !readout.value || (x >= dayNum(readout.value.e.
       <span v-if="readout" class="thumb" :style="{ left: `${readout.x - pad.l}px` }"></span>
     </div>
 
-    <div v-if="readout" class="readout" :class="{ left: readout.left }">
+    <!-- under the track, not over the chart: the chart stays in view while reading -->
+    <div v-if="readout" class="readout">
       <div class="row head-row">
         Forecast <span class="when">{{ fmtDate(readout.e.date, { short: true }) }}</span>
-        <b class="money">{{ fmtMoney(readout.e.y) }}</b>
+        <b class="money">{{ fmtMoney(readout.e.y, { whole: true }) }}</b>
       </div>
       <div class="span muted">
-        {{ fmtDate(readout.e.from, { short: true }) }} – {{ fmtDate(readout.e.date, { short: true }) }} · from {{ fmtMoney(readout.e.before) }}
+        {{ fmtDate(readout.e.from, { short: true }) }} – {{ fmtDate(readout.e.date, { short: true }) }} · from {{ fmtMoney(readout.e.before, { whole: true }) }}
       </div>
-      <div v-for="(r, k) in readout.e.rows" :key="k" class="row part">
-        <span class="name">{{ r.label }}</span>
-        <span class="when">{{ r.date ? fmtDate(r.date, { short: true }) : `${r.count}×` }}</span>
-        <b class="money" :class="r.amount >= 0 ? 'pos' : 'neg'">{{ fmtMoney(r.amount, { sign: true }) }}</b>
+      <div v-if="readout.e.rows.length" class="rows">
+        <div v-for="(r, k) in readout.e.rows" :key="k" class="row part">
+          <span class="name">{{ r.label }}</span>
+          <span class="when">{{ r.date ? fmtDate(r.date, { short: true }) : `${r.count}×` }}</span>
+          <b class="money" :class="r.amount >= 0 ? 'pos' : 'neg'">{{ fmtMoney(r.amount, { whole: true }) }}</b>
+        </div>
       </div>
-      <div v-if="!readout.e.rows.length" class="muted">Nothing planned.</div>
+      <div v-else class="muted">Nothing planned.</div>
     </div>
 
     <div v-if="!bare && legend" class="legend small">
@@ -478,22 +481,23 @@ svg {
 }
 
 .readout {
-  position: absolute;
-  top: 0;
-  right: 0;
-  max-width: 70%;
+  margin-top: 0.3rem;
   background: var(--bg-elev);
   border: 1px solid var(--line);
   border-radius: 0.5rem;
-  padding: 0.35rem 0.55rem;
-  font-size: 0.76rem;
-  box-shadow: var(--shadow);
-  pointer-events: none;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.8rem;
 }
 
-.readout.left {
-  right: auto;
-  left: 3.6rem;
+/* five and a half rows: the half row shows there are more, which scroll inside */
+.rows {
+  max-height: 8.25em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.rows .row {
+  line-height: 1.5;
 }
 
 .row {
