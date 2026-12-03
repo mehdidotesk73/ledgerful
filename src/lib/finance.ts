@@ -383,3 +383,47 @@ export function monthEndIndexes(dates: ISODate[]): number[] {
   })
   return out
 }
+
+/** One line of a forecast period's readout: a projection on a date, or several of its occurrences together. */
+export interface PeriodRow {
+  id: string
+  label: string
+  /** Its date; null when several occurrences are shown together (`count`). */
+  date: ISODate | null
+  count: number
+  amount: number
+}
+
+/**
+ * What happens in one stretch of a forecast (from the day after one month end to the
+ * next, inclusive), for the chart's readout: one row per projection and date, in date
+ * order. A projection landing more than `maxEach` times (a daily or weekly one) is one
+ * row with its count and total, so the list stays short.
+ */
+export function periodRows(
+  days: { date: ISODate; parts: { id: string; label: string; v: number }[] }[],
+  maxEach = 2,
+): PeriodRow[] {
+  const all: PeriodRow[] = []
+  for (const d of days) for (const p of d.parts) if (Math.abs(p.v) >= 0.005) all.push({ id: p.id, label: p.label, date: d.date, count: 1, amount: p.v })
+  const n = new Map<string, number>()
+  for (const r of all) n.set(r.id, (n.get(r.id) ?? 0) + 1)
+  const out: PeriodRow[] = []
+  const grouped = new Map<string, PeriodRow>()
+  for (const r of all) {
+    if ((n.get(r.id) ?? 0) <= maxEach) {
+      out.push(r)
+      continue
+    }
+    const g = grouped.get(r.id)
+    if (g) {
+      g.count++
+      g.amount = fromCents(toCents(g.amount) + toCents(r.amount))
+    } else {
+      const row = { ...r, date: null }
+      grouped.set(r.id, row)
+      out.push(row)
+    }
+  }
+  return out
+}

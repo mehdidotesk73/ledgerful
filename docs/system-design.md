@@ -338,7 +338,7 @@ no axes / bars / legend / readout — expanding in place into `ForecastCard`; op
 `pocket-master:present-forecast`); `ForecastChart` (on each day any projection changes the total —
 day-over-day differences of `project().contributions` — one-day-wide bars that don't depend on the
 projection: the day's money in summed as one green bar up from zero, its money out as one red bar down;
-a slim track under the plot (ticks at the bar days, `touch-action: none`, pointer capture) is dragged to pick a bar, so a finger never covers the readout (it lists the projections behind the bar, the day's net and the forecast by then; it stays after letting go until a tap outside; a mouse can hover the plot instead; ← / → on the focused track). The forecast is a
+a slim track under the plot (ticks at the bar days, `touch-action: none`, pointer capture) is dragged to pick a month-end point (ticks at the points), so a finger never covers the readout (the forecast at that point; its stretch — the day after the previous point through it, inclusive — with the value before; each projection in it, dated, by `periodRows` in `lib/finance.ts`, which folds one landing more than twice into a count and total; bars outside the stretch dim; it stays after letting go until a tap outside; a mouse can hover the plot instead; ← / → on the focused track). The forecast is a
 line, starting balance included, through the end of each month and the last day (`monthEndIndexes` in
 `lib/finance.ts`), with a dot at each; past records lead in. `bare` draws the same month-end line and dots); the **projection library** list (every projection; ones the forecast on screen doesn't
 pick are dimmed; "In <forecasts>" under each; drag reorders the library; colours by library index, the same in every

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   monthEndIndexes,
+  periodRows,
   type BalanceRecord,
   type OneTime,
   type ProjectionFile,
@@ -237,5 +238,24 @@ describe('monthEndIndexes', () => {
     expect(monthEndIndexes(['2028-02-28', '2028-02-29', '2028-03-01'])).toEqual([1, 2])
     expect(monthEndIndexes(['2026-05-10'])).toEqual([0])
     expect(monthEndIndexes([])).toEqual([])
+  })
+})
+
+describe('periodRows', () => {
+  const part = (id: string, v: number) => ({ id, label: id.toUpperCase(), v })
+  it('lists each projection on its date, in date order', () => {
+    const rows = periodRows([
+      { date: '2026-12-02', parts: [part('pay', 3850), part('rent', 0)] },
+      { date: '2026-12-31', parts: [part('bonus', 6000), part('pay', 3850)] },
+    ])
+    expect(rows.map((r) => [r.id, r.date, r.amount])).toEqual([
+      ['pay', '2026-12-02', 3850],
+      ['bonus', '2026-12-31', 6000],
+      ['pay', '2026-12-31', 3850],
+    ])
+  })
+  it('folds a projection landing often into one row with its count and total', () => {
+    const days = ['2026-12-03', '2026-12-10', '2026-12-17', '2026-12-24'].map((date) => ({ date, parts: [part('card', -650.1)] }))
+    expect(periodRows(days)).toEqual([{ id: 'card', label: 'CARD', date: null, count: 4, amount: -2600.4 }])
   })
 })

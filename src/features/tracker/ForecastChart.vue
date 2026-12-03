@@ -8,11 +8,13 @@
 // The line is the forecast at the end of each month (and at the forecast's last
 // day), point to point: where the balance is heading, not every payday's jump.
 //
-// To read a day, drag along the slim track under the chart (a tick on it for
-// each day with a bar): the readout follows, and your finger isn't covering
-// it. A mouse can also just hover the chart.
+// To read the forecast, drag along the slim track under the chart (a tick on it
+// for each month end): the readout shows the forecast at that month end, the
+// stretch it covers (the day after the last point, through that day), and every
+// projection landing in it, dated. Your finger isn't covering it. A mouse can
+// also just hover the chart.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { monthEndIndexes } from '../../lib/finance'
+import { monthEndIndexes, periodRows } from '../../lib/finance'
 import { dayNum, fmtAxis, fmtDate, fmtMoney, fromDayNum, monthFromIndex, monthIndex, monthLabel, ymd } from '../../lib/money'
 
 export interface Segment {
@@ -101,7 +103,21 @@ const geom = computed(() => {
   })
 
   // The line: the forecast at the start, at the end of each month, and on its last day.
-  const ends = monthEndIndexes(props.days.map((d) => d.date)).map((i) => ({ x: dayNum(props.days[i].date), y: props.days[i].total }))
+  // Each point covers the days since the one before: the forecast's first day (the
+  // day after the start) through its own day, end inclusive.
+  const endIdx = monthEndIndexes(props.days.map((d) => d.date))
+  const ends = endIdx.map((i, k) => {
+    const from = k ? endIdx[k - 1] + 1 : 0
+    return {
+      x: dayNum(props.days[i].date),
+      y: props.days[i].total,
+      date: props.days[i].date,
+      from: props.days[from]?.date ?? props.days[i].date,
+      /** Where the stretch starts from: the point before. */
+      before: k ? props.days[endIdx[k - 1]].total : props.start.y,
+      rows: periodRows(bars.filter((b) => b.i >= from && b.i <= i)),
+    }
+  })
 
   const xs = [...props.past.map((p) => p.x), props.start.x, ...props.days.map((d) => dayNum(d.date))]
   let x0 = Math.min(...xs)
@@ -153,14 +169,14 @@ const geom = computed(() => {
   return { W, H, sx, sy, bw, bars, ends, yTicks, xTicks, pastPath, linePath, zeroY: sy(0) }
 })
 
-// ---- the readout: the bar nearest a point along the chart
+// ---- the readout: the month-end point nearest a place along the chart
 const active = ref<number | null>(null)
-/** Pick the bar nearest px (chart coordinates). */
+/** Pick the point nearest px (chart coordinates). */
 function pickAt(px: number) {
   const g = geom.value
-  if (!g.bars.length) return
+  if (!g.ends.length) return
   let best = 0
-  for (let k = 1; k < g.bars.length; k++) if (Math.abs(g.sx(g.bars[k].x) - px) < Math.abs(g.sx(g.bars[best].x) - px)) best = k
+  for (let k = 1; k < g.ends.length; k++) if (Math.abs(g.sx(g.ends[k].x) - px) < Math.abs(g.sx(g.ends[best].x) - px)) best = k
   active.value = best
 }
 /** A mouse over the chart (touch goes through the track, so a finger never hides the readout). */
@@ -190,10 +206,12 @@ onMounted(() => document.addEventListener('pointerdown', onOutside))
 onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
 const readout = computed(() => {
   const g = geom.value
-  if (active.value == null || !g.bars[active.value]) return null
-  const b = g.bars[active.value]
-  return { b, x: g.sx(b.x), left: g.sx(b.x) > g.W / 2 }
+  if (active.value == null || !g.ends[active.value]) return null
+  const e = g.ends[active.value]
+  return { e, x: g.sx(e.x), y: g.sy(e.y), left: g.sx(e.x) > g.W / 2 }
 })
+/** Is this bar in the stretch on show? (the others dim) */
+const inStretch = (x: number) => !readout.value || (x >= dayNum(readout.value.e.from) && x <= readout.value.e.x)
 </script>
 
 <template>
@@ -218,7 +236,7 @@ const readout = computed(() => {
       </g>
 
       <!-- each day's money in (green, up) and out (red, down), whichever projections it comes from -->
-      <g v-for="(b, k) in bare ? [] : geom.bars" :key="b.i" :class="{ dim: active != null && active !== k }">
+      <g v-for="b in bare ? [] : geom.bars" :key="b.i" :class="{ dim: !inStretch(b.x) }">
         <rect
           v-if="b.up >= 0.005"
           class="bar-in"
@@ -249,17 +267,18 @@ const readout = computed(() => {
       <circle v-for="p in geom.ends" :key="'e' + p.x" :cx="geom.sx(p.x)" :cy="geom.sy(p.y)" r="2.6" class="start-dot" />
 
       <line v-if="readout" class="cross" :x1="readout.x" :x2="readout.x" :y1="pad.t" :y2="geom.H - pad.b" />
+      <circle v-if="readout" :cx="readout.x" :cy="readout.y" r="5" class="focus-dot" />
     </svg>
 
     <!-- drag along it to read each day (ticks: days with a bar) -->
     <div
-      v-if="!bare && geom.bars.length"
+      v-if="!bare && geom.ends.length"
       class="track"
       :style="{ marginLeft: `${pad.l}px`, width: `${geom.W - pad.l - pad.r}px` }"
       role="slider"
-      aria-label="Drag to read each day"
+      aria-label="Drag to read the forecast at each month end"
       :aria-valuemin="0"
-      :aria-valuemax="geom.bars.length - 1"
+      :aria-valuemax="geom.ends.length - 1"
       :aria-valuenow="active ?? 0"
       tabindex="0"
       @pointerdown="onTrack"
@@ -267,25 +286,27 @@ const readout = computed(() => {
       @pointerup="onTrackEnd"
       @pointercancel="onTrackEnd"
       @keydown.left.prevent="active = Math.max(0, (active ?? 1) - 1)"
-      @keydown.right.prevent="active = Math.min(geom.bars.length - 1, (active ?? -1) + 1)"
+      @keydown.right.prevent="active = Math.min(geom.ends.length - 1, (active ?? -1) + 1)"
     >
       <span class="rail"></span>
-      <span v-for="b in geom.bars" :key="'t' + b.i" class="tick" :style="{ left: `${geom.sx(b.x) - pad.l}px` }"></span>
+      <span v-for="e in geom.ends" :key="'t' + e.x" class="tick" :style="{ left: `${geom.sx(e.x) - pad.l}px` }"></span>
       <span v-if="readout" class="thumb" :style="{ left: `${readout.x - pad.l}px` }"></span>
     </div>
 
     <div v-if="readout" class="readout" :class="{ left: readout.left }">
-      <div class="muted">{{ fmtDate(readout.b.date) }}</div>
-      <div class="row total-row">
-        <span class="sw line"></span>Forecast by then<b class="money">{{ fmtMoney(readout.b.total) }}</b>
+      <div class="row head-row">
+        Forecast <span class="when">{{ fmtDate(readout.e.date, { short: true }) }}</span>
+        <b class="money">{{ fmtMoney(readout.e.y) }}</b>
       </div>
-      <div v-for="p in readout.b.parts.filter((x) => Math.abs(x.v) >= 0.005)" :key="p.id" class="row part">
-        {{ p.label }}
-        <b class="money" :class="p.v >= 0 ? 'pos' : 'neg'">{{ fmtMoney(p.v, { sign: true }) }}</b>
+      <div class="span muted">
+        {{ fmtDate(readout.e.from, { short: true }) }} – {{ fmtDate(readout.e.date, { short: true }) }} · from {{ fmtMoney(readout.e.before) }}
       </div>
-      <div v-if="readout.b.parts.filter((x) => Math.abs(x.v) >= 0.005).length > 1" class="row net-row">
-        That day<b class="money" :class="readout.b.up + readout.b.down >= 0 ? 'pos' : 'neg'">{{ fmtMoney(readout.b.up + readout.b.down, { sign: true }) }}</b>
+      <div v-for="(r, k) in readout.e.rows" :key="k" class="row part">
+        <span class="name">{{ r.label }}</span>
+        <span class="when">{{ r.date ? fmtDate(r.date, { short: true }) : `${r.count}×` }}</span>
+        <b class="money" :class="r.amount >= 0 ? 'pos' : 'neg'">{{ fmtMoney(r.amount, { sign: true }) }}</b>
       </div>
+      <div v-if="!readout.e.rows.length" class="muted">Nothing planned.</div>
     </div>
 
     <div v-if="!bare && legend" class="legend small">
@@ -349,15 +370,33 @@ svg {
   color: var(--negative);
 }
 
-.part {
-  padding-left: 0.85rem; /* under the label, past the forecast's swatch */
+.head-row {
+  font-weight: 700;
 }
 
-.net-row {
-  margin-top: 0.15rem;
-  padding-top: 0.15rem;
-  border-top: 1px solid var(--line);
-  font-weight: 600;
+.when {
+  color: var(--mute);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.span {
+  margin-bottom: 0.2rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.part .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.focus-dot {
+  fill: var(--ink);
+  stroke: var(--bg);
+  stroke-width: 2;
 }
 
 .track {
