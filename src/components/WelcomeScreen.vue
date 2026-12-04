@@ -12,7 +12,8 @@
 // On first open it's a stepper: 1 Ledgerful (this page), 2 Install (what the
 // install banner says: InstallBody; "Later" moves on), 3 Tutorial (walk me
 // through: read it; talk me through: read aloud; or skip). Only the current
-// step's title shows beside its tile. From the menu it's just page 1.
+// step's title, and those before it, show beside their tiles; the stepper is docked
+// to the bottom of the screen. From the menu it's just page 1.
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Check, ChevronRight, CloudOff, Download, GraduationCap, History, Sparkles, TrendingUp, UserX, Wallet, WifiOff } from '@lucide/vue'
 import { inApp } from '../lib/install'
@@ -55,30 +56,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 <template>
   <div ref="root" class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
     <div class="inner">
-      <nav v-if="first" class="stepper" aria-label="Getting started">
-        <ol>
-          <li v-for="(s, k) in STEPS" :key="s.title" :class="state(k + 1)">
-            <button
-              class="tile-btn"
-              :disabled="k + 1 > reached"
-              :aria-current="k + 1 === step ? 'step' : undefined"
-              :aria-label="`Step ${k + 1}: ${s.title}${state(k + 1) === 'done' ? ', done' : ''}`"
-              @click="goTo(k + 1)"
-            >
-              <span class="tile" aria-hidden="true">
-                <Check v-if="state(k + 1) === 'done'" class="ti-ic" />
-                <component :is="s.icon" v-else class="ti-ic" />
-              </span>
-              <Transition name="title">
-                <span v-if="k + 1 === step" class="s-title" aria-hidden="true">
-                  <b>{{ s.title }}</b><small>Step {{ k + 1 }} of {{ STEPS.length }}</small>
-                </span>
-              </Transition>
-            </button>
-            <ChevronRight v-if="k < STEPS.length - 1" class="sep" aria-hidden="true" />
-          </li>
-        </ol>
-      </nav>
 
       <div ref="panel" class="panel" tabindex="-1">
         <Transition name="step" mode="out-in">
@@ -164,6 +141,28 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         </Transition>
       </div>
     </div>
+    <nav v-if="first" class="stepper" aria-label="Getting started">
+      <ol>
+        <li v-for="(s, k) in STEPS" :key="s.title" :class="state(k + 1)">
+          <button
+            class="tile-btn"
+            :disabled="k + 1 > reached"
+            :aria-current="k + 1 === step ? 'step' : undefined"
+            :aria-label="`Step ${k + 1}: ${s.title}${state(k + 1) === 'done' ? ', done' : ''}`"
+            @click="goTo(k + 1)"
+          >
+            <span class="tile" aria-hidden="true">
+              <Check v-if="state(k + 1) === 'done'" class="ti-ic" />
+              <component :is="s.icon" v-else class="ti-ic" />
+            </span>
+            <Transition name="title">
+              <span v-if="k + 1 <= reached" class="s-title" aria-hidden="true">{{ s.title }}</span>
+            </Transition>
+          </button>
+          <ChevronRight v-if="k < STEPS.length - 1" class="sep" aria-hidden="true" />
+        </li>
+      </ol>
+    </nav>
   </div>
 </template>
 
@@ -174,6 +173,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   z-index: 120;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column; /* the stepper sits at the bottom even when a step is short */
   background: var(--bg-image), var(--bg);
   background-attachment: fixed;
   animation: fade 0.2s ease-out;
@@ -186,6 +187,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 }
 
 .inner {
+  flex: 1 0 auto;
+  width: 100%;
   max-width: 34rem;
   margin: 0 auto;
   padding: max(2rem, env(safe-area-inset-top)) 1.25rem max(2rem, env(safe-area-inset-bottom));
@@ -297,7 +300,18 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   min-width: 12rem;
 }
 
-/* ---- the stepper: tiles with chevrons between; the current step's title beside its tile */
+/* ---- the stepper, docked to the bottom: tiles with chevrons between; reached steps show their title */
+.stepper {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 0.55rem 0.75rem max(0.55rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
 .stepper ol {
   list-style: none;
   margin: 0;
@@ -305,19 +319,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.45rem;
 }
 
 .stepper li {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.45rem;
 }
 
 .tile-btn {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.4rem;
   min-height: var(--tap);
   padding: 0 0.15rem;
   border: 0;
@@ -371,19 +385,27 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 }
 
 .s-title {
-  display: grid;
-  text-align: left;
-  line-height: 1.15;
   white-space: nowrap;
-}
-
-.s-title b {
-  font-size: 0.92rem;
-}
-
-.s-title small {
+  font-size: 0.9rem;
+  font-weight: 600;
   color: var(--mute);
-  font-size: 0.74rem;
+}
+
+.active .s-title {
+  color: var(--ink);
+}
+
+/* the narrowest phones: all three titles still fit */
+@media (max-width: 374px) {
+  .stepper ol,
+  .stepper li,
+  .tile-btn {
+    gap: 0.25rem;
+  }
+
+  .s-title {
+    font-size: 0.8rem;
+  }
 }
 
 .sep {

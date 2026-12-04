@@ -439,7 +439,8 @@ on focus, and reject more than two decimals instead of rounding them away.
 ### v0.33.0 — 2026-12-04
 - **Changed:** the first-open welcome is a three-step stepper: Ledgerful (the page) → Install (the
   install banner's words and steps; Later moves on) → Tutorial (Walk me through, Talk me through, or
-  Skip). Get started used to start the tour read aloud straight away.
+  Skip). Get started used to start the tour read aloud straight away. The stepper is docked to the
+  bottom of the screen; the current and earlier steps show their titles, later ones only their tile.
 - **Changed:** the install banner is one thin line, "Data in a browser tab can be erased", that
   opens on a tap to what it said before (`InstallBody`, shared with the welcome).
 
