@@ -142,25 +142,26 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
       </div>
     </div>
     <nav v-if="first" class="stepper" aria-label="Getting started">
+      <!-- three equal columns, each tile at the start of its own: every tile has its place from the
+           start, the chevrons sit on the column edges, and a title (its space kept) fades in once its
+           step is reached -->
       <ol>
         <li v-for="(s, k) in STEPS" :key="s.title" :class="state(k + 1)">
-          <button
-            class="tile-btn"
-            :disabled="k + 1 > reached"
-            :aria-current="k + 1 === step ? 'step' : undefined"
-            :aria-label="`Step ${k + 1}: ${s.title}${state(k + 1) === 'done' ? ', done' : ''}`"
-            @click="goTo(k + 1)"
-          >
-            <span class="tile" aria-hidden="true">
-              <Check v-if="state(k + 1) === 'done'" class="ti-ic" />
-              <component :is="s.icon" v-else class="ti-ic" />
-            </span>
-            <Transition name="title">
-              <span v-if="k + 1 <= reached" class="s-title" aria-hidden="true">
-              <b>{{ s.title }}</b><small>Step {{ k + 1 }}</small>
-            </span>
-            </Transition>
-          </button>
+            <button
+              class="tile-btn"
+              :disabled="k + 1 > reached"
+              :aria-current="k + 1 === step ? 'step' : undefined"
+              :aria-label="`Step ${k + 1}: ${s.title}${state(k + 1) === 'done' ? ', done' : ''}`"
+              @click="goTo(k + 1)"
+            >
+              <span class="tile" aria-hidden="true">
+                <Check v-if="state(k + 1) === 'done'" class="ti-ic" />
+                <component :is="s.icon" v-else class="ti-ic" />
+              </span>
+              <span class="s-title" :class="{ shown: k + 1 <= reached }" aria-hidden="true">
+                <b>{{ s.title }}</b><small>Step {{ k + 1 }}</small>
+              </span>
+            </button>
           <ChevronRight v-if="k < STEPS.length - 1" class="sep" aria-hidden="true" />
         </li>
       </ol>
@@ -307,7 +308,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   position: sticky;
   bottom: 0;
   z-index: 1;
-  padding: 0.55rem 0.75rem max(0.55rem, env(safe-area-inset-bottom));
+  padding: 0.55rem 0.5rem max(0.55rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: color-mix(in srgb, var(--panel) 88%, transparent);
   -webkit-backdrop-filter: blur(10px);
@@ -318,24 +319,27 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
-  gap: 0.45rem;
+  max-width: 27rem;
+  margin: 0 auto;
 }
 
 .stepper li {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 0.45rem;
+  min-width: 0;
+  padding: 0 0.45rem;
 }
 
 .tile-btn {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+  min-width: 0;
   min-height: var(--tap);
-  padding: 0 0.15rem;
+  padding: 0;
   border: 0;
   background: none;
   color: inherit;
@@ -388,13 +392,28 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
 .s-title {
   display: grid;
+  min-width: 0;
   text-align: left;
   line-height: 1.15;
   white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s, visibility 0.25s;
+}
+
+.s-title.shown {
+  opacity: 1;
+  visibility: visible;
+}
+
+.s-title b,
+.s-title small {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .s-title b {
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   font-weight: 700;
 }
 
@@ -407,35 +426,28 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
 /* the narrowest phones: all three titles still fit */
 @media (max-width: 374px) {
-  .stepper ol,
-  .stepper li,
   .tile-btn {
     gap: 0.25rem;
   }
 
   .s-title b {
-    font-size: 0.82rem;
+    font-size: 0.8rem;
+  }
+
+  .tile {
+    width: 30px;
+    height: 30px;
   }
 }
 
 .sep {
-  width: 14px;
-  height: 14px;
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
   color: var(--mute);
-  flex: none;
-}
-
-.title-enter-active,
-.title-leave-active {
-  transition: opacity 0.2s, max-width 0.25s;
-  overflow: hidden;
-  max-width: 8rem;
-}
-
-.title-enter-from,
-.title-leave-to {
-  opacity: 0;
-  max-width: 0;
 }
 
 .panel {
@@ -516,8 +528,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
   .step-enter-active,
   .step-leave-active,
-  .title-enter-active,
-  .title-leave-active,
+  .s-title,
   .tile {
     transition: none;
   }
