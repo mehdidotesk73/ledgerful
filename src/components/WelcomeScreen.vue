@@ -156,7 +156,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
               <component :is="s.icon" v-else class="ti-ic" />
             </span>
             <Transition name="title">
-              <span v-if="k + 1 <= reached" class="s-title" aria-hidden="true">{{ s.title }}</span>
+              <span v-if="k + 1 <= reached" class="s-title" aria-hidden="true">
+              <b>{{ s.title }}</b><small>Step {{ k + 1 }}</small>
+            </span>
             </Transition>
           </button>
           <ChevronRight v-if="k < STEPS.length - 1" class="sep" aria-hidden="true" />
@@ -385,14 +387,22 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 }
 
 .s-title {
+  display: grid;
+  text-align: left;
+  line-height: 1.15;
   white-space: nowrap;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--mute);
 }
 
-.active .s-title {
-  color: var(--ink);
+.s-title b {
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+/* "Step 2": thin and washed out under the bold title */
+.s-title small {
+  color: var(--mute);
+  font-size: 0.76rem;
+  font-weight: 300;
 }
 
 /* the narrowest phones: all three titles still fit */
@@ -403,8 +413,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
     gap: 0.25rem;
   }
 
-  .s-title {
-    font-size: 0.8rem;
+  .s-title b {
+    font-size: 0.82rem;
   }
 }
 

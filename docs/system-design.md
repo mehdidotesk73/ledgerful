@@ -235,8 +235,8 @@ and (Rates only) the window — and `readBack` worked out in that forecast; show
 amount now and how it's worked out; adds a linked Recurring item and offers *See it in Future*,
 which `HistoryView` emits as `open-future` to `App.vue`). The **welcome screen** (`components/WelcomeScreen.vue`) is a full-screen overlay shown once on first
 open (localStorage `pocket-master:welcomed`) and from ☰ → About Ledgerful. On first open it's a
-three-step stepper docked to the bottom of the screen (tiles with chevrons; the current step's title
-and those before it show, later steps are just tiles; tap a reached tile to go back): 1 Ledgerful (the page), 2 Install (`InstallBody`, the banner's words and steps; Later, or
+three-step stepper docked to the bottom of the screen (tiles with chevrons; each step reached shows its
+title, bold, over a thin "Step n"; later steps are just tiles; tap a reached tile to go back): 1 Ledgerful (the page), 2 Install (`InstallBody`, the banner's words and steps; Later, or
 Next once installed / in the app), 3 Tutorial (Walk me through = the welcome tour in text mode, Talk me
 through = voice mode, Skip). It emits `close(choice)`; Esc is Skip. From the menu it's just page 1. Its privacy claims must
 stay true: the app's only network request is its own `version.json` / service-worker update.
