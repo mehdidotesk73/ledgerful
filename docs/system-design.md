@@ -239,7 +239,8 @@ three-step stepper docked to the bottom of the screen (three equal columns, a ti
 each and a chevron on the column edges, so nothing moves from step to step; each step reached shows its
 title, bold, over a thin "Step n"; later steps are just tiles; tap a reached tile to go back): 1 Ledgerful (the page), 2 Install (`InstallBody`, the banner's words and steps; Later, or
 Next once installed / in the app), 3 Tutorial (Walk me through = the welcome tour in text mode, Talk me
-through = voice mode, Skip). It emits `close(choice)`; Esc is Skip. From the menu it's just page 1. Its privacy claims must
+through = voice mode, Skip). It emits `close(choice)`; Esc is Skip. Opened in the installed app it starts on step 3, with 1 and 2 ticked. From the menu it's
+just page 1. Its privacy claims must
 stay true: the app's only network request is its own `version.json` / service-worker update.
 The **tour** (`features/tutorial/`): `useTutorial.ts` holds the steps (`STEPS`: title, a short body,
 the tab it happens on, `targets` — CSS selectors on `data-tour="…"` attributes, the first one on

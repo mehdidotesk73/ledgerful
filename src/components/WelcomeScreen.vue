@@ -29,9 +29,11 @@ const STEPS = [
   { title: 'Install', icon: Download },
   { title: 'Tutorial', icon: GraduationCap },
 ]
-const step = ref(1)
+// Opened in the installed app, the first two are done already (read in the tab, then installed):
+// it starts at the tutorial, with Ledgerful and Install ticked (tap them to look back).
+const step = ref(inApp.value ? 3 : 1)
 /** The furthest step reached: the tiles up to it can be tapped to go back. */
-const reached = ref(1)
+const reached = ref(step.value)
 const prompted = ref(false)
 const root = ref<HTMLElement>()
 const panel = ref<HTMLElement>()
