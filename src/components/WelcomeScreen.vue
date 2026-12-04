@@ -160,8 +160,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
                 <Check v-if="state(k + 1) === 'done'" class="ti-ic" />
                 <component :is="s.icon" v-else class="ti-ic" />
               </span>
-              <span class="s-title" :class="{ shown: k + 1 <= reached }" aria-hidden="true">
-                <b>{{ s.title }}</b><small>Step {{ k + 1 }}</small>
+              <span class="s-title" aria-hidden="true">
+                <b :class="{ shown: state(k + 1) === 'done' }">{{ s.title }}</b><small :class="{ alone: state(k + 1) !== 'done' }">Step {{ k + 1 }}</small>
               </span>
             </button>
           <ChevronRight v-if="k < STEPS.length - 1" class="sep" aria-hidden="true" />
@@ -398,14 +398,27 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   text-align: left;
   line-height: 1.15;
   white-space: nowrap;
+}
+
+/* "Step n" is always there; the name (its space kept) shows once the step is done (ticked green) */
+.s-title b {
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.25s, visibility 0.25s;
 }
 
-.s-title.shown {
+.s-title b.shown {
   opacity: 1;
   visibility: visible;
+}
+
+/* on its own, "Step n" sits level with the tile; it slides down under the name when that shows */
+.s-title small {
+  transition: transform 0.25s;
+}
+
+.s-title small.alone {
+  transform: translateY(-0.6em);
 }
 
 .s-title b,
@@ -530,7 +543,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
   .step-enter-active,
   .step-leave-active,
-  .s-title,
+  .s-title b,
+  .s-title small,
   .tile {
     transition: none;
   }

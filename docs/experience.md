@@ -441,7 +441,7 @@ on focus, and reject more than two decimals instead of rounding them away.
   install banner's words and steps; Later moves on) → Tutorial (Walk me through, Talk me through, or
   Skip). Get started used to start the tour read aloud straight away. The stepper is docked to the
   bottom of the screen in three equal columns, so the tiles don't move as you step through; in the installed app it opens on Tutorial, with the
-  first two ticked; each step reached shows its title over a thin "Step n", later ones only their tile.
+  first two ticked; each tile has a thin "Step n", and its title shows above it once the step is done (ticked green).
 - **Changed:** the install banner is one thin line, "Data in a browser tab can be erased", that
   opens on a tap to what it said before (`InstallBody`, shared with the welcome).
 
