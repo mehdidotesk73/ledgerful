@@ -436,6 +436,13 @@ on focus, and reject more than two decimals instead of rounding them away.
 
 ## Version History
 
+### v0.33.0 — 2026-12-04
+- **Changed:** the first-open welcome is a three-step stepper: Ledgerful (the page) → Install (the
+  install banner's words and steps; Later moves on) → Tutorial (Walk me through, Talk me through, or
+  Skip). Get started used to start the tour read aloud straight away.
+- **Changed:** the install banner is one thin line, "Data in a browser tab can be erased", that
+  opens on a tap to what it said before (`InstallBody`, shared with the welcome).
+
 ### v0.32.0 — 2026-12-03
 - **Changed:** Past's Totals, Timeseries and Rates read like the forecast chart: drag a slim track
   under the chart (`ScrubTrack`, shared by all four charts) and a box under it shows the point. Totals:

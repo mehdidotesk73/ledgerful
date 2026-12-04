@@ -8,65 +8,161 @@
 // worker) and, once two devices are paired, the sync mailbox's sealed hellos
 // (lib/peer). Records travel device to device over the local network; no
 // analytics, no third-party scripts or fonts, no accounts.
-import { onBeforeUnmount, onMounted } from 'vue'
-import { CloudOff, History, TrendingUp, UserX, Wallet, WifiOff } from '@lucide/vue'
+//
+// On first open it's a stepper: 1 Ledgerful (this page), 2 Install (what the
+// install banner says: InstallBody; "Later" moves on), 3 Tutorial (walk me
+// through: read it; talk me through: read aloud; or skip). Only the current
+// step's title shows beside its tile. From the menu it's just page 1.
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { Check, ChevronRight, CloudOff, Download, GraduationCap, History, Sparkles, TrendingUp, UserX, Wallet, WifiOff } from '@lucide/vue'
+import { inApp } from '../lib/install'
+import InstallBody from './InstallBody.vue'
+
+export type WelcomeChoice = 'walk' | 'talk' | 'skip'
 
 defineProps<{ first: boolean }>()
-const emit = defineEmits<{ (e: 'close'): void }>()
+const emit = defineEmits<{ (e: 'close', choice?: WelcomeChoice): void }>()
+
+const STEPS = [
+  { title: 'Ledgerful', icon: Sparkles },
+  { title: 'Install', icon: Download },
+  { title: 'Tutorial', icon: GraduationCap },
+]
+const step = ref(1)
+/** The furthest step reached: the tiles up to it can be tapped to go back. */
+const reached = ref(1)
+const prompted = ref(false)
+const root = ref<HTMLElement>()
+const panel = ref<HTMLElement>()
+async function goTo(n: number) {
+  step.value = n
+  reached.value = Math.max(reached.value, n)
+  await nextTick()
+  root.value?.scrollTo({ top: 0 })
+  panel.value?.focus({ preventScroll: true })
+}
+function state(n: number) {
+  return n === step.value ? 'active' : n <= reached.value ? 'done' : 'pending'
+}
 
 function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') emit('close')
+  if (e.key === 'Escape') emit('close', 'skip')
 }
 onMounted(() => document.addEventListener('keydown', onKey))
 onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <div class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+  <div ref="root" class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
     <div class="inner">
-      <header class="hero">
-        <img class="logo" src="/favicon.svg" alt="" width="56" height="56" />
-        <h1 id="welcome-title">Ledgerful</h1>
-        <p class="tagline">Keep records of your money. See the patterns. Forecast what's ahead.</p>
-      </header>
-
-      <section class="block">
-        <h2>Your records never leave this device</h2>
-        <ul class="points">
-          <li>
-            <CloudOff class="pi" aria-hidden="true" />
-            <div>
-              <b>Nothing is sent anywhere.</b>
-              <span>No servers, no cloud copy: nothing you enter is uploaded, synced or shared. Your data is kept in this app's private storage, on this device. That file is the only copy, and only you can open it.</span>
-            </div>
+      <nav v-if="first" class="stepper" aria-label="Getting started">
+        <ol>
+          <li v-for="(s, k) in STEPS" :key="s.title" :class="state(k + 1)">
+            <button
+              class="tile-btn"
+              :disabled="k + 1 > reached"
+              :aria-current="k + 1 === step ? 'step' : undefined"
+              :aria-label="`Step ${k + 1}: ${s.title}${state(k + 1) === 'done' ? ', done' : ''}`"
+              @click="goTo(k + 1)"
+            >
+              <span class="tile" aria-hidden="true">
+                <Check v-if="state(k + 1) === 'done'" class="ti-ic" />
+                <component :is="s.icon" v-else class="ti-ic" />
+              </span>
+              <Transition name="title">
+                <span v-if="k + 1 === step" class="s-title" aria-hidden="true">
+                  <b>{{ s.title }}</b><small>Step {{ k + 1 }} of {{ STEPS.length }}</small>
+                </span>
+              </Transition>
+            </button>
+            <ChevronRight v-if="k < STEPS.length - 1" class="sep" aria-hidden="true" />
           </li>
-          <li>
-            <UserX class="pi" aria-hidden="true" />
-            <div>
-              <b>No account, no tracking.</b>
-              <span>No sign-up, no email, no ads, no analytics. The app asks the internet for a newer version of itself and, only if you pair two devices to sync, for an encrypted hello through Ledgerful’s own site so they can find each other. Your records then go straight between them over your Wi-Fi.</span>
-            </div>
-          </li>
-          <li>
-            <WifiOff class="pi" aria-hidden="true" />
-            <div>
-              <b>Works offline.</b>
-              <span>Once it's open, it runs without a connection. Your figures never need one.</span>
-            </div>
-          </li>
-        </ul>
-      </section>
+        </ol>
+      </nav>
 
-      <section class="block">
-        <h2>Three views of your money</h2>
-        <ul class="tabs-list">
-          <li><History class="ti" aria-hidden="true" /><div><b>Past</b><span>How every account has moved: totals, each line over time, averages and daily rates.</span></div></li>
-          <li><Wallet class="ti" aria-hidden="true" /><div><b>Present</b><span>Your latest balance sheet. Save a new record whenever you check your accounts.</span></div></li>
-          <li><TrendingUp class="ti" aria-hidden="true" /><div><b>Future</b><span>Forecasts from what you expect, or from patterns in your own records.</span></div></li>
-        </ul>
-      </section>
+      <div ref="panel" class="panel" tabindex="-1">
+        <Transition name="step" mode="out-in">
+          <div v-if="!first || step === 1" key="1" class="page">
+            <header class="hero">
+              <img class="logo" src="/favicon.svg" alt="" width="56" height="56" />
+              <h1 id="welcome-title">Ledgerful</h1>
+              <p class="tagline">Keep records of your money. See the patterns. Forecast what's ahead.</p>
+            </header>
 
-      <button class="btn btn-prominent go" @click="emit('close')">{{ first ? 'Get started' : 'Back to Ledgerful' }}</button>
+            <section class="block">
+              <h2>Your records never leave this device</h2>
+              <ul class="points">
+                <li>
+                  <CloudOff class="pi" aria-hidden="true" />
+                  <div>
+                    <b>Nothing is sent anywhere.</b>
+                    <span>No servers, no cloud copy: nothing you enter is uploaded, synced or shared. Your data is kept in this app's private storage, on this device. That file is the only copy, and only you can open it.</span>
+                  </div>
+                </li>
+                <li>
+                  <UserX class="pi" aria-hidden="true" />
+                  <div>
+                    <b>No account, no tracking.</b>
+                    <span>No sign-up, no email, no ads, no analytics. The app asks the internet for a newer version of itself and, only if you pair two devices to sync, for an encrypted hello through Ledgerful’s own site so they can find each other. Your records then go straight between them over your Wi-Fi.</span>
+                  </div>
+                </li>
+                <li>
+                  <WifiOff class="pi" aria-hidden="true" />
+                  <div>
+                    <b>Works offline.</b>
+                    <span>Once it's open, it runs without a connection. Your figures never need one.</span>
+                  </div>
+                </li>
+              </ul>
+            </section>
+
+            <section class="block">
+              <h2>Three views of your money</h2>
+              <ul class="tabs-list">
+                <li><History class="ti" aria-hidden="true" /><div><b>Past</b><span>How every account has moved: totals, each line over time, averages and daily rates.</span></div></li>
+                <li><Wallet class="ti" aria-hidden="true" /><div><b>Present</b><span>Your latest balance sheet. Save a new record whenever you check your accounts.</span></div></li>
+                <li><TrendingUp class="ti" aria-hidden="true" /><div><b>Future</b><span>Forecasts from what you expect, or from patterns in your own records.</span></div></li>
+              </ul>
+            </section>
+
+            <button class="btn btn-prominent go" @click="first ? goTo(2) : emit('close')">{{ first ? 'Get started' : 'Back to Ledgerful' }}</button>
+          </div>
+
+          <div v-else-if="step === 2" key="2" class="page">
+            <header class="hero small">
+              <Download class="hero-ic" aria-hidden="true" />
+              <h2 id="welcome-title">Install Ledgerful</h2>
+              <p class="tagline">Keep Ledgerful on your Home Screen, with its own safe place for your records.</p>
+            </header>
+            <section v-if="inApp" class="block">
+              <p class="done-note"><Check class="pi" aria-hidden="true" /> You’re in the installed app. Nothing to do here.</p>
+            </section>
+            <section v-else class="block">
+              <InstallBody @prompted="prompted = true" />
+            </section>
+            <div class="actions">
+              <button v-if="inApp || prompted" class="btn btn-prominent go" @click="goTo(3)">Next</button>
+              <button v-else class="btn btn-ghost go" @click="goTo(3)">Later</button>
+            </div>
+          </div>
+
+          <div v-else key="3" class="page">
+            <header class="hero small">
+              <GraduationCap class="hero-ic" aria-hidden="true" />
+              <h2 id="welcome-title">Learn your way around</h2>
+              <p class="tagline">A short tour: save your first record, then a look at Past and Future. Pick how you’d like it.</p>
+            </header>
+            <div class="choices">
+              <button class="btn btn-prominent btn-lg" @click="emit('close', 'walk')">Walk me through</button>
+              <span class="hint">Step by step, to read at your own pace.</span>
+              <button class="btn btn-lg" @click="emit('close', 'talk')">Talk me through</button>
+              <span class="hint">The same steps, read aloud. Turn your sound on.</span>
+              <button class="btn btn-ghost" @click="emit('close', 'skip')">Skip</button>
+              <span class="hint">Any tour is in Help → Tutorials, whenever you like.</span>
+            </div>
+          </div>
+        </Transition>
+      </div>
     </div>
   </div>
 </template>
@@ -201,9 +297,197 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
   min-width: 12rem;
 }
 
+/* ---- the stepper: tiles with chevrons between; the current step's title beside its tile */
+.stepper ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.stepper li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.tile-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: var(--tap);
+  padding: 0 0.15rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 12px;
+}
+
+.tile-btn:disabled {
+  cursor: default;
+}
+
+.tile-btn:focus-visible {
+  outline: none;
+}
+
+.tile-btn:focus-visible .tile {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+/* a 28px card inside a 3px tinted ring */
+.tile {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 3px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  background: var(--panel);
+  color: var(--mute);
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.active .tile {
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: var(--ink);
+}
+
+.done .tile {
+  border-color: color-mix(in srgb, var(--pos) 25%, transparent);
+  background: var(--pos);
+  color: var(--bg);
+}
+
+.ti-ic {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.2;
+}
+
+.s-title {
+  display: grid;
+  text-align: left;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.s-title b {
+  font-size: 0.92rem;
+}
+
+.s-title small {
+  color: var(--mute);
+  font-size: 0.74rem;
+}
+
+.sep {
+  width: 14px;
+  height: 14px;
+  color: var(--mute);
+  flex: none;
+}
+
+.title-enter-active,
+.title-leave-active {
+  transition: opacity 0.2s, max-width 0.25s;
+  overflow: hidden;
+  max-width: 8rem;
+}
+
+.title-enter-from,
+.title-leave-to {
+  opacity: 0;
+  max-width: 0;
+}
+
+.panel {
+  outline: none;
+}
+
+.page {
+  display: grid;
+  gap: 1.4rem;
+}
+
+.step-enter-active,
+.step-leave-active {
+  transition: opacity 0.18s, transform 0.18s;
+}
+
+.step-enter-from {
+  opacity: 0;
+  transform: translateX(14px);
+}
+
+.step-leave-to {
+  opacity: 0;
+  transform: translateX(-14px);
+}
+
+.hero.small h2 {
+  margin: 0.2rem 0 0;
+  font-size: 1.5rem;
+}
+
+.hero-ic {
+  width: 34px;
+  height: 34px;
+  stroke-width: 1.6;
+  color: var(--accent);
+}
+
+.block :deep(.body) {
+  padding-bottom: 0.45rem;
+  font-size: 0.93rem;
+  line-height: 1.45;
+}
+
+.done-note {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0 0 0.45rem;
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+}
+
+.choices {
+  display: grid;
+  gap: 0.3rem;
+  justify-items: center;
+  text-align: center;
+}
+
+.choices .btn {
+  min-width: 15rem;
+}
+
+.choices .hint {
+  color: var(--mute);
+  font-size: 0.85rem;
+  margin-bottom: 0.7rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .welcome {
     animation: none;
+  }
+
+  .step-enter-active,
+  .step-leave-active,
+  .title-enter-active,
+  .title-leave-active,
+  .tile {
+    transition: none;
   }
 }
 </style>
