@@ -234,7 +234,13 @@ shows it — name · Linked, every · unit · starting, the locked amount box ho
 and (Rates only) the window — and `readBack` worked out in that forecast; shows the
 amount now and how it's worked out; adds a linked Recurring item and offers *See it in Future*,
 which `HistoryView` emits as `open-future` to `App.vue`). The **welcome screen** (`components/WelcomeScreen.vue`) is a full-screen overlay shown once on first
-open (localStorage `pocket-master:welcomed`) and from ☰ → About Ledgerful. Its privacy claims must
+open (localStorage `pocket-master:welcomed`) and from ☰ → About Ledgerful. On first open it's a
+three-step stepper docked to the bottom of the screen (three equal columns, a tile at the start of
+each and a chevron on the column edges, so nothing moves from step to step; each tile has a thin "Step n"
+under its title, which shows (bold) once the step is done and ticked green; later steps are just tiles; tap a reached tile to go back): 1 Ledgerful (the page), 2 Install (`InstallBody`, the banner's words and steps; Later, or
+Next once installed / in the app), 3 Tutorial (Walk me through = the welcome tour in text mode, Talk me
+through = voice mode, Skip). It emits `close(choice)`; Esc is Skip. Opened in the installed app it starts on step 3, with 1 and 2 ticked. From the menu it's
+just page 1. Its privacy claims must
 stay true: the app's only network request is its own `version.json` / service-worker update.
 The **tour** (`features/tutorial/`): `useTutorial.ts` holds the steps (`STEPS`: title, a short body,
 the tab it happens on, `targets` — CSS selectors on `data-tour="…"` attributes, the first one on
@@ -253,7 +259,7 @@ engine (with a pinch zoom, iOS Safari's rects and `position: fixed` don't line u
 moving it out of the ring's way made it jump about); its fold button (SquareArrowDownLeftEnter) turns it into a floating "N of M"
 button with the same ring as its border (gradient `border-box` under a `padding-box` fill), which
 opens it again. Started by the first-run
-welcome's Get started (`closeWelcome`) and Help → Tutorials (`TutorialsPanel`). Steps are defined
+welcome's last step, Walk me through / Talk me through (`closeWelcome`) and Help → Tutorials (`TutorialsPanel`). Steps are defined
 once and played by **tutorials** (`TUTORIALS` in `useTutorial.ts`: Welcome = welcome page + Present 101
 + Past 101 + Forecast 101 + end; each 101 alone ends with `module-end`; a tutorial with no steps is
 listed as coming; Data Transfer & Backup, Syncing Devices and Past-driven Forecasts point at the
@@ -584,7 +590,10 @@ Safe-area insets pad the shell, tab bar, modal header/footer and draft bars.
   computer). `runInstall()` shows the dialog or returns `'steps'`.
 - **☰ → App → Install app** shows whenever `!inApp`; with no dialog it sets `showSteps`, which opens
   the banner with this browser's steps.
-- **Install banner** (`InstallHint.vue`) whenever `!inApp`. Shared data (Chromium): a small
+- **Install banner** (`InstallHint.vue`) whenever `!inApp`: one thin line ("Data in a browser tab can be
+  erased", or "Records in this tab can be erased" when it can't be dismissed) that opens on a tap to
+  `InstallBody` (what installing means here, Install or this browser's steps; also the welcome's
+  Install step). Shared data (Chromium): a
   suggestion with Install / Not now (hidden for the visit). Separate data: says the app keeps its own
   files; with records already in the tab it can't be dismissed and says to Export, then Import in
   the app. Persistent doesn't affect it.

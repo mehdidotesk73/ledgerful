@@ -11,7 +11,7 @@ import { useStore } from './lib/storage/useStore'
 import { loadTracker, reloadTracker, useTracker } from './features/tracker/useTracker'
 import { CircleHelp, History, Menu, TrendingUp, Wallet } from '@lucide/vue'
 import SideMenu from './components/SideMenu.vue'
-import WelcomeScreen from './components/WelcomeScreen.vue'
+import WelcomeScreen, { type WelcomeChoice } from './components/WelcomeScreen.vue'
 import TutorialGuide from './features/tutorial/TutorialGuide.vue'
 import TutorialsPanel from './features/tutorial/TutorialsPanel.vue'
 import { tab as tourTab, useTutorial } from './features/tutorial/useTutorial'
@@ -91,10 +91,11 @@ function seenWelcome(): boolean {
 }
 const welcome = ref<{ first: boolean } | null>(seenWelcome() ? null : { first: true })
 const tour = useTutorial()
-function closeWelcome() {
-  // Get started on the first open starts the welcome tour, read aloud (the tap lets the phone play sound).
-  if (welcome.value?.first) {
-    setVoiceMode('voice')
+function closeWelcome(choice?: WelcomeChoice) {
+  // The welcome's last step: walk me through (the tour to read), talk me through (read aloud: the tap
+  // lets the phone play sound), or skip.
+  if (welcome.value?.first && (choice === 'walk' || choice === 'talk')) {
+    setVoiceMode(choice === 'talk' ? 'voice' : 'text')
     tour.start()
   }
   welcome.value = null

@@ -198,14 +198,15 @@ src/
     *.test.ts              normalize/migration, projection text, export/import
   components/
     HelpModal.vue          renders docs/concepts/*.md into the Help modal (one tab per file)
-    InstallHint.vue        install banner in every tab: Install (dialog or this browser's steps) / Not now
+    InstallHint.vue        install banner in every tab: a thin "can be erased" line, opens on tap to InstallBody / Not now
+    InstallBody.vue        what installing means here + Install (dialog or this browser's steps); banner and welcome share it
     SideMenu.vue           ☰ drawer (header: Update pill + look controls; Data → Import / Export / Erase; Settings → Unit; App → Install app; About)
     InfoTip.vue            ⓘ button that shows / hides an explanation (chart notes, linked amounts)
     SectionHead.vue        a card section's header: title, ⓘ (slot info: the explanation, hidden at first), action on the right, optional sub line
     TapTip.vue             a tappable label with a small pop-up of details (footer build / save state)
     ScrubTrack.vue         the slim track under a chart: drag (or ← / →) to pick a point; the chart's readout box shows it
     StatCard.vue           minimal figure card: optional title, the label (the figure, large), description in a right column; toggleable
-    WelcomeScreen.vue      landing / welcome: what the app is + data privacy; first open, and ☰ → About
+    WelcomeScreen.vue      landing / welcome: first open is a stepper (Ledgerful → Install → Tutorial: walk / talk / skip); ☰ → About shows page 1
     ProjectFromPast        (in features/tracker) the Past → linked projection panel
   features/tutorial/
     useTutorial.ts         steps (targets by data-tour attribute, done checks), TUTORIALS (which steps each plays) + the open one
